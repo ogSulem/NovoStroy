@@ -1,116 +1,211 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { ArrowRight, ArrowUpRight, ChevronRight, FileText, FolderOpen, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 import { useStore } from '../store';
-import { ArrowRight, Clock, FolderOpen, Sparkles, Plus } from 'lucide-react';
 import { money } from '../lib/cut';
 import { HOUSE_TEMPLATES, templateSummary } from '../lib/templates';
 import type { Project } from '../lib/types';
 
-/** Заставка первого запуска: одна мысль, одно главное действие, готовые варианты. */
+const ago = (ts: number) => {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 60) return 'только что';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} мин назад`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} ч назад`;
+  return `${Math.round(h / 24)} дн назад`;
+};
+
 export default function Welcome({ onStart }: { onStart: (p: Project | null) => void }) {
-  const { saved } = useStore();
-  const [hover, setHover] = useState<string | null>(null);
+  const { saved, openSaved, deleteSaved } = useStore();
   const templates = useMemo(
     () => HOUSE_TEMPLATES.filter((t) => ['bath', 'dacha', 'compact', 'long'].includes(t.id)).map((t) => ({ t, s: templateSummary(t) })),
     [],
   );
+  const recent = saved.slice(0, 4);
 
   return (
-    <div className="relative z-10 min-h-full overflow-y-auto safe-b" style={{ background: 'var(--bg)' }}>
-      <div className="mx-auto flex min-h-full w-full max-w-[1080px] flex-col justify-center px-5 py-10 sm:px-10 sm:py-14">
-        <div className="flex items-center gap-2.5">
-          <span
-            className="grid h-9 w-9 place-items-center rounded-[10px] text-white"
-            style={{ background: 'linear-gradient(150deg,#b79bff,#7c2ef5 60%,#4b1b96)', boxShadow: '0 10px 24px -14px #7c2ef5' }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M3 10.5 12 3l9 7.5" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M5.5 9.5V21h13V9.5" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
-              <path d="M9.5 21v-6h5v6" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </span>
-          <span className="text-[15px] font-extrabold tracking-tight">NovoStroy</span>
-          <span className="text-[12px] font-semibold" style={{ color: 'var(--text-mute)' }}>
-            конструктор каркасного дома
-          </span>
-        </div>
-
-        <h1 className="mt-9 max-w-[620px] text-[34px] font-extrabold leading-[1.06] tracking-[-0.035em] sm:text-[52px]">
-          Дом, смета и раскрой — <span style={{ color: 'var(--accent)' }}>за одну минуту</span>
-        </h1>
-        <p className="mt-4 max-w-[470px] text-[14.5px] leading-relaxed" style={{ color: 'var(--text-dim)' }}>
-          Задайте размеры и проёмы. Модель, количество досок и листов, стоимость и документы для заказчика появятся сами.
-        </p>
-
-        <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <button className="btn btn-primary" onClick={() => onStart(null)} style={{ padding: '13px 22px', fontSize: 14 }}>
-            <Plus size={17} /> Создать проект
-          </button>
-          <button className="btn" onClick={() => onStart(HOUSE_TEMPLATES[1].make())} style={{ padding: '13px 18px', fontSize: 14 }}>
-            Открыть демо <ArrowRight size={16} />
-          </button>
-          {saved.length > 0 ? (
-            <span className="text-[12px] sm:ml-2" style={{ color: 'var(--text-mute)' }}>
-              <FolderOpen size={13} className="mr-1 inline" />
-              {saved.length} сохранённых проектов — в верхнем меню
+    <div className="min-h-full overflow-y-auto" style={{ background: 'var(--bg)' }}>
+      <div className="mx-auto w-full max-w-[1160px] px-5 pt-6 sm:px-8 sm:pt-10">
+        {/* верхняя строка продукта */}
+        <header className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-[10px] text-white" style={{ background: 'var(--accent-2)', boxShadow: '0 8px 20px -14px var(--accent-2)' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <path d="M3.5 10.5 12 3.5l8.5 7" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M5.8 9.6V20h12.4V9.6" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
+                <path d="M9.8 20v-5.6h4.4V20" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </span>
-          ) : (
-            <span className="text-[12px] sm:ml-2" style={{ color: 'var(--text-mute)' }}>
-              Работает без регистрации, данные остаются в браузере
-            </span>
-          )}
-        </div>
+            <div className="leading-none">
+              <div className="text-[14px] font-extrabold tracking-tight">NovoStroy</div>
+              <div className="mt-1 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
+                Конструктор каркасного дома
+              </div>
+            </div>
+          </div>
+          <span className="chip hidden sm:inline-flex">Версия для проектирования · 2026</span>
+        </header>
 
-        <div className="mt-10">
-          <div className="mb-2.5 flex items-baseline gap-2">
-            <span className="lbl">Начать с готового</span>
-            <span className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
-              любой можно изменить под себя
+        {/* главный блок */}
+        <section className="mt-12 grid gap-8 lg:mt-16 lg:grid-cols-[1.15fr_.85fr] lg:items-center">
+          <div>
+            <span className="chip" style={{ color: 'var(--accent)' }}>
+              <Sparkles size={12} /> Расчёт, раскрой и смета в одном окне
+            </span>
+            <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.05] tracking-[-0.035em] sm:text-[46px]">
+              Каркасный дом,
+              <br />
+              посчитанный до последней доски
+            </h1>
+            <p className="mt-4 max-w-[520px] text-[14.5px] leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+              Задайте габариты и проёмы — модель, ведомость материалов, карта раскроя и смета обновятся сразу. Готовый комплект документов для заказчика и подрядчика.
+            </p>
+            <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <button className="btn btn-primary" onClick={() => onStart(null)} style={{ padding: '12px 20px', fontSize: 13.5 }}>
+                <Plus size={17} /> Создать проект
+              </button>
+              <button className="btn" onClick={() => onStart(HOUSE_TEMPLATES[1].make())} style={{ padding: '12px 18px', fontSize: 13.5 }}>
+                Открыть демо-проект <ArrowRight size={16} />
+              </button>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck size={13} /> Проверки по СП
+              </span>
+              <span className="flex items-center gap-1.5">
+                <FileText size={13} /> PDF, Excel, DWG-совместимый 3D
+              </span>
+              <span>{saved.length ? `${saved.length} проектов в рабочем пространстве` : 'Без настроек и обучения'}</span>
+            </div>
+          </div>
+
+          {/* превью продукта: мини-схема дома */}
+          <div className="relative hidden lg:block">
+            <div
+              className="overflow-hidden rounded-[20px] border p-5"
+              style={{ borderColor: 'var(--border)', background: 'linear-gradient(160deg, var(--panel-2), var(--panel-solid))', boxShadow: 'var(--shadow)' }}
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
+                <span>Демо-проект · 8 × 8 с мансардой</span>
+                <span className="chip">{templates.length ? 'в работе' : ''}</span>
+              </div>
+              <svg viewBox="0 0 320 190" className="mt-3 w-full" role="img" aria-label="Схема каркасного дома">
+                <defs>
+                  <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="var(--accent)" stopOpacity=".55" />
+                    <stop offset="1" stopColor="var(--accent)" stopOpacity=".18" />
+                  </linearGradient>
+                </defs>
+                <g stroke="var(--border-strong)" strokeWidth="1">
+                  {Array.from({ length: 9 }).map((_, i) => (
+                    <line key={`v${i}`} x1={40 + i * 30} y1="70" x2={40 + i * 30} y2="160" />
+                  ))}
+                  <line x1="40" y1="70" x2="280" y2="70" />
+                  <line x1="40" y1="160" x2="280" y2="160" />
+                  <line x1="40" y1="115" x2="280" y2="115" />
+                </g>
+                <path d="M24 70 160 18l136 52" fill="url(#roof)" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" />
+                <g fill="var(--accent)" opacity=".9">
+                  {Array.from({ length: 9 }).map((_, i) => (
+                    <rect key={`s${i}`} x={37 + i * 30} y="68" width="6" height="94" rx="1.5" />
+                  ))}
+                </g>
+                <rect x="124" y="112" width="34" height="48" fill="none" stroke="var(--accent)" strokeWidth="1.5" rx="2" />
+                <rect x="196" y="86" width="46" height="28" fill="none" stroke="var(--text-mute)" strokeWidth="1.2" rx="2" />
+                <text x="160" y="182" textAnchor="middle" fontSize="10" fill="var(--text-mute)">
+                  8 000 мм · шаг стоек 600 мм
+                </text>
+              </svg>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                {[
+                  { k: 'Площадь', v: '64 м²' },
+                  { k: 'Доска', v: '4.8 м³' },
+                  { k: 'Смета', v: money(templates[1]?.s.total ?? 1097242) },
+                ].map((x) => (
+                  <div key={x.k} className="rounded-[10px] px-2 py-2" style={{ background: 'var(--panel-2)' }}>
+                    <div className="lbl">{x.k}</div>
+                    <div className="tnum mt-0.5 text-[12px] font-extrabold">{x.v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* недавние проекты */}
+        {recent.length > 0 && (
+          <section className="mt-12">
+            <div className="mb-2.5 flex items-baseline justify-between gap-2">
+              <h2 className="text-[13.5px] font-extrabold tracking-tight">Недавние проекты</h2>
+              <span className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
+                <FolderOpen size={12} className="mr-1 inline" />
+                открываются в один клик
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {recent.map((p) => (
+                <div
+                  key={p.id}
+                  className="group relative overflow-hidden rounded-[14px] border transition-colors"
+                  style={{ borderColor: 'var(--border)', background: 'var(--panel-solid)' }}
+                >
+                  <button className="block w-full p-3.5 text-left" onClick={() => { openSaved(p.id); onStart(null); }}>
+                    <div className="truncate text-[12.5px] font-extrabold">{p.name}</div>
+                    <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
+                      {p.area.toFixed(0)} м² · {ago(p.updated)}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span className="tnum text-[12.5px] font-extrabold">{money(p.total)}</span>
+                      <ArrowUpRight size={14} style={{ color: 'var(--accent)' }} />
+                    </div>
+                  </button>
+                  <button
+                    className="absolute right-1.5 top-1.5 rounded-md px-1.5 py-0.5 text-[11px] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                    style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}
+                    onClick={() => deleteSaved(p.id)}
+                    aria-label={`Удалить ${p.name}`}
+                  >
+                    Удалить
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* шаблоны */}
+        <section className="mt-12 pb-10">
+          <div className="mb-2.5 flex items-baseline justify-between gap-2">
+            <h2 className="text-[13.5px] font-extrabold tracking-tight">Начать с готового проекта</h2>
+            <span className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
+              параметры можно изменить в любой момент
             </span>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {templates.map(({ t, s }) => {
-              const on = hover === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onMouseEnter={() => setHover(t.id)}
-                  onMouseLeave={() => setHover(null)}
-                  onFocus={() => setHover(t.id)}
-                  onBlur={() => setHover(null)}
-                  onClick={() => onStart(t.make())}
-                  className="group flex flex-col items-start rounded-[14px] border p-3.5 text-left transition-all"
-                  style={{
-                    borderColor: on ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'var(--border)',
-                    background: on ? 'color-mix(in oklab, var(--accent) 7%, var(--panel-solid))' : 'var(--panel-solid)',
-                    transform: on ? 'translateY(-2px)' : 'none',
-                    boxShadow: on ? '0 18px 34px -26px var(--accent)' : 'none',
-                  }}
-                >
-                  <span className="text-[13px] font-extrabold tracking-tight">{t.name}</span>
-                  <span className="mt-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                    {t.note}
+            {templates.map(({ t, s }) => (
+              <button
+                key={t.id}
+                onClick={() => onStart(t.make())}
+                className="group flex flex-col rounded-[14px] border p-3.5 text-left transition-all hover:-translate-y-0.5"
+                style={{ borderColor: 'var(--border)', background: 'var(--panel-solid)', boxShadow: 'var(--shadow-sm)' }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[12.5px] font-extrabold tracking-tight">{t.name}</span>
+                  <ChevronRight size={15} className="mt-0.5 shrink-0 opacity-40 transition-opacity group-hover:opacity-100" />
+                </div>
+                <span className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+                  {t.note}
+                </span>
+                <span className="mt-3 flex items-baseline justify-between border-t pt-2.5" style={{ borderColor: 'var(--border)' }}>
+                  <span className="tnum text-[12.5px] font-extrabold">{money(s.total)}</span>
+                  <span className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
+                    {s.area.toFixed(0)} м²
                   </span>
-                  <span className="mt-3 flex w-full items-baseline justify-between">
-                    <span className="tnum text-[13px] font-extrabold">{money(s.total)}</span>
-                    <span className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                      {s.area.toFixed(0)} м²
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+                </span>
+              </button>
+            ))}
           </div>
-        </div>
-
-        <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
-          <span className="flex items-center gap-1.5">
-            <Sparkles size={12} /> Аудит конструкции и теплотехники
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Clock size={12} /> Офлайн, установка на телефон
-          </span>
-          <span>PDF · CSV · GLB · чертёж</span>
-        </div>
+        </section>
       </div>
     </div>
   );

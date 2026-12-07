@@ -14,6 +14,7 @@ import {
 // 3D-движок грузим отдельным чанком: на телефоне интерфейс открывается сразу
 const HouseModel = lazy(() => import('./HouseModel'));
 import ErrorBoundary from './ErrorBoundary';
+import StageFallback from './StageFallback';
 import type { Computed } from '../lib/calc';
 import { useStore } from '../store';
 import { fmt } from '../lib/cut';
@@ -57,12 +58,12 @@ export default function Viewport({ c }: { c: Computed }) {
     <div
       className={clsx('relative overflow-hidden', full && 'fixed inset-0 z-[70] rounded-none sm:inset-3 sm:rounded-2xl')}
       style={{
-        background: theme === 'dark' ? '#0b0913' : '#f4f1fd',
+        background: theme === 'dark' ? 'radial-gradient(120% 100% at 50% 0%, #16142a 0%, #08070f 62%)' : 'radial-gradient(120% 100% at 50% 0%, #ffffff 0%, #eceaf5 65%)',
         border: full ? '1px solid var(--border-strong)' : 'none',
         boxShadow: full ? '0 40px 90px -30px rgba(0,0,0,.7)' : 'none',
       }}
     >
-      <ErrorBoundary label="Не удалось отрисовать 3D">
+      <ErrorBoundary label="Не удалось отрисовать 3D" fallback={<StageFallback project={project} c={c} />}>
         <Suspense
           fallback={
             <div className="absolute inset-0 grid place-items-center">
@@ -92,8 +93,8 @@ export default function Viewport({ c }: { c: Computed }) {
       {/* top-left stage switcher */}
       <div className="pointer-events-auto absolute left-3 top-3 flex flex-col gap-2">
         <div
-          className="glass flex items-center gap-1 rounded-xl p-1"
-          style={{ borderColor: 'var(--border-strong)' }}
+          className="glass flex items-center gap-0.5 rounded-[12px] p-1"
+          style={{ borderColor: 'var(--border)' }}
         >
           {modes.map((m) => (
             <button
@@ -103,9 +104,9 @@ export default function Viewport({ c }: { c: Computed }) {
               aria-label={m.label}
               aria-pressed={mode === m.id}
               style={{
-                background: mode === m.id ? 'linear-gradient(180deg, var(--accent), var(--accent-2))' : 'transparent',
-                color: mode === m.id ? '#fff' : 'var(--text-dim)',
-                boxShadow: mode === m.id ? '0 6px 16px -10px var(--accent)' : 'none',
+                background: mode === m.id ? 'var(--panel-3)' : 'transparent',
+                color: mode === m.id ? 'var(--text)' : 'var(--text-mute)',
+                boxShadow: mode === m.id ? 'inset 0 0 0 1px var(--border-strong)' : 'none',
               }}
             >
               {m.icon}
@@ -178,7 +179,7 @@ export default function Viewport({ c }: { c: Computed }) {
           { k: 'Площадь', v: `${fmt(c.totals.floorArea, 1)} м²` },
         ]
           .map((s) => (
-          <div key={s.k} className="glass rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5" style={{ borderColor: 'var(--border)' }}>
+          <div key={s.k} className="glass rounded-[10px] px-2 py-1 sm:px-2.5 sm:py-1.5" style={{ borderColor: 'var(--border)' }}>
             <div className="lbl" style={{ fontSize: 11 }}>{s.k}</div>
             <div className="tnum text-[12px] font-extrabold leading-tight">{s.v}</div>
           </div>
@@ -192,11 +193,8 @@ export default function Viewport({ c }: { c: Computed }) {
         ЛКМ — вращение · колесо — зум · ПКМ — панорама
       </div>
       {isTouch && (
-        <div
-          className="pointer-events-none absolute bottom-2 right-2 rounded-lg px-2 py-1 text-[11px] font-bold"
-          style={{ color: 'var(--text-mute)', background: 'color-mix(in oklab, var(--bg) 60%, transparent)' }}
-        >
-          один палец — вращать · два — зум
+        <div className="pointer-events-none absolute bottom-11 right-2 rounded-full px-2.5 py-1 text-[10.5px] font-semibold opacity-70" style={{ color: 'var(--text-mute)' }}>
+          один палец — вращение · два — зум
         </div>
       )}
 

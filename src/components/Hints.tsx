@@ -25,9 +25,9 @@ export default function Hints() {
   const items = touch
     ? [
         { icon: <ArrowDown size={14} />, t: 'Разделы — внизу', s: 'План, Стены, Раскрой и Смета под рукой; «Ещё» — остальные.' },
-        { icon: <Grid2x2 size={14} />, t: '3D сворачивается', s: 'Потяните за ручку под моделью — освободите место под панель.' },
+        { icon: <Grid2x2 size={14} />, t: '3D сворачивается', s: 'Потяните за ручку под моделью — освободите место под параметры.' },
         { icon: <Undo2 size={14} />, t: 'Свайпы и зум', s: 'Один палец — вращать дом, два — приблизить и подвинуть.' },
-        { icon: <Command size={14} />, t: 'Меню «⋮»', s: 'Сохранить, проекты, ссылка, печать и сброс — в шапке справа.' },
+        { icon: <Command size={14} />, t: 'Меню «⋮»', s: 'Сохранить, проекты, ссылка и печать — в шапке справа.' },
       ]
     : [
         { icon: <ArrowDown size={14} />, t: 'Меняйте параметры справа', s: '3D, раскрой и смета пересчитываются мгновенно — без кнопки «Рассчитать».' },
@@ -46,7 +46,7 @@ export default function Hints() {
               <CheckCircle2 size={15} style={{ color: 'var(--accent)' }} />
               <h2 className="text-[15px] font-extrabold tracking-tight">Как этим пользоваться</h2>
             </div>
-            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>30 секунд — и вы уже профи</p>
+            <p className="mt-0.5 text-[11.5px]" style={{ color: 'var(--text-mute)' }}>Коротко о главном</p>
           </div>
           <button className="btn btn-ghost btn-sm !p-1" onClick={close} aria-label="Закрыть подсказки">
             <X size={15} />

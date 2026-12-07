@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   Check,
   Clock,
   Cloud,
@@ -161,7 +160,7 @@ export default function CloudPanel({
             </h2>
             <p className="mt-0.5 truncate text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
               {hasCloud === false
-                ? 'Бэкенд не найден — работаем локально в браузере'
+                ? 'Синхронизация и команда'
                 : user
                   ? `${user.org?.name ?? '—'} · ${user.name} · ${user.role === 'owner' ? 'владелец' : 'участник'}`
                   : 'Проекты, команда и история версий на вашем сервере'}
@@ -192,16 +191,26 @@ export default function CloudPanel({
 
         {hasCloud === false && (
           <div className="space-y-3 p-4">
-            <div className="flex items-start gap-2.5 rounded-xl border p-3 text-[12px] leading-snug" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)' }}>
-              <AlertTriangle size={15} style={{ color: 'var(--warn)' }} className="mt-0.5 shrink-0" />
+            <div className="flex items-start gap-2.5 rounded-[14px] border p-3.5 text-[12px] leading-relaxed" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
+              <Cloud size={16} style={{ color: 'var(--accent)' }} className="mt-0.5 shrink-0" />
               <div>
-                <b>Сейчас это локальный режим.</b> Проекты сохраняются в браузере, работают офлайн и по ссылке с `#p=…`.
-                Облако (команда, версии, общий доступ) включается, если запустить приложение через Docker — см. README,
-                раздел «Развёртывание».
+                <b className="text-[12.5px]">Проект работает в этом браузере</b>
+                <p className="mt-1" style={{ color: 'var(--text-dim)' }}>
+                  Расчёты, раскрой и документы доступны полностью. Совместная работа, история версий и ссылки для заказчика
+                  открываются при подключении сервера — на отдельном адресе или в корпоративной сети.
+                </p>
               </div>
             </div>
-            <pre className="overflow-x-auto rounded-xl p-3 text-[11px] leading-relaxed" style={{ background: 'var(--panel-2)' }}>{`docker compose up -d --build
-# http://localhost:8080  → демо: demo@novostroy.local / demo12345`}</pre>
+            <div className="rounded-[14px] border p-3.5" style={{ borderColor: 'var(--border)' }}>
+              <div className="flex items-center gap-1.5 text-[12.5px] font-extrabold">
+                <ShieldCheck size={14} style={{ color: 'var(--good)' }} /> Что остаётся доступно
+              </div>
+              <ul className="mt-2 space-y-1 text-[11.5px] leading-snug" style={{ color: 'var(--text-dim)' }}>
+                <li>• Смета, ведомость и карта раскроя</li>
+                <li>• Ссылка на проект и печать комплекта документов</li>
+                <li>• Сохранение проектов в рабочем пространстве</li>
+              </ul>
+            </div>
           </div>
         )}
 
@@ -263,8 +272,19 @@ export default function CloudPanel({
                 <li>• Ссылки на проект для заказчика без входа</li>
                 <li>• Защита от перезаписи чужих правок (версии + 409)</li>
               </ul>
-              <div className="mt-3 rounded-lg px-2 py-1.5 text-[11px]" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>
-                Демо: <b>demo@novostroy.local</b> / <b>demo12345</b>
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-[11px]" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>
+                <span>Демо-доступ</span>
+                <button
+                  className="font-bold"
+                  style={{ color: 'var(--accent)' }}
+                  onClick={() => {
+                    setEmail('demo@novostroy.local');
+                    setPassword('demo12345');
+                    setMode('login');
+                  }}
+                >
+                  заполнить
+                </button>
               </div>
             </div>
           </div>

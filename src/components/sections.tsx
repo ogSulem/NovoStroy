@@ -1,6 +1,5 @@
 import {
   Activity,
-  ArrowDownToLine,
   Boxes,
   Calculator,
   Grid2x2,
@@ -9,6 +8,7 @@ import {
   PanelsTopLeft,
   Scissors,
   Sparkles,
+  SquareStack,
   Thermometer,
   Warehouse,
 } from 'lucide-react';
@@ -29,54 +29,55 @@ export interface SectionGroup {
 }
 
 /**
- * Единственный источник навигации: из него собираются левый рейл, нижнее меню
- * на телефоне, шторка «все разделы» и палитра команд.
- * 12 разделов сгруппированы в 6 смысловых блоков — так их проще найти.
+ * Единственный источник навигации: левое меню, нижнее меню на телефоне,
+ * шторка «все разделы» и палитра команд собираются отсюда.
+ * Разделы идут в том порядке, в котором их проходит проект:
+ * габариты → конструкция → оболочка → материалы → деньги → проверки.
  */
 export const SECTIONS: SectionGroup[] = [
   {
-    id: 'overview',
-    label: 'Обзор',
-    items: [{ id: 'plan', label: 'План', hint: 'Чертёж, оси и 3D-сцена', icon: <Grid2x2 size={16} /> }],
+    id: 'project',
+    label: 'Проект',
+    items: [{ id: 'plan', label: 'Обзор проекта', hint: 'Планировка, площади и 3D-вид', icon: <Grid2x2 size={16} /> }],
   },
   {
     id: 'frame',
-    label: 'Каркас',
+    label: 'Конструкция',
     items: [
-      { id: 'house', label: 'Габариты', hint: 'Размеры дома и сечение доски', icon: <Home size={16} /> },
-      { id: 'walls', label: 'Стены', hint: 'Стойки, проёмы и перемычки', icon: <Layers size={16} /> },
-      { id: 'floor', label: 'Пол и фундамент', hint: 'Лаги, сваи, лента, УШП', icon: <ArrowDownToLine size={16} /> },
-      { id: 'roof', label: 'Крыша', hint: 'Стропила, скат, покрытие', icon: <Warehouse size={16} /> },
+      { id: 'house', label: 'Габариты дома', hint: 'Длина, ширина, высота и сечение доски', icon: <Home size={16} /> },
+      { id: 'walls', label: 'Стены и проёмы', hint: 'Стойки, окна, двери, перемычки', icon: <Layers size={16} /> },
+      { id: 'floor', label: 'Пол и фундамент', hint: 'Лаги, сваи, лента, УШП', icon: <SquareStack size={16} /> },
+      { id: 'roof', label: 'Крыша', hint: 'Скаты, стропила, покрытие', icon: <Warehouse size={16} /> },
     ],
   },
   {
     id: 'shell',
     label: 'Оболочка',
     items: [
-      { id: 'sheathing', label: 'Обшивка', hint: 'Листы снаружи и раскладка', icon: <PanelsTopLeft size={16} /> },
-      { id: 'inner', label: 'Внутри', hint: 'Утепление, мембрана, отделка', icon: <Thermometer size={16} /> },
+      { id: 'sheathing', label: 'Обшивка фасада', hint: 'Листы снаружи и схема раскладки', icon: <PanelsTopLeft size={16} /> },
+      { id: 'inner', label: 'Утепление и отделка', hint: 'Мембрана, минвата, обшивка изнутри', icon: <Thermometer size={16} /> },
     ],
   },
   {
     id: 'materials',
     label: 'Материалы',
     items: [
-      { id: 'materials', label: 'Спецификация', hint: 'Сколько и чего нужно', icon: <Boxes size={16} /> },
-      { id: 'cuts', label: 'Раскрой', hint: 'Карта распила без отхода', icon: <Scissors size={16} /> },
+      { id: 'materials', label: 'Ведомость материалов', hint: 'Сколько досок и листов купить', icon: <Boxes size={16} /> },
+      { id: 'cuts', label: 'Раскрой', hint: 'Карта распила и отход', icon: <Scissors size={16} /> },
     ],
   },
   {
     id: 'money',
     label: 'Смета',
     items: [
-      { id: 'estimate', label: 'Стоимость', hint: 'Цены, работы, наценка, бюджет', icon: <Calculator size={16} /> },
-      { id: 'tiers', label: 'Варианты', hint: 'Эконом / стандарт / премиум', icon: <Sparkles size={16} /> },
+      { id: 'estimate', label: 'Стоимость', hint: 'Цены, работы, наценка, бюджет заказчика', icon: <Calculator size={16} /> },
+      { id: 'tiers', label: 'Варианты комплектации', hint: 'Базовый, оптимальный, премиум', icon: <Sparkles size={16} /> },
     ],
   },
   {
     id: 'engineering',
-    label: 'Инженерия',
-    items: [{ id: 'physics', label: 'Тепло и нагрузки', hint: 'R-стены, снег, ветер, прогибы', icon: <Activity size={16} /> }],
+    label: 'Проверки',
+    items: [{ id: 'physics', label: 'Тепло и прочность', hint: 'Сопротивление теплопередаче, снег, ветер, прогибы', icon: <Activity size={16} /> }],
   },
 ];
 
@@ -85,3 +86,6 @@ export const ALL_SECTIONS: Section[] = SECTIONS.flatMap((g) => g.items);
 export const findSection = (id: TabId): Section | undefined => ALL_SECTIONS.find((s) => s.id === id);
 
 export const findGroupOf = (id: TabId): SectionGroup | undefined => SECTIONS.find((g) => g.items.some((s) => s.id === id));
+
+/** Номер шага этапа — для понятной навигации «1 → 6». */
+export const stepOf = (id: TabId): number => SECTIONS.findIndex((g) => g.items.some((s) => s.id === id)) + 1;

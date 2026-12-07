@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, FileJson, FileSpreadsheet, FileText, Link2, X, Box } from 'lucide-react';
 import { useStore } from './store';
 import { computeProject } from './lib/calc';
+import { audit as auditIssues } from './lib/audit';
+import { fmt, money } from './lib/cut';
 import { Header } from './components/Header';
-import Tabs from './components/Tabs';
-import { SECTIONS, findSection, findGroupOf } from './components/sections';
+import PanelHeader from './components/Tabs';
+import { findSection, findGroupOf } from './components/sections';
+import Sidebar from './components/Sidebar';
 import Viewport from './components/Viewport';
 import HousePanel from './components/panels/HousePanel';
 import WallsPanel from './components/panels/WallsPanel';
@@ -66,6 +69,7 @@ export default function App() {
   const [cloudOpen, setCloudOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
   const [cloudOn, setCloudOn] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   const start = (p: Project | null) => {
     if (p) load(p);
@@ -196,11 +200,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setTab, undo, redo]);
 
-  const { c, ms } = useMemo(() => {
+  const { c, ms, audit } = useMemo(() => {
     const t0 = performance.now();
     const out = computeProject(project);
-    return { c: out, ms: Math.max(1, Math.round(performance.now() - t0)) };
+    return { c: out, ms: Math.max(1, Math.round(performance.now() - t0)), audit: auditIssues(project, out) };
   }, [project]);
+
+  const auditErrors = audit.filter((a) => a.level === 'error').length;
+  const auditWarns = audit.filter((a) => a.level === 'warn').length;
+
 
   const print = () => {
     const html = buildReportHtml(project, c);
@@ -275,57 +283,21 @@ export default function App() {
       />
 
       <div className="app-shell relative flex min-h-0 flex-1">
-        {/* Left rail: разделы по группам, активный подписан */}
-        <aside
-          className="no-print hidden w-[68px] shrink-0 flex-col items-center gap-1 border-r py-3 md:flex"
-          style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 55%, transparent)' }}
-          aria-label="Разделы конструктора"
-        >
-          <button
-            className="btn btn-ghost btn-sm !p-2"
-            onClick={() => setStarted(false)}
-            title="На главную"
-            aria-label="На главную"
-            style={{ color: 'var(--text-dim)' }}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 10.5 12 3l9 7.5" />
-              <path d="M5.5 9.5V21h13V9.5" />
-            </svg>
-          </button>
-          <div className="my-1 h-px w-7" style={{ background: 'var(--border)' }} />
-          {SECTIONS.map((g) => (
-            <div key={g.id} className="flex w-full flex-col items-center gap-0.5">
-              {g.items.map((item) => {
-                const on = tab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setTab(item.id)}
-                    title={`${item.label} — ${item.hint}`}
-                    aria-label={item.label}
-                    aria-current={on ? 'page' : undefined}
-                    className="group relative grid h-9 w-9 place-items-center rounded-[11px] transition-all"
-                    style={{
-                      background: on ? 'var(--accent-soft)' : 'transparent',
-                      color: on ? 'var(--accent)' : 'var(--text-mute)',
-                      boxShadow: on ? 'inset 0 0 0 1px color-mix(in oklab, var(--accent) 32%, transparent)' : 'none',
-                    }}
-                  >
-                    <span className="[&>svg]:h-[17px] [&>svg]:w-[17px]">{item.icon}</span>
-                    <span
-                      className="pointer-events-none absolute left-[46px] z-30 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-bold opacity-0 transition-opacity group-hover:opacity-100"
-                      style={{ background: 'var(--panel-2)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}
-                    >
-                      {item.label}
-                    </span>
-                  </button>
-                );
-              })}
-              <div className="my-0.5 h-px w-5" style={{ background: 'color-mix(in oklab, var(--border) 70%, transparent)' }} />
-            </div>
-          ))}
-        </aside>
+        <Sidebar
+          active={tab}
+          onChange={setTab}
+          projectName={project.name}
+          area={`${fmt(c.totals.floorArea, 0)} м²`}
+          total={money(c.cost.total)}
+          audit={{ errors: auditErrors, warns: auditWarns }}
+          onAudit={() => {
+            setAuditOpen(true);
+            requestAnimationFrame(() => {
+              document.getElementById('audit-panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            });
+          }}
+          onHome={() => setStarted(false)}
+        />
 
         {/* 3D stage */}
         <main className="app-stage relative min-w-0 flex-1" data-collapsed={stageCollapsed}>
@@ -349,27 +321,25 @@ export default function App() {
           className="app-panel no-print flex w-[min(100%,400px)] shrink-0 flex-col border-l"
           style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 88%, transparent)', backdropFilter: 'blur(18px)' }}
         >
-          <Tabs active={tab} onChange={setTab} />
+          <PanelHeader active={tab} onChange={setTab} />
 
-          {/* на телефоне вместо сетки вкладок — заголовок раздела */}
+          {/* на телефоне — компактная шапка раздела вместо сетки вкладок */}
           <div
-            className="flex shrink-0 items-center justify-between border-b px-3 py-2 md:hidden"
-            style={{ borderColor: 'var(--border)' }}
+            className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2.5 md:hidden"
+            style={{ borderColor: 'var(--border)', background: 'var(--bg-soft)' }}
           >
             <div className="min-w-0">
-              <h2 className="truncate text-[14px] font-extrabold tracking-tight">{findSection(tab)?.label}</h2>
-              <p className="truncate text-[11px]" style={{ color: 'var(--text-mute)' }}>
+              <h2 className="truncate text-[15px] font-extrabold tracking-tight">{findSection(tab)?.label}</h2>
+              <p className="truncate text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
                 {findSection(tab)?.hint}
               </p>
             </div>
-            <span className="lbl shrink-0" style={{ fontSize: 11 }}>
-              {findGroupOf(tab)?.label}
-            </span>
+            <span className="chip shrink-0">{findGroupOf(tab)?.label}</span>
           </div>
-          <div className="app-panel-scroll min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="app-panel-scroll min-h-0 flex-1 overflow-y-auto p-3.5">
             <div className="space-y-3">
               {Panel()}
-              <AuditPanel project={project} c={c} />
+              <AuditPanel project={project} c={c} open={auditOpen} onOpenChange={setAuditOpen} />
             </div>
           </div>
         </section>
