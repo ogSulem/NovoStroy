@@ -1,0 +1,127 @@
+import { useMemo } from 'react';
+import { ArrowRight, Check, Layers, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { useStore } from '../../store';
+import { Card } from '../ui';
+import type { Computed } from '../../lib/calc';
+import type { Project } from '../../lib/types';
+import { buildTiers } from '../../lib/tiers';
+import { fmt, money } from '../../lib/cut';
+
+export { buildTiers };
+
+/** Сравнение трёх сценариев: цена, тепло и прочность рядом. */
+export default function TiersPanel({ c }: { c: Computed }) {
+  const { project, load, toast } = useStore();
+  const tiers = useMemo(() => buildTiers(project), [project]);
+  const activeId = tiers.reduce((best, t) => (Math.abs(t.total - c.cost.total) < Math.abs(best.total - c.cost.total) ? t : best), tiers[1]).id;
+
+  return (
+    <div className="space-y-3">
+      <Card title="Три варианта в один клик" desc="Сравните стоимость и выберите сценарий для заказчика" icon={<Sparkles size={15} />}>
+        <div className="space-y-2">
+          {tiers.map((t) => {
+            const active = t.id === activeId;
+            const cheaper = t.delta < 0;
+            return (
+              <div
+                key={t.id}
+                className="rounded-xl border p-3 transition-all"
+                style={{
+                  borderColor: active ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',
+                  background: active ? 'var(--accent-soft)' : 'transparent',
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[13px] font-extrabold">{t.name}</span>
+                      {active && <span className="chip">текущий</span>}
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="tnum text-[14px] font-extrabold">{money(t.total)}</div>
+                    <div className="text-[10px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
+                  </div>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  {[
+                    { k: 'R стены', v: fmt(t.rWall, 2), bad: t.rWall < c.thermal.req.wall, hint: 'норма ' + fmt(c.thermal.req.wall, 2) },
+                    { k: 'Прогиб лаг', v: `${fmt(t.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)}`, bad: !t.ok },
+                    { k: 'Стоек', v: String(t.studs), bad: false },
+                  ].map((x) => (
+                    <div key={x.k} className="rounded-lg px-2 py-1" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)' }}>
+                      <div className="lbl" style={{ fontSize: 8.5 }}>{x.k}</div>
+                      <div className="tnum text-[11px] font-extrabold" style={{ color: x.bad ? 'var(--warn)' : 'var(--text)' }}>{x.v}</div>
+                      {x.hint && <div className="text-[8.5px]" style={{ color: 'var(--text-mute)' }}>{x.hint}</div>}
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[10px] font-semibold" style={{ color: 'var(--text-dim)' }}>
+                    <span>{fmt(t.volume, 2)} м³</span>
+                    <span>·</span>
+                    <span>{t.sheets} листов</span>
+                    {t.delta !== 0 && (
+                      <span className="flex items-center gap-0.5" style={{ color: cheaper ? 'var(--good)' : 'var(--warn)' }}>
+                        {cheaper ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
+                        {money(Math.abs(t.delta))}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    className={active ? 'btn btn-sm' : 'btn btn-primary btn-sm'}
+                    onClick={() => {
+                      load(t.config);
+                      toast(`Применён вариант «${t.name}»`, 'ok');
+                    }}
+                  >
+                    {active ? <Check size={13} /> : <ArrowRight size={13} />}
+                    {active ? 'Применён' : 'Применить'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title="Что меняется" icon={<Layers size={15} />}>
+        <div className="table-scroll">
+        <table className="w-full text-[11px]">
+          <thead>
+            <tr style={{ color: 'var(--text-mute)' }}>
+              <th className="py-1 text-left font-bold">Параметр</th>
+              {tiers.map((t) => (
+                <th key={t.id} className="py-1 text-right font-bold">{t.name}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['Стойка', (p: Project) => `${p.board.thickness}×${p.board.width}`],
+              ['Шаг', (p: Project) => `${p.board.spacing} мм`],
+              ['Утеплитель', (p: Project) => `${p.insulation.thickness} мм`],
+              ['Обшивка', (p: Project) => `${p.wallSheathing.thickness} мм`],
+              ['Стропило', (p: Project) => `${p.roof.rafterThickness}×${p.roof.rafterHeight}`],
+              ['Пол', (p: Project) => `${p.floor.joistThickness}×${p.floor.joistHeight}`],
+              ['Кровля', (p: Project) => (p.coating.type === 'seam' ? 'фальц' : p.coating.type === 'metal' ? 'металл' : p.coating.type === 'shingle' ? 'черепица' : 'нет')],
+              ['Шаг стропил', (p: Project) => `${p.roof.spacing} мм`],
+              ['Уклон', (p: Project) => `${p.roof.slope}°`],
+              ['Фундамент', (p: Project) => ({ usp: 'УШП', strip: 'лента', piles: 'сваи', screw: 'винтовые', none: 'нет' }[p.foundation.type as string] ?? p.foundation.type)],
+              ['Наценка', (p: Project) => `${p.prices.marginPct}%`],
+            ].map(([label, fn]) => (
+              <tr key={label as string} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                <td className="py-1 font-semibold" style={{ color: 'var(--text-dim)' }}>{label as string}</td>
+                {tiers.map((t) => (
+                  <td key={t.id} className="tnum py-1 text-right">{(fn as (p: Project) => string)(t.config)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      </Card>
+    </div>
+  );
+}

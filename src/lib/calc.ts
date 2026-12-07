@@ -1,0 +1,1003 @@
+import type {
+  CutGroup,
+  MaterialRow,
+  Opening,
+  PackedPiece,
+  Project,
+  SheetMaterial,
+  WallId,
+} from './types';
+import {
+  buildFloor,
+  buildFoundation,
+  buildFraming,
+  buildRoof,
+  coatingLayout,
+  roofGeometry,
+  sheathingPieces,
+  wallFrames,
+  wallArea,
+  type WallFrame,
+} from './geometry';
+import { cutGroups, pack2D, type PieceReq } from './cut';
+
+export const COATING_LABEL: Record<string, string> = {
+  metal: 'Металлочерепица',
+  seam: 'Фальцевая кровля',
+  shingle: 'Гибкая черепица',
+  ondulin: 'Ондулин',
+  none: 'Без покрытия',
+};
+
+export const REGIONS: { name: string; gsop: number; tOutside: number; snow: number }[] = [
+  { name: 'Москва', gsop: 4552, tOutside: -25, snow: 3 },
+  { name: 'Санкт-Петербург', gsop: 4796, tOutside: -24, snow: 3 },
+  { name: 'Казань', gsop: 5140, tOutside: -30, snow: 4 },
+  { name: 'Екатеринбург', gsop: 5760, tOutside: -32, snow: 3 },
+  { name: 'Новосибирск', gsop: 6476, tOutside: -37, snow: 4 },
+  { name: 'Краснодар', gsop: 2680, tOutside: -18, snow: 2 },
+  { name: 'Сочи', gsop: 1560, tOutside: -10, snow: 1 },
+  { name: 'Якутск', gsop: 11280, tOutside: -51, snow: 2 },
+  { name: 'Мурманск', gsop: 5900, tOutside: -29, snow: 4 },
+  { name: 'Владивосток', gsop: 4280, tOutside: -21, snow: 2 },
+];
+
+export const PRESETS = [
+  { id: 'de-kvh', name: 'Германия KVH', t: 60, w: 160, spacing: 625, note: 'Тёплый каркас, шаг 625' },
+  { id: 'fi-48', name: 'Финляндия 48×198', t: 48, w: 198, spacing: 600, note: 'Тёплый каркас, шаг 600' },
+  { id: 'ru-50', name: 'Россия 50×150', t: 50, w: 150, spacing: 600, note: 'Классика, шаг 600' },
+  { id: 'ca-38', name: 'Канада 38×140', t: 38, w: 140, spacing: 400, note: 'Прочный, шаг 400' },
+  { id: 'eco-50', name: 'Эконом 50×100', t: 50, w: 100, spacing: 600, note: 'Бытовка / гараж' },
+];
+
+/** Базовые проёмы для сетки 10 × 7,5 м (16 / 12 секций по 625 мм). */
+export const DEFAULT_OPENINGS: Opening[] = [
+  { id: 'o1', wall: 'A', kind: 'window', line: 3, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+  { id: 'o2', wall: 'A', kind: 'door', line: 9, bays: 3, width: 900, bottom: 0, top: 2100, header: 0, supports: 1 },
+  { id: 'o3', wall: 'A', kind: 'window', line: 13, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+  { id: 'o4', wall: 'B', kind: 'window', line: 4, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+  { id: 'o5', wall: 'C', kind: 'window', line: 6, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+  { id: 'o6', wall: 'D', kind: 'window', line: 4, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+];
+
+export const DEFAULT_PROJECT: Project = {
+  name: 'Каркасный дом «Аврора»',
+  client: 'Иванов И. И.',
+  address: 'Ленинградская обл., п. Сосново',
+  house: { lengthX: 10000, widthY: 7500, sectionsX: 16, sectionsY: 12, wallHeight: 2700 },
+  board: {
+    thickness: 60,
+    width: 160,
+    spacing: 625,
+    autoSpacing: true,
+    stockLength: 6000,
+    topStrapping: 1,
+    corner: 'stack',
+  },
+  openings: DEFAULT_OPENINGS,
+  wallSheathing: {
+    enabled: true,
+    short: 1250,
+    long: 2500,
+    thickness: 15,
+    minPiece: 300,
+    stagger: true,
+    orientation: 'vertical',
+  },
+  innerSheathing: {
+    enabled: true,
+    short: 1250,
+    long: 2800,
+    thickness: 12,
+    minPiece: 300,
+    stagger: false,
+    orientation: 'vertical',
+  },
+  insulation: { enabled: true, thickness: 150, density: 38 },
+  roof: {
+    enabled: true,
+    slope: 35,
+    rafterThickness: 60,
+    rafterHeight: 160,
+    joistThickness: 60,
+    joistHeight: 160,
+    eaveOverhang: 500,
+    gableOverhang: 300,
+    ridge: 'X',
+    collars: 'auto',
+    spacing: 625,
+    sheathing: true,
+  },
+  prices: {
+    lumberM3: 24000,
+    sheet15: 1180,
+    sheet12: 890,
+    insulationM2: 640,
+    roofM2: 720,
+    membraneM2: 95,
+    fastenersM3: 3200,
+    laborM2: 4200,
+    delivery: 18000,
+    marginPct: 12,
+    budget: 1500000,
+    sheet18: 1450,
+    plywood12: 980,
+    laborRoofM2: 900,
+    laborFloorM2: 650,
+    foundationM: 0,
+  },
+  floor: {
+    enabled: true,
+    joistThickness: 60,
+    joistHeight: 200,
+    spacing: 625,
+    deck: 'osb18',
+    insulation: true,
+    insulationThickness: 200,
+  },
+  foundation: { type: 'piles', pileSpacing: 2000, unitPrice: 0 },
+  thermal: { region: 'Санкт-Петербург', lambda: 0.038, tIn: 21, vaporBarrier: true },
+  loads: { snowRegion: 3, windRegion: 2, floorLive: 150 },
+  coating: { type: 'metal', priceM2: 720, sheetW: 1180, sheetL: 2000, underlayment: true },
+  branding: { company: 'СтройДом СПб', phone: '+7 (812) 000-00-00', site: 'stroy-dom.ru', manager: 'Рустам С.', accent: '#7c2ef5' },
+  stockLengths: [6000, 4000],
+};
+
+export interface Computed {
+  frames: WallFrame[];
+  members: ReturnType<typeof buildFraming>['members'];
+  walls: ReturnType<typeof buildFraming>['walls'];
+  cuts: CutGroup[];
+  sheetMaterials: SheetMaterial[];
+  materials: MaterialRow[];
+  totals: {
+    volume: number;
+    lumber: number;
+    sheets: number;
+    sheetArea: number;
+    area: number;
+    netWall: number;
+    grossWall: number;
+    openingArea: number;
+      roofArea: number;
+    floorArea: number;
+    innerArea: number;
+    rafterLen: number;
+    rise: number;
+    volumeWithWaste: number;
+    wastePct: number;
+    studs: number;
+    pieces: number;
+    cutLength: number;
+    foundationPiles: number;
+    foundationLength: number;
+    weight: number;
+    weightLumber: number;
+    weightSheets: number;
+    weightRoof: number;
+    weightFloor: number;
+    perM2Weight: number;
+  };
+  thermal: {
+    rWall: number;
+    rRoof: number;
+    rFloor: number;
+    uWall: number;
+    gsop: number;
+    dewpointMargin: number;
+    floorHeating: number;
+    req: { wall: number; roof: number; floor: number };
+  };
+  loads: {
+    roofWeight: number;
+    snow: number;
+    snowGround: number;
+    wind: number;
+    windPressure: number;
+    rafterLoad: number;
+    rafterStress: number;
+    rafterAllow: number;
+    deflection: number;
+    deflectionLimit: number;
+    floorLoad: number;
+    joistStress: number;
+    joistAllow: number;
+    joistDeflection: number;
+    joistLimit: number;
+    raftersOk: boolean;
+    joistsOk: boolean;
+  };
+  coating: { sheets: number; area: number; rows: number; perRow: number; cutPct: number };
+  foundationInfo: {
+    members: unknown[];
+    piles: number;
+    points: { x: number; z: number }[];
+    length: number;
+    volumeConcrete: number;
+  };
+  cost: {
+    lumber: number;
+    sheets: number;
+    insulation: number;
+    roof: number;
+    consumables: number;
+    foundation: number;
+    labor: number;
+    delivery: number;
+    subtotal: number;
+    margin: number;
+    total: number;
+    perM2: number;
+  };
+}
+
+/**
+ * Fills in fields missing from older saved projects / shared links,
+ * so the app never breaks on a partial config.
+ */
+/** Актуальная версия формата проекта. Старые файлы доводит normalizeProject(). */
+export const SCHEMA_VERSION = 3;
+
+export function normalizeProject(input: Project): Project {
+  const base = DEFAULT_PROJECT;
+  const p: any = input && typeof input === 'object' ? input : {};
+  const num = (v: unknown, fallback: number, min: number, max: number) => {
+    // null / '' / bool / объект — это «нет значения», а не ноль: иначе дом 10×7 становится 10×2
+    if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'object') return fallback;
+    if (typeof v === 'string' && !v.trim()) return fallback;
+    const n = typeof v === 'number' ? v : Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+  for (const key of ['prices', 'floor', 'foundation', 'thermal', 'loads', 'coating', 'branding', 'house', 'board', 'roof', 'insulation', 'wallSheathing', 'innerSheathing'] as const) {
+    p[key] = { ...(base as any)[key], ...(p[key] && typeof p[key] === 'object' ? p[key] : {}) };
+  }
+  if (!Array.isArray(p.openings)) p.openings = structuredClone(base.openings);
+  if (!Array.isArray(p.stockLengths) || !p.stockLengths.length) p.stockLengths = structuredClone(base.stockLengths);
+  p.schema = SCHEMA_VERSION;
+  p.stockLengths = p.stockLengths
+    .map((v: unknown) => Math.round(num(v, 6000, 1200, 12000)))
+    .filter((v: number, i: number, a: number[]) => a.indexOf(v) === i)
+    .sort((a: number, b: number) => a - b);
+  if (!p.stockLengths.length) p.stockLengths = [6000];
+
+  const h = p.house;
+  h.lengthX = Math.round(num(h.lengthX, base.house.lengthX, 2000, 40000));
+  h.widthY = Math.round(num(h.widthY, base.house.widthY, 2000, 40000));
+  h.wallHeight = Math.round(num(h.wallHeight, base.house.wallHeight, 2000, 6000));
+  h.sectionsX = Math.round(num(h.sectionsX, base.house.sectionsX, 1, 200));
+  h.sectionsY = Math.round(num(h.sectionsY, base.house.sectionsY, 1, 200));
+
+  const b = p.board;
+  b.thickness = Math.round(num(b.thickness, base.board.thickness, 20, 100));
+  b.width = Math.round(num(b.width, base.board.width, 60, 400));
+  b.spacing = Math.round(num(b.spacing, base.board.spacing, 200, 1200));
+  b.stockLength = Math.round(num(b.stockLength, base.board.stockLength, 1200, 12000));
+  b.stagger = Boolean(b.stagger);
+  b.autoSpacing = Boolean(b.autoSpacing);
+
+  p.roof.slope = num(p.roof.slope, base.roof.slope, 0, 55);
+  p.roof.eaveOverhang = Math.round(num(p.roof.eaveOverhang, base.roof.eaveOverhang, 0, 1500));
+  p.roof.gableOverhang = Math.round(num(p.roof.gableOverhang, base.roof.gableOverhang, 0, 1500));
+  p.roof.rafterThickness = Math.round(num(p.roof.rafterThickness, base.roof.rafterThickness, 25, 100));
+  p.roof.joistThickness = Math.round(num(p.roof.joistThickness, base.roof.joistThickness, 25, 100));
+  p.roof.joistHeight = Math.round(num(p.roof.joistHeight, base.roof.joistHeight, 100, 400));
+  if (!['X', 'Y'].includes(p.roof.ridge)) p.roof.ridge = base.roof.ridge;
+  if (!['none', 'auto', 'always'].includes(p.roof.collars)) p.roof.collars = base.roof.collars;
+  p.roof.rafterHeight = Math.round(num(p.roof.rafterHeight, base.roof.rafterHeight, 100, 400));
+  p.roof.spacing = Math.round(num(p.roof.spacing, base.roof.spacing, 300, 1200));
+  p.insulation.thickness = Math.round(num(p.insulation.thickness, base.insulation.thickness, 50, 400));
+  p.thermal.lambda = num(p.thermal.lambda, base.thermal.lambda, 0.025, 0.06);
+  if (!REGIONS.some((r) => r.name === p.thermal.region)) p.thermal.region = base.thermal.region;
+  p.loads.snowRegion = Math.round(num(p.loads.snowRegion, base.loads.snowRegion, 1, 8));
+  p.loads.windRegion = Math.round(num(p.loads.windRegion, base.loads.windRegion, 1, 7));
+  for (const k of ['wallSheathing', 'innerSheathing'] as const) {
+    p[k].short = Math.round(num(p[k].short, base[k].short, 600, 3000));
+    p[k].long = Math.round(num(p[k].long, base[k].long, 600, 3000));
+    p[k].thickness = Math.round(num(p[k].thickness, base[k].thickness, 6, 40));
+    p[k].minPiece = Math.round(num(p[k].minPiece, base[k].minPiece, 100, 1500));
+    p[k].enabled = Boolean(p[k].enabled);
+    if (p[k].orientation !== 'horizontal') p[k].orientation = 'vertical';
+  }
+  // проёмы: валидная сетка (линия/секции) + размеры в пределах стены и высоты
+  const WALLS = ['A', 'B', 'C', 'D'];
+  p.openings = p.openings
+    .filter((o: any) => o && typeof o === 'object')
+    .map((o: any, i: number) => {
+      const wall = WALLS.includes(o.wall) ? o.wall : 'A';
+      const wallLen = wall === 'A' || wall === 'C' ? h.lengthX : h.widthY;
+      const sections = wall === 'A' || wall === 'C' ? h.sectionsX : h.sectionsY;
+      const spacing = wallLen / Math.max(1, sections);
+      const kind = ['window', 'door', 'gate'].includes(o.kind) ? o.kind : 'window';
+      let bays = Math.round(num(o.bays, 1, 1, Math.max(1, sections)));
+      let line = Math.round(num(o.line, 0, 0, Math.max(0, sections - bays)));
+      let width = Math.round(num(o.width, Math.min(1200, wallLen), 300, wallLen));
+      // если проём шире, чем занимает по сетке — расширяем число секций
+      if (width > bays * spacing + 1) bays = Math.max(1, Math.min(sections, Math.ceil(width / spacing)));
+      line = Math.min(line, Math.max(0, sections - bays));
+      width = Math.min(width, Math.round(bays * spacing));
+      const bottomRaw = kind === 'window' ? num(o.bottom, 900, 0, h.wallHeight - 400) : num(o.bottom, 0, 0, h.wallHeight - 600);
+      const topRaw = num(o.top, kind === 'window' ? 2200 : 2100, bottomRaw + 300, h.wallHeight - 100);
+      const bottom = Math.round(bottomRaw);
+      const top = Math.round(Math.max(bottom + 300, Math.min(topRaw, h.wallHeight - 100)));
+      return {
+        id: typeof o.id === 'string' && o.id ? o.id : `o${i + 1}-${Math.random().toString(36).slice(2, 7)}`,
+        wall,
+        kind,
+        line,
+        bays,
+        width,
+        bottom,
+        top,
+        header: Math.round(num(o.header, 0, 0, 400)),
+        supports: Math.round(num(o.supports, 1, 0, 3)),
+      };
+    });
+  // проёмы не должны наезжать друг на друга: разводим по стене, лишние убираем
+  const byWall = new Map<string, typeof p.openings>();
+  for (const o of p.openings) {
+    const arr = byWall.get(o.wall) ?? [];
+    arr.push(o);
+    byWall.set(o.wall, arr);
+  }
+  const kept: typeof p.openings = [];
+  for (const [wall, list] of byWall) {
+    const h2 = p.house;
+    const frameLen = wall === 'A' || wall === 'C' ? h2.lengthX : h2.widthY;
+    const sections = wall === 'A' || wall === 'C' ? h2.sectionsX : h2.sectionsY;
+    const bay = frameLen / Math.max(1, sections);
+    list.sort((a: any, b: any) => a.line - b.line || a.x - b.x);
+    let cursor = 0;
+    for (const o of list as any[]) {
+      const w = o.width;
+      const want = (o.line ?? 0) * bay;
+      const x = Math.max(want, cursor);
+      if (x + w > frameLen + 1) continue; // места нет — проём не влезает
+      o.x = Math.round(x);
+      kept.push(o);
+      cursor = x + w + Math.max(100, bay * 0.15);
+    }
+  }
+  p.openings = kept;
+
+  // ---- деньги и всё, что умножается: битые числа из чужого JSON не должны давать NaN
+  const price = (v: unknown, fallback: number, max = 5_000_000) => num(v, fallback, 0, max);
+  const pr = p.prices;
+  pr.lumberM3 = price(pr.lumberM3, base.prices.lumberM3, 1_000_000);
+  pr.sheet15 = price(pr.sheet15, base.prices.sheet15, 100_000);
+  pr.sheet12 = price(pr.sheet12, base.prices.sheet12, 100_000);
+  pr.sheet18 = price(pr.sheet18, base.prices.sheet18, 100_000);
+  pr.plywood12 = price(pr.plywood12, base.prices.plywood12, 100_000);
+  pr.insulationM2 = price(pr.insulationM2, base.prices.insulationM2, 100_000);
+  pr.roofM2 = price(pr.roofM2, base.prices.roofM2, 100_000);
+  pr.membraneM2 = price(pr.membraneM2, base.prices.membraneM2, 100_000);
+  pr.fastenersM3 = price(pr.fastenersM3, base.prices.fastenersM3, 1_000_000);
+  pr.laborM2 = price(pr.laborM2, base.prices.laborM2, 1_000_000);
+  pr.laborRoofM2 = price(pr.laborRoofM2, base.prices.laborRoofM2, 1_000_000);
+  pr.laborFloorM2 = price(pr.laborFloorM2, base.prices.laborFloorM2, 1_000_000);
+  pr.foundationM = price(pr.foundationM, base.prices.foundationM, 1_000_000);
+  pr.delivery = price(pr.delivery, base.prices.delivery, 10_000_000);
+  pr.budget = price(pr.budget, base.prices.budget, 1_000_000_000);
+  pr.marginPct = num(pr.marginPct, base.prices.marginPct, -50, 200);
+
+  p.coating.priceM2 = price(p.coating.priceM2, base.coating.priceM2, 100_000);
+  p.coating.sheetW = Math.round(num(p.coating.sheetW, base.coating.sheetW, 300, 2000));
+  p.coating.sheetL = Math.round(num(p.coating.sheetL, base.coating.sheetL, 300, 6000));
+  p.coating.underlayment = Boolean(p.coating.underlayment);
+  if (!['metal', 'seam', 'shingle', 'ondulin', 'none'].includes(p.coating.type)) p.coating.type = 'metal';
+
+  p.floor.joistThickness = Math.round(num(p.floor.joistThickness, base.floor.joistThickness, 25, 100));
+  p.floor.joistHeight = Math.round(num(p.floor.joistHeight, base.floor.joistHeight, 100, 400));
+  p.floor.spacing = Math.round(num(p.floor.spacing, base.floor.spacing, 300, 1200));
+  p.floor.insulationThickness = Math.round(num(p.floor.insulationThickness, base.floor.insulationThickness, 50, 400));
+  if (!['osb18', 'osb22', 'board', 'none'].includes(p.floor.deck)) p.floor.deck = base.floor.deck;
+  p.floor.enabled = Boolean(p.floor.enabled);
+  p.floor.insulation = Boolean(p.floor.insulation);
+
+  if (!['piles', 'screw', 'strip', 'usp', 'none'].includes(p.foundation.type)) p.foundation.type = base.foundation.type;
+  p.foundation.pileSpacing = Math.round(num(p.foundation.pileSpacing, base.foundation.pileSpacing, 600, 6000));
+  p.foundation.unitPrice = price(p.foundation.unitPrice, base.foundation.unitPrice, 1_000_000);
+
+  p.insulation.density = Math.round(num(p.insulation.density, base.insulation.density, 10, 120));
+  p.insulation.enabled = Boolean(p.insulation.enabled);
+  p.thermal.tIn = num(p.thermal.tIn, base.thermal.tIn, 5, 30);
+  p.thermal.vaporBarrier = Boolean(p.thermal.vaporBarrier);
+  p.loads.floorLive = num(p.loads.floorLive, base.loads.floorLive, 50, 600);
+  p.roof.enabled = Boolean(p.roof.enabled);
+  p.roof.sheathing = Boolean(p.roof.sheathing);
+
+  // брендинг: всё строки, иначе в PDF попадёт «undefined»
+  const br = p.branding;
+  br.company = typeof br.company === 'string' ? br.company.slice(0, 80) : String(base.branding.company);
+  br.phone = typeof br.phone === 'string' ? br.phone.slice(0, 40) : String(base.branding.phone);
+  br.site = typeof br.site === 'string' ? br.site.slice(0, 80) : String(base.branding.site);
+  br.manager = typeof br.manager === 'string' ? br.manager.slice(0, 80) : String(base.branding.manager);
+  if (!/^#[0-9a-f]{3,8}$/i.test(String(br.accent))) br.accent = base.branding.accent;
+  p.name = typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 120) : base.name;
+  p.client = typeof p.client === 'string' ? p.client.slice(0, 120) : '';
+  p.address = typeof p.address === 'string' ? p.address.slice(0, 200) : '';
+
+  return p as Project;
+}
+
+export function computeProject(input: Project): Computed {
+  const p: Project = structuredClone(input);
+  normalizeProject(p);
+  const frames = wallFrames(p.house);
+  // snap spacing to grid
+  if (p.board.autoSpacing) {
+    for (const f of frames) f.spacing = f.length / Math.max(1, f.sections);
+    p.board.spacing = Math.round(p.house.lengthX / Math.max(1, p.house.sectionsX));
+  } else {
+    for (const f of frames) {
+      f.sections = Math.max(1, Math.round(f.length / p.board.spacing));
+      f.spacing = f.length / f.sections;
+    }
+  }
+  const { members, walls } = buildFraming(p.house, p.board, frames, p.openings);
+  const roofMembers = buildRoof(p.house, p.roof);
+  const floorMembers = p.floor.enabled ? buildFloor(p.house, p.floor) : [];
+  const foundation = buildFoundation(p.house, p.foundation.type, p.foundation.pileSpacing);
+  const allMembers = [...members, ...roofMembers, ...floorMembers, ...foundation.members];
+
+  // ---- lumber cut requests
+  const reqs: PieceReq[] = [];
+  let studs = 0;
+  for (const m of allMembers) {
+    if (!m.lumber) continue;
+    if (m.kind === 'stud' || m.kind === 'king' || m.kind === 'cripple') studs++;
+    reqs.push({
+      id: m.id,
+      len: Math.round(m.lumber.length),
+      role: roleLabel(m.kind, m.lumber.section),
+      section: m.lumber.section,
+    });
+  }
+  const stocks = p.stockLengths.length ? p.stockLengths : [p.board.stockLength];
+  const pricePerLength: Record<number, number> = {};
+  for (const l of stocks) pricePerLength[l] = (l * p.board.thickness * p.board.width * p.prices.lumberM3) / 1e9;
+  const cuts = cutGroups(reqs, stocks, pricePerLength);
+
+  // ---- sheathing panels
+  const sheetMaterials: SheetMaterial[] = [];
+
+  const addSheathing = (
+    key: string,
+    label: string,
+    cfg: Project['wallSheathing'],
+    inner: boolean,
+  ) => {
+    if (!cfg.enabled) return;
+    const big = Math.max(cfg.short, cfg.long);
+    const pieces: PackedPiece[] = [];
+    let runOffset = 0; // накопленный сдвиг стыков по периметру — перевязка на углах
+    for (const f of frames) {
+      const raw = sheathingPieces(f, p.house.wallHeight, cfg, { stagger: cfg.stagger, xOffset: runOffset });
+      raw.forEach((r, i) => {
+        const w = Math.min(Math.round(r.w), big);
+        const h = Math.min(Math.round(r.h), big);
+        if (w < 60 || h < 60) return;
+        pieces.push({
+          w,
+          h,
+          id: `${f.id}-${i}`,
+          x: 0,
+          y: 0,
+          rotated: false,
+          label: `${inner ? 'вн.' : 'нар.'} ${f.id}`,
+        });
+      });
+      runOffset += f.length;
+    }
+    const layout = pack2D(pieces, cfg.short, cfg.long);
+    const area = (layout.sheets.length * cfg.short * cfg.long) / 1e6;
+    const mats: SheetMaterial = {
+      key,
+      label,
+      thickness: cfg.thickness,
+      short: cfg.short,
+      long: cfg.long,
+      count: layout.sheets.length + layout.large.length,
+      area,
+      usedArea: layout.usedArea / 1e6,
+      wastePct: layout.wastePct,
+      layout,
+    };
+    sheetMaterials.push(mats);
+  };
+
+  addSheathing('sheet-out', 'Обшивка снаружи', p.wallSheathing, false);
+  addSheathing('sheet-in', 'Обшивка внутри', p.innerSheathing, true);
+
+  const wa = wallArea(p.house, frames);
+  const floorArea = (p.house.lengthX * p.house.widthY) / 1e6;
+  const rg = roofGeometry(p.house, p.board, p.roof);
+
+  // ---- materials
+  const lumberVol = cuts.reduce((s, g) => s + g.volume, 0);
+  const totalBoards = cuts.reduce((s, g) => s + g.boards.length, 0);
+  const boardVolume = (g: CutGroup, b: { stock: number }) =>
+    (b.stock * g.section.thickness * g.section.width) / 1e9;
+  const lumberVolumePurchased = cuts.reduce((s, g) => s + g.boards.reduce((x, b) => x + boardVolume(g, b), 0), 0);
+  const insulationQty = p.insulation.enabled ? wa.net / 1e6 : 0;
+
+  const materials: MaterialRow[] = [];
+  // lumber split by purchased length, so the foreman orders exactly what the plan used
+  const byLength = new Map<number, { qty: number; vol: number; pieces: number; totalLength: number }>();
+  for (const g of cuts) {
+    for (const b of g.boards) {
+      const cur = byLength.get(b.stock) ?? { qty: 0, vol: 0, pieces: 0, totalLength: 0 };
+      cur.qty += 1;
+      cur.vol += (b.stock * g.section.thickness * g.section.width) / 1e9;
+      cur.pieces += b.cuts.length;
+      cur.totalLength += b.cuts.reduce((x, c) => x + c.len, 0);
+      byLength.set(b.stock, cur);
+    }
+  }
+  // lumber rows split per section + purchased length
+  for (const g of cuts) {
+    const lengths = [...new Set(g.boards.map((b) => b.stock))].sort((a, b) => a - b);
+    for (const len of lengths) {
+      const boards = g.boards.filter((b) => b.stock === len);
+      const vol = boards.reduce((s, b) => s + (b.stock * g.section.thickness * g.section.width) / 1e9, 0);
+      const pieceCount = boards.reduce((s, b) => s + b.cuts.length, 0);
+      materials.push({
+        key: `l-${g.key}-${len}`,
+        label: 'Доска',
+        size: `${g.section.thickness}×${g.section.width} × ${len}`,
+        unit: 'шт',
+        qty: boards.length,
+        pieces: pieceCount,
+        totalLength: boards.reduce((s, b) => s + b.used, 0),
+        volume: vol,
+        price: p.prices.lumberM3,
+        sum: vol * p.prices.lumberM3,
+        group: 'lumber',
+      });
+    }
+  }
+  for (const s of sheetMaterials) {
+    const sheetPrice =
+      s.thickness >= 18 ? p.prices.sheet18 : s.thickness >= 15 ? p.prices.sheet15 : s.thickness <= 12 ? p.prices.sheet12 : p.prices.sheet15;
+    const price = s.count * sheetPrice;
+    materials.push({
+      key: s.key,
+      label: s.label,
+      size: `лист ${s.short}×${s.long}×${s.thickness}`,
+      unit: 'лист',
+      qty: s.count,
+      pieces: s.layout.pieces,
+      area: s.usedArea,
+      price: sheetPrice,
+      sum: price,
+      group: 'sheet',
+    });
+  }
+  if (p.insulation.enabled) {
+    materials.push({
+      key: 'ins',
+      label: 'Утеплитель (плита)',
+      size: `${p.insulation.thickness} мм, ${p.insulation.density} кг/м³`,
+      unit: 'м²',
+      qty: Math.ceil(insulationQty * 1.05),
+      pieces: 0,
+      area: insulationQty,
+      price: p.prices.insulationM2,
+      sum: Math.ceil(insulationQty * 1.05) * p.prices.insulationM2,
+      group: 'insulation',
+    });
+    materials.push({
+      key: 'mem',
+      label: 'Мембрана / парозащита',
+      size: 'рулон 70 м²',
+      unit: 'м²',
+      qty: Math.ceil(insulationQty * 1.1),
+      pieces: 0,
+      area: insulationQty * 1.1,
+      price: p.prices.membraneM2,
+      sum: Math.ceil(insulationQty * 1.1) * p.prices.membraneM2,
+      group: 'insulation',
+    });
+  }
+  if (p.roof.enabled && p.coating.type !== 'none') {
+    const cl = coatingLayout(rg, p.coating.sheetW, p.coating.sheetL);
+    const total = cl.sheets * p.coating.priceM2 * ((p.coating.sheetW * p.coating.sheetL) / 1e6);
+    materials.push({
+      key: 'roof',
+      label: COATING_LABEL[p.coating.type],
+      size: `лист ${p.coating.sheetW}×${p.coating.sheetL} · ${cl.rows} ряда × ${cl.perRow}`,
+      unit: 'лист',
+      qty: cl.sheets,
+      pieces: cl.sheets,
+      area: cl.area,
+      price: p.coating.priceM2,
+      sum: total,
+      group: 'roof',
+    });
+    materials.push({
+      key: 'ridge',
+      label: 'Конёк и планки',
+      size: 'конёк + торцевые + карнизные',
+      unit: 'м.п.',
+      qty: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4),
+      pieces: 0,
+      price: 420,
+      sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * 420,
+      group: 'roof',
+    });
+    if (p.coating.underlayment) {
+      materials.push({
+        key: 'underlay',
+        label: 'Подкладочный ковёр / гидроизоляция',
+        size: 'рулон 15 м²',
+        unit: 'м²',
+        qty: Math.ceil((rg.area / 1e6) * 1.12),
+        pieces: 0,
+        area: (rg.area / 1e6) * 1.12,
+        price: 120,
+        sum: Math.ceil((rg.area / 1e6) * 1.12) * 120,
+        group: 'roof',
+      });
+    }
+  }
+  if (p.foundation.type !== 'none') {
+    const price =
+      p.foundation.type === 'strip'
+        ? foundation.volumeConcrete * 9500
+        : foundation.piles * (p.foundation.type === 'usp' ? 7200 : p.foundation.type === 'screw' ? 4800 : 4200);
+    materials.push({
+      key: 'foundation',
+      label:
+        p.foundation.type === 'strip'
+          ? 'Ленточный фундамент (бетон + арматура)'
+          : p.foundation.type === 'usp'
+            ? 'УШП — плита на сваях'
+            : p.foundation.type === 'screw'
+              ? 'Винтовые сваи с монтажом'
+              : 'Ж/б сваи 108 мм с монтажом',
+      size:
+        p.foundation.type === 'strip'
+          ? `${foundation.volumeConcrete.toFixed(2)} м³ бетона`
+          : `${foundation.piles} свай, шаг ${p.foundation.pileSpacing} мм`,
+      unit: p.foundation.type === 'strip' ? 'компл.' : 'свая',
+      qty: p.foundation.type === 'strip' ? 1 : foundation.piles,
+      pieces: 0,
+      price: p.foundation.type === 'strip' ? price : price / Math.max(1, foundation.piles),
+      sum: price,
+      group: 'foundation',
+    });
+  }
+  if (p.floor.enabled) {
+    const deckArea = floorArea;
+    if (p.floor.deck !== 'none') {
+      const deckQty = Math.ceil((deckArea * 1.1) / ((1250 * 2500) / 1e6));
+      materials.push({
+        key: 'deck',
+        label: p.floor.deck === 'board' ? 'Шпунтованная доска пола' : `OSB ${p.floor.deck === 'osb22' ? 22 : 18} мм на пол`,
+        size: p.floor.deck === 'board' ? 'половая доска' : 'лист 1250×2500',
+        unit: 'лист',
+        qty: deckQty,
+        pieces: deckQty,
+        area: deckQty * ((1250 * 2500) / 1e6),
+        price: p.floor.deck === 'board' ? 1100 : p.prices.sheet18,
+        sum: deckQty * (p.floor.deck === 'board' ? 1100 : p.prices.sheet18),
+        group: 'sheet',
+      });
+    }
+    if (p.floor.insulation) {
+      materials.push({
+        key: 'floor-ins',
+        label: 'Утеплитель пола',
+        size: `${p.floor.insulationThickness} мм`,
+        unit: 'м²',
+        qty: Math.ceil(deckArea * 1.05),
+        pieces: 0,
+        area: deckArea,
+        price: p.prices.insulationM2,
+        sum: Math.ceil(deckArea * 1.05) * p.prices.insulationM2,
+        group: 'insulation',
+      });
+    }
+  }
+  materials.push({
+    key: 'fast',
+    label: 'Крепёж, гвозди, уголки',
+    size: `на ${lumberVolumePurchased.toFixed(2)} м³`,
+    unit: 'компл.',
+    qty: 1,
+    pieces: 0,
+    volume: lumberVolumePurchased,
+    price: lumberVolumePurchased * p.prices.fastenersM3,
+    sum: lumberVolumePurchased * p.prices.fastenersM3,
+    group: 'consumables',
+  });
+
+  const lumberCost = materials.filter((m) => m.group === 'lumber').reduce((s, m) => s + m.sum, 0);
+  const sheetCost = materials.filter((m) => m.group === 'sheet').reduce((s, m) => s + m.sum, 0);
+  const insCost = materials.filter((m) => m.group === 'insulation').reduce((s, m) => s + m.sum, 0);
+  const roofCost = materials.filter((m) => m.group === 'roof').reduce((s, m) => s + m.sum, 0);
+  const consCost = materials.filter((m) => m.group === 'consumables').reduce((s, m) => s + m.sum, 0);
+  const foundCost = materials.filter((m) => m.group === 'foundation').reduce((s, m) => s + m.sum, 0);
+  const labor =
+    floorArea * p.prices.laborM2 +
+    (p.roof.enabled ? (rg.area / 1e6) * p.prices.laborRoofM2 : 0) +
+    (p.floor.enabled ? floorArea * p.prices.laborFloorM2 : 0);
+  const subtotal =
+    lumberCost + sheetCost + insCost + roofCost + consCost + foundCost + labor + p.prices.delivery;
+  const margin = (subtotal * p.prices.marginPct) / 100;
+  const total = subtotal + margin;
+
+  // ---------------- веса конструкции
+  const DENSITY = { lumber: 500, osb: 650, osb18: 680, insulation: 45, roof: 12, concrete: 2400 } as const;
+  let wLumber = 0;
+  for (const m of allMembers) {
+    if (!m.lumber) continue;
+    wLumber += (m.lumber.length * m.lumber.section.thickness * m.lumber.section.width * DENSITY.lumber) / 1e9;
+  }
+  // кг: площадь (м²) × толщина (м) × плотность (кг/м³)
+  const sheetThk = sheetMaterials.reduce((s, m) => s + m.area * (m.thickness / 1000), 0);
+  const wSheets =
+    sheetThk * DENSITY.osb +
+    (p.floor.enabled && p.floor.deck !== 'none' ? floorArea * 0.018 * DENSITY.osb18 : 0);
+  const wIns =
+    (insulationQty + (p.floor.insulation ? floorArea : 0)) *
+    (p.insulation.thickness / 1000) *
+    DENSITY.insulation;
+  const roofKgM2 = p.coating.type === 'shingle' ? 42 : p.coating.type === 'none' ? 0 : 12;
+  const wRoof = p.roof.enabled ? (rg.area / 1e6) * (roofKgM2 + 8) : 0;
+  const wFloor = p.floor.enabled ? floorArea * 0.018 * DENSITY.osb18 : 0;
+  const weightTotal = wLumber + wSheets + wIns + wRoof + wFloor;
+  const weights = {
+    lumber: wLumber,
+    sheets: wSheets,
+    roof: wRoof,
+    floor: wFloor,
+    insulation: wIns,
+    total: weightTotal,
+  };
+
+  // ---------------- теплотехника (СП 50.13330, табл. 3)
+  const region = REGIONS.find((r) => r.name === p.thermal.region) ?? REGIONS[1];
+  const gsop = region.gsop;
+  // R_req = a·ГСОП + b (жилые здания)
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const reqWall = r2(0.00035 * gsop + 1.4);
+  const reqRoof = r2(0.0005 * gsop + 2.2);
+  const reqFloor = r2(0.00045 * gsop + 1.9);
+
+  const rInner = 0.13; // внутренняя поверхность
+  const rOuter = 0.04; // наружная поверхность
+  const rInnerSheet = p.innerSheathing.enabled ? p.innerSheathing.thickness / 1000 / 0.13 : 0;
+  const rOuterSheet = p.wallSheathing.enabled ? p.wallSheathing.thickness / 1000 / 0.13 : 0;
+  const rIns = (p.insulation.thickness / 1000 / p.thermal.lambda) * 0.85; // мостики холода
+  const rStudsWall = (p.board.width / 1000 / 0.15) * 0.1;
+  const rWall = rInner + rInnerSheet + rIns + rStudsWall + rOuterSheet + rOuter;
+
+  const rRoof =
+    rInner +
+    (p.insulation.thickness / 1000 / p.thermal.lambda) * 0.85 +
+    (p.roof.rafterHeight / 1000 / 0.15) * 0.12 +
+    0.1;
+  const rFloor =
+    0.05 +
+    (p.floor.insulationThickness / 1000 / p.thermal.lambda) +
+    (p.floor.joistHeight / 1000 / 0.15) * 0.12 +
+    0.1;
+
+  const thermal = {
+    wall: rWall,
+    roof: rRoof,
+    floor: rFloor,
+    gsop,
+    dewpointMargin: rWall - reqWall,
+    req: { wall: reqWall, roof: reqRoof, floor: reqFloor },
+  };
+
+  // ---------------- снег / ветер / прогибы
+  // Sg по снеговым районам I…VIII, кПа (СП 20.13330.2016, табл. 10.1)
+  const snowPerRegion = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0];
+  // w0 по ветровым районам I…VII, кПа (табл. 11.1)
+  const windPerRegion = [0.23, 0.3, 0.38, 0.48, 0.6, 0.73, 0.85];
+  const snowGround = snowPerRegion[Math.min(7, Math.max(0, p.loads.snowRegion - 1))] * 100; // кг/м²
+  const roofAngleRad = (p.roof.slope * Math.PI) / 180;
+  const mu = p.roof.slope <= 30 ? 1 : p.roof.slope <= 60 ? (60 - p.roof.slope) / 30 : 0;
+  // снеговой мешок у ендовы/перепада — поправка для пологих крыш
+  const driftCoeff = p.roof.slope < 25 ? 1.25 : 1;
+  const snowRoof = snowGround * mu * driftCoeff;
+  const roofOwn = weights.roof / Math.max(1, rg.area / 1e6);
+  const roofWeight = roofOwn + snowRoof;
+  const windPressure = windPerRegion[Math.min(6, Math.max(0, p.loads.windRegion - 1))] * 100; // кг/м²
+  // ветровое давление на фасад с аэродинамическим коэффициентом ~0.8
+  const wind = windPressure * 0.8;
+
+  // стропило: равномерная нагрузка на погонный метр
+  // Проектировочный пролёт стропила — от обвязки до конька без свеса
+  const rafterSpan = (rg.rafterLen / 1000) * Math.cos(roofAngleRad) - p.roof.eaveOverhang / 1000;
+  const rafterStep = p.roof.spacing / 1000;
+  const rafterLoad = roofWeight * rafterStep; // кг/м
+  const bR = p.roof.rafterThickness / 1000;
+  const hR = p.roof.rafterHeight / 1000;
+  const rafterW = (bR * hR * hR) / 6; // м³
+  const rafterI = (bR * Math.pow(hR, 3)) / 12; // м⁴
+  const E = 10e9; // Па
+  const rafterM = (rafterLoad * 9.81 * Math.pow(rafterSpan, 2)) / 8; // Н·м
+  const rafterStress = rafterM / rafterW / 1e6; // МПа
+  const rafterAllow = 13;
+  const deflection = (5 * rafterLoad * 9.81 * Math.pow(rafterSpan, 4)) / (384 * E * rafterI) * 1000; // мм
+  const deflectionLimit = (rafterSpan * 1000) / 200;
+
+  const joistSpan = (p.house.widthY / 1000) * (p.house.widthY > 4500 ? 0.5 : 1);
+  const joistStep = p.floor.spacing / 1000;
+  const floorLoad = p.loads.floorLive + 120;
+  const joistLoad = floorLoad * joistStep;
+  const bJ = p.floor.joistThickness / 1000;
+  const hJ = p.floor.joistHeight / 1000;
+  const joistW = (bJ * hJ * hJ) / 6;
+  const joistI = (bJ * Math.pow(hJ, 3)) / 12;
+  const joistM = (joistLoad * 9.81 * Math.pow(joistSpan, 2)) / 8;
+  const joistStress = joistM / joistW / 1e6;
+  const joistAllow = 13;
+  const joistDeflection = (5 * joistLoad * 9.81 * Math.pow(joistSpan, 4)) / (384 * E * joistI) * 1000;
+  const joistLimit = (joistSpan * 1000) / 300;
+
+  const loads = {
+    snowGround,
+    snowRoof,
+    roofWeight,
+    wind,
+    windPressure,
+    rafterLoad,
+    rafterStress,
+    rafterAllow,
+    deflection,
+    deflectionLimit,
+    floorLoad,
+    joistStress,
+    joistAllow,
+    joistDeflection,
+    joistLimit,
+  };
+
+  const coatingInfo = coatingLayout(rg, p.coating.sheetW, p.coating.sheetL);
+
+  return {
+    frames,
+    members: allMembers,
+    walls,
+    cuts,
+    sheetMaterials,
+    materials,
+    totals: {
+      volume: lumberVol,
+      volumeWithWaste: lumberVolumePurchased,
+      wastePct: (() => {
+        const capLen = cuts.reduce((s, g) => s + g.boards.reduce((x, b) => x + b.stock, 0), 0);
+        const usedLen = cuts.reduce((s, g) => s + g.totalLength, 0);
+        return capLen ? ((capLen - usedLen) / capLen) * 100 : 0;
+      })(),
+      lumber: totalBoards,
+      sheets: sheetMaterials.reduce((s, m) => s + m.count, 0),
+      sheetArea: sheetMaterials.reduce((s, m) => s + m.area, 0),
+      area: floorArea,
+      grossWall: wa.gross / 1e6,
+      netWall: wa.net / 1e6,
+      openingArea: wa.openings / 1e6,
+      roofArea: rg.area / 1e6,
+      floorArea,
+      innerArea: wa.net / 1e6,
+      rafterLen: rg.rafterLen,
+      rise: rg.rise,
+      studs,
+      pieces: reqs.length,
+      cutLength: cuts.reduce((s, g) => s + g.totalLength, 0) / 1000,
+      foundationPiles: foundation.piles,
+      foundationLength: foundation.length,
+      weight: weights.total,
+      weightLumber: weights.lumber,
+      weightSheets: weights.sheets,
+      weightRoof: weights.roof,
+      weightFloor: weights.floor,
+      perM2Weight: weights.total / Math.max(1, floorArea),
+    },
+    thermal: {
+      rWall: thermal.wall,
+      rRoof: thermal.roof,
+      rFloor: thermal.floor,
+      uWall: 1 / thermal.wall,
+      gsop: thermal.gsop,
+      dewpointMargin: thermal.dewpointMargin,
+      floorHeating: thermal.floor,
+      req: thermal.req,
+    },
+    loads: {
+      roofWeight: loads.roofWeight,
+      snow: loads.snowRoof,
+      snowGround: loads.snowGround,
+      wind: loads.wind,
+      rafterLoad: loads.rafterLoad,
+      rafterStress: loads.rafterStress,
+      rafterAllow: loads.rafterAllow,
+      deflection: loads.deflection,
+      deflectionLimit: loads.deflectionLimit,
+      floorLoad: loads.floorLoad,
+      joistStress: loads.joistStress,
+      joistAllow: loads.joistAllow,
+      joistDeflection: loads.joistDeflection,
+      joistLimit: loads.joistLimit,
+      windPressure: loads.windPressure,
+      raftersOk: loads.rafterStress <= loads.rafterAllow && loads.deflection <= loads.deflectionLimit,
+      joistsOk: loads.joistStress <= loads.joistAllow && loads.joistDeflection <= loads.joistLimit,
+    },
+    coating: coatingInfo,
+    foundationInfo: foundation,
+    cost: {
+      lumber: lumberCost,
+      sheets: sheetCost,
+      insulation: insCost,
+      roof: roofCost,
+      consumables: consCost,
+      foundation: foundCost,
+      labor,
+      delivery: p.prices.delivery,
+      subtotal,
+      margin,
+      total,
+      perM2: total / Math.max(1, floorArea),
+    },
+  };
+}
+
+function roleLabel(kind: string, s: { thickness: number; width: number }) {
+  switch (kind) {
+    case 'stud':
+      return 'стойка';
+    case 'king':
+      return 'стойка проёма';
+    case 'cripple':
+      return 'подоконная';
+    case 'plate':
+      return 'обвязка';
+    case 'header':
+      return 'перемычка';
+    case 'sill':
+      return 'подоконник';
+    case 'corner':
+      return 'угол';
+    case 'rafter':
+      return 'стропило';
+    case 'joist':
+      return 'балка / лага';
+    case 'ridge':
+      return 'конёк';
+    case 'rim':
+      return 'обвязка пола';
+    case 'beam':
+      return 'прогон';
+    case 'block':
+      return 'блок';
+    case 'collar':
+      return 'ригель';
+    default:
+      return `${s.thickness}×${s.width}`;
+  }
+}
+
+export function openingSummary(p: Project, c: Computed) {
+  return p.openings.map((o) => {
+    const f = c.frames.find((x) => x.id === o.wall)!;
+    return {
+      ...o,
+      wallLabel: o.wall,
+      startMm: Math.round((o.line * f.spacing) / 1 * 1),
+      widthMm: Math.round(o.width),
+      headerMm: o.header,
+    };
+  });
+}
+
+export const wallName: Record<WallId, string> = {
+  A: 'Стена A — фасад',
+  B: 'Стена B — левый торец',
+  C: 'Стена C — задняя',
+  D: 'Стена D — правый торец',
+};

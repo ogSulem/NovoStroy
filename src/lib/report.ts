@@ -1,0 +1,239 @@
+import type { Computed } from './calc';
+import type { Project } from './types';
+import { fmt, money } from './cut';
+import { roofGeometry, autoHeader, openingRect } from './geometry';
+import { audit } from './audit';
+import { buildTiers } from './tiers';
+
+const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string));
+
+export function buildReportHtml(p: Project, c: Computed): string {
+  const rg = roofGeometry(p.house, p.board, p.roof);
+  const rows = c.materials
+    .map(
+      (m) => `<tr><td>${esc(m.label)}<span class="dim">${esc(m.size)}</span></td>
+      <td class="r">${m.qty} ${m.unit}</td><td class="r">${m.pieces || '—'}</td><td class="r">${money(m.sum)}</td></tr>`,
+    )
+    .join('');
+
+  const cuts = c.cuts
+    .map(
+      (g) => `<div class="cut-group">
+        <h4>${g.section.thickness} × ${g.section.width} мм — ${g.boards.length} досок</h4>
+        ${g.boards
+          .map(
+            (b) => `<div class="board"><span class="bnum">${b.index}</span>
+            <div class="bar">${b.cuts
+              .map((cu) => {
+                const w = (cu.len / b.stock) * 100;
+                return `<span class="seg" style="width:${w}%" title="${cu.role} ${cu.len}">${w > 5 ? cu.len : ''}</span>`;
+              })
+              .join('')}</div><span class="rest">${b.stock} мм</span></div>`,
+          )
+          .join('')}
+      </div>
+      ${
+        (g.spliced ?? []).length
+          ? `<div class="dim">Стыки: ${(g.spliced ?? []).map((x) => `${x.role} ${x.len} мм × ${x.count}`).join(', ')} — над стойкой</div>`
+          : ''
+      }`,
+    )
+    .join('');
+
+  const openings = p.openings
+    .map((o) => {
+      const f = c.frames.find((x) => x.id === o.wall)!;
+      const r = openingRect(o, f);
+      const header = o.header > 0 ? o.header : autoHeader(r.w);
+      return `<tr><td><b>${o.wall}</b></td><td>${
+        o.kind === 'window' ? 'Окно' : o.kind === 'door' ? 'Дверь' : 'Ворота'
+      }</td><td class="r">${o.line}–${o.line + o.bays}</td><td class="r">${Math.round(r.w)} × ${Math.round(
+        r.h,
+      )}</td><td class="r">${Math.round(r.z)}</td><td class="r">${header}</td></tr>`;
+    })
+    .join('');
+
+  const B = p.branding;
+  const issues = audit(p, c);
+  const warnCount = issues.filter((i) => i.level === 'error' || i.level === 'warn').length;
+  const checks = issues
+    .map(
+      (i) =>
+        `<tr><td style="white-space:nowrap"><b style="color:${
+          i.level === 'error' ? '#d63a58' : i.level === 'warn' ? '#c47a10' : i.level === 'info' ? '#5f5580' : '#12a06b'
+        }">${
+          i.level === 'error' ? 'ОШИБКА' : i.level === 'warn' ? 'ВНИМАНИЕ' : i.level === 'info' ? 'СОВЕТ' : 'ОК'
+        }</b></td><td><b>${esc(i.title)}</b><span class="dim">${esc(i.detail)}</span>${
+          i.fix ? `<span class="dim" style="color:#6a1dda">Что делать: ${esc(i.fix)}</span>` : ''
+        }</td></tr>`,
+    )
+    .join('');
+  const budgetLine =
+    p.prices.budget > 0
+      ? `<div class="kpi"><span>Бюджет заказчика</span><b>${money(p.prices.budget)}</b><span class="dim">${
+          c.cost.total > p.prices.budget
+            ? `перерасход ${Math.round(((c.cost.total - p.prices.budget) / p.prices.budget) * 100)}%`
+            : `запас ${Math.round(((p.prices.budget - c.cost.total) / p.prices.budget) * 100)}%`
+        }</span></div>`
+      : '';
+  const physRows = `
+    <div class="kpis">
+      <div class="kpi"><span>Стена R</span><b>${fmt(c.thermal.rWall, 2)} м²·К/Вт</b></div>
+      <div class="kpi"><span>Кровля R</span><b>${fmt(c.thermal.rRoof, 2)}</b></div>
+      <div class="kpi"><span>Пол R</span><b>${fmt(c.thermal.rFloor, 2)}</b></div>
+      <div class="kpi"><span>Норма стены (${esc(p.thermal.region)})</span><b>${fmt(c.thermal.req.wall, 2)}</b></div>
+      <div class="kpi"><span>Вес</span><b>${fmt(c.totals.weight / 1000, 2)} т</b></div>
+    </div>
+    <p class="dim" style="margin-top:6px">
+      Снег на кровле ${fmt(c.loads.snow, 0)} кг/м² (на земле ${fmt(c.loads.snowGround, 0)}) ·
+      ветер ${fmt(c.loads.wind, 0)} кг/м² (давление ${fmt(c.loads.windPressure, 0)}) ·
+      стропило: ${fmt(c.loads.rafterStress, 1)} МПа при допускаемых ${c.loads.rafterAllow} МПа,
+      прогиб ${fmt(c.loads.deflection, 1)} / ${fmt(c.loads.deflectionLimit, 1)} мм ·
+      лага: ${fmt(c.loads.joistStress, 1)} МПа, прогиб ${fmt(c.loads.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)} мм.
+    </p>`;
+  const tiers = buildTiers(p).map((t) => [t.name, t.total, t.rWall] as const);
+
+  return `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>${esc(p.name)} — спецификация NovoStroy</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; color: #1b1430; margin: 0; font-size: 11px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #6a1dda; margin: 22px 0 8px; border-bottom: 1px solid #e6dffa; padding-bottom: 5px; }
+  h4 { font-size: 11px; margin: 10px 0 5px; }
+  .hero { background: linear-gradient(135deg,#7c2ef5,#48168f); color: #fff; padding: 16px 18px; border-radius: 12px; }
+  .hero .sub { opacity: .85; font-size: 11px; }
+  .hero .big { font-size: 28px; font-weight: 800; margin-top: 8px; }
+  .kpis { display: flex; gap: 8px; margin-top: 10px; }
+  .kpi { flex: 1; background: #f6f3ff; border: 1px solid #e6dffa; border-radius: 8px; padding: 8px; }
+  .kpi b { display: block; font-size: 15px; }
+  .kpi span { color: #746a95; font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #746a95; padding: 5px 4px; border-bottom: 1px solid #e6dffa; }
+  td { padding: 5px 4px; border-bottom: 1px solid #f1ecfc; vertical-align: top; }
+  .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .dim { display: block; color: #8b82a3; font-size: 9.5px; }
+  .cut-group { margin-bottom: 10px; page-break-inside: avoid; }
+  .board { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  .bnum { width: 16px; color: #8b82a3; font-size: 9px; text-align: right; }
+  .bar { flex: 1; height: 13px; background: #f1ecfc; border-radius: 3px; overflow: hidden; display: flex; }
+  .seg { background: #8f52ff; color: #fff; font-size: 7.5px; display: flex; align-items: center; justify-content: center; border-right: 1px solid #fff; }
+  .rest { width: 54px; color: #8b82a3; font-size: 9px; }
+  .total { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; margin-top: 10px; padding-top: 8px; border-top: 2px solid #6a1dda; }
+  .foot { margin-top: 18px; color: #8b82a3; font-size: 9px; text-align: center; }
+</style></head><body>
+<div class="hero" style="background:linear-gradient(135deg,${B.accent ?? '#7c2ef5'},#2b0a5e)">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start">
+    <div style="font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.8">${esc(B.company || 'NovoStroy')}</div>
+    <div style="text-align:right;font-size:9.5px;opacity:.85;line-height:1.5">
+      ${esc(B.phone || '')}<br>${esc(B.site || '')}
+    </div>
+  </div>
+  <h1>${esc(p.name)}</h1>
+  <div class="sub">${esc(p.client || '—')} · ${esc(p.address || '—')}${B.manager ? ` · менеджер: ${esc(B.manager)}` : ''}</div>
+  <div class="big">${money(c.cost.total)}</div>
+  <div class="sub">${money(c.cost.perM2)} за м² · ${fmt(c.totals.floorArea, 1)} м²</div>
+</div>
+
+<h2>Конструкция</h2>
+<div class="kpis">
+  <div class="kpi"><span>Габариты</span><b>${p.house.lengthX} × ${p.house.widthY}</b></div>
+  <div class="kpi"><span>Стойки</span><b>${p.board.thickness} × ${p.board.width}</b></div>
+  <div class="kpi"><span>Шаг</span><b>${Math.round(p.house.lengthX / p.house.sectionsX)} мм</b></div>
+  <div class="kpi"><span>Высота стен</span><b>${p.house.wallHeight} мм</b></div>
+</div>
+<div class="kpis">
+  <div class="kpi"><span>Пиломатериал</span><b>${fmt(c.totals.volumeWithWaste, 2)} м³</b></div>
+  <div class="kpi"><span>Досок</span><b>${c.totals.lumber} шт</b></div>
+  <div class="kpi"><span>Листов</span><b>${c.totals.sheets} шт</b></div>
+  <div class="kpi"><span>Кровля</span><b>${fmt(c.totals.roofArea, 1)} м²</b></div>
+</div>
+${budgetLine ? `<div class="kpis">${budgetLine}</div>` : ''}
+
+<h2>Проёмы</h2>
+<table><thead><tr><th>Стена</th><th>Тип</th><th class="r">Линии</th><th class="r">Размер</th><th class="r">Низ</th><th class="r">Перемычка</th></tr></thead>
+<tbody>${openings}</tbody></table>
+
+<h2>Проверки инженера ${warnCount ? `— ${warnCount} замечаний` : '— всё сходится'}</h2>
+<table><tbody>${checks}</tbody></table>
+
+<h2>Спецификация материалов</h2>
+<table><thead><tr><th>Материал</th><th class="r">Купить</th><th class="r">Деталей</th><th class="r">Сумма</th></tr></thead>
+<tbody>${rows}</tbody></table>
+<div class="total"><span>Итого с наценкой ${p.prices.marginPct}%</span><span>${money(c.cost.total)}</span></div>
+
+<h2>Карта раскроя (склад: ${p.stockLengths.join(' / ')} мм)</h2>
+${cuts}
+
+<h2>Три варианта бюджета</h2>
+<table><thead><tr><th>Вариант</th><th class="r">Итого</th><th class="r">За м²</th><th class="r">R стены</th><th class="r">Норма</th></tr></thead><tbody>
+${tiers
+  .map(
+    ([name, val, rw]) =>
+      `<tr><td>${esc(name)}</td><td class="r">${money(val)}</td><td class="r">${money(val / Math.max(1, c.totals.floorArea))}</td><td class="r">${fmt(rw, 2)}</td><td class="r" style="color:${rw < c.thermal.req.wall ? '#d63a58' : '#12a06b'}">${fmt(c.thermal.req.wall, 2)}</td></tr>`,
+  )
+  .join('')}
+</tbody></table>
+
+<h2>Физика конструкции</h2>
+${physRows}
+
+<h2>Геометрия кровли</h2>
+<p class="dim">Уклон ${p.roof.slope}°, высота конька ${Math.round(rg.rise)} мм, длина стропила ${Math.round(rg.rafterLen)} мм, площадь ${fmt(
+    rg.area / 1e6,
+    1,
+  )} м².</p>
+
+<div class="foot">Сформировано в NovoStroy · ${new Date().toLocaleDateString('ru-RU')}</div>
+<script>window.onload = () => setTimeout(() => window.print(), 400);</script>
+</body></html>`;
+}
+
+export function downloadBlob(name: string, content: string, type = 'text/plain') {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export function toCsv(p: Project, c: Computed) {
+  const lines: string[] = [];
+  lines.push(`Проект;${p.name}`);
+  lines.push(`Заказчик;${p.client}`);
+  lines.push(`Адрес;${p.address}`);
+  lines.push(`Габариты;${p.house.lengthX}x${p.house.widthY} мм`);
+  lines.push(`Высота стен;${p.house.wallHeight} мм`);
+  lines.push(`Шаг стоек;${Math.round(p.house.lengthX / p.house.sectionsX)} мм`);
+  lines.push('');
+  lines.push('Материал;Размер;Купить;Ед.;Деталей;Сумма, ₽');
+  for (const m of c.materials) {
+    lines.push(`${m.label};${m.size};${m.qty};${m.unit};${m.pieces};${Math.round(m.sum)}`);
+  }
+  lines.push('');
+  lines.push('Проёмы;Стена;Тип;Линии;Ширина;Высота;Низ;Перемычка');
+  for (const o of p.openings) {
+  const f = c.frames.find((x) => x.id === o.wall);
+  if (!f) continue;
+  const r = openingRect(o, f);
+  const header = o.header > 0 ? o.header : autoHeader(r.w);
+  lines.push(`;${o.wall};${o.kind};${o.line}-${o.line + o.bays};${Math.round(r.w)};${Math.round(r.h)};${Math.round(r.z)};${header}`);
+  }
+  lines.push('');
+  lines.push('Проверка;Уровень;Описание');
+  for (const i of audit(p, c)) lines.push(`${i.title};${i.level};${i.detail.replace(/;/g, ',')}`);
+  lines.push('');
+  lines.push(`Пиломатериал, м³;${c.totals.volumeWithWaste.toFixed(2)}`);
+  lines.push(`Вес, т;${(c.totals.weight / 1000).toFixed(2)}`);
+  lines.push('');
+  lines.push(`Итого;${Math.round(c.cost.total)}`);
+  return '\uFEFF' + lines.join('\n');
+}
+
+export function toJson(p: Project) {
+  return JSON.stringify({ app: 'NovoStroy', version: 1, project: p }, null, 2);
+}

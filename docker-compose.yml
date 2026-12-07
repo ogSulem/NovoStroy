@@ -1,0 +1,71 @@
+# NovoStroy: приложение + база. Для одного человека / одной бригады.
+#
+#   cp .env.example .env      # задайте AUTH_SECRET и пароль БД
+#   docker compose up -d --build
+#   открыть http://localhost:8080  (демо: demo@novostroy.local / demo12345)
+#
+# Профиль Postgres (рекомендуется для команды, бэкапы проще):
+#   docker compose --profile pg up -d --build
+services:
+  app:
+    build: .
+    image: novostroy:latest
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      AUTH_SECRET: ${AUTH_SECRET:?Задайте AUTH_SECRET в .env}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      DEMO_EMAIL: ${DEMO_EMAIL:-demo@novostroy.local}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo12345}
+      # по умолчанию SQLite-файл в томе; для Postgres раскомментируйте строку ниже
+      SQLITE_FILE: /app/data/novostroy.db
+      # DATABASE_URL: postgres://novostroy:${POSTGRES_PASSWORD}@db:5432/novostroy
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - novostroy-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+
+  # ---- Postgres (профиль pg): docker compose --profile pg up -d
+  db:
+    image: postgres:17-alpine
+    profiles: ["pg"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: novostroy
+      POSTGRES_USER: novostroy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-novostroy}
+    volumes:
+      - novostroy-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U novostroy -d novostroy"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+  # ---- бэкапы: раз в сутки дамп в ./backups (без внешних зависимостей)
+  backup:
+    image: alpine:3.20
+    profiles: ["backup"]
+    restart: unless-stopped
+    volumes:
+      - novostroy-data:/data:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "apk add --no-cache sqlite >/dev/null &&
+       while true; do
+         ts=$$(date +%Y%m%d-%H%M);
+         sqlite3 /data/novostroy.db \".backup /backups/novostroy-$$ts.db\" || echo 'backup failed';
+         find /backups -name 'novostroy-*.db' -mtime +14 -delete;
+         sleep 86400;
+       done"
+
+volumes:
+  novostroy-data:
+  novostroy-pg:
