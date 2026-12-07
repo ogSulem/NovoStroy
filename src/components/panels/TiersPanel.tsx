@@ -51,7 +51,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
                     { k: 'Стоек', v: String(t.studs), bad: false },
                   ].map((x) => (
                     <div key={x.k} className="rounded-lg px-2 py-1" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)' }}>
-                      <div className="lbl" style={{ fontSize: 10.5 }}>{x.k}</div>
+                      <div className="lbl" style={{ fontSize: 11 }}>{x.k}</div>
                       <div className="tnum text-[11px] font-extrabold" style={{ color: x.bad ? 'var(--warn)' : 'var(--text)' }}>{x.v}</div>
                       {x.hint && <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>{x.hint}</div>}
                     </div>

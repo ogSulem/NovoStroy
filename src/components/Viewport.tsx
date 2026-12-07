@@ -179,7 +179,7 @@ export default function Viewport({ c }: { c: Computed }) {
         ]
           .map((s) => (
           <div key={s.k} className="glass rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5" style={{ borderColor: 'var(--border)' }}>
-            <div className="lbl" style={{ fontSize: 10.5 }}>{s.k}</div>
+            <div className="lbl" style={{ fontSize: 11 }}>{s.k}</div>
             <div className="tnum text-[12px] font-extrabold leading-tight">{s.v}</div>
           </div>
         ))}

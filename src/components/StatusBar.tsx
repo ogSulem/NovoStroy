@@ -61,7 +61,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
       ))}
       <span className="ml-auto flex items-center gap-2">
         <span className="hidden sm:inline">изменено {ago}</span>
-        <span className="chip" style={{ padding: '0 6px', fontSize: 10.5 }}>{fmt(c.cost.perM2)} ₽/м²</span>
+        <span className="chip" style={{ padding: '0 6px', fontSize: 11 }}>{fmt(c.cost.perM2)} ₽/м²</span>
       </span>
     </footer>
   );
