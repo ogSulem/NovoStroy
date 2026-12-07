@@ -31,6 +31,8 @@ jobs:
         run: |
           npx tsc -b
           npm run build
+      - name: Геометрия каркаса по всем шаблонам
+        run: node scripts/fitcheck.mjs
       - name: UI-проверки (десктоп и телефон)
         run: npm run test:ui
       - name: Проверить, что ассеты относительные (работает из подпапки)
