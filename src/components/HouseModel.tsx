@@ -27,6 +27,19 @@ function useGizmoMargin() {
   return gizmo;
 }
 
+/** Телефон/слабый экран: урезаем тени и плотность пикселей, чтобы 3D не тормозило. */
+function useLite() {
+  const [lite, setLite] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    const apply = () => setLite(mq.matches);
+    apply();
+    mq.addEventListener?.('change', apply);
+    return () => mq.removeEventListener?.('change', apply);
+  }, []);
+  return lite;
+}
+
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
 /** Материалы создаём один раз: 300 деталей — это 300 мешей, а не 900 материалов. */
@@ -248,6 +261,7 @@ function Scene({
   showDimensions,
   autoRotate,
   gizmo,
+  lite,
 }: {
   project: Project;
   members: Member[];
@@ -258,6 +272,7 @@ function Scene({
   showDimensions: boolean;
   autoRotate: boolean;
   gizmo: number;
+  lite: boolean;
 }) {
   const { house, roof, wallSheathing } = project;
   const isDark = theme === 'dark';
@@ -327,8 +342,8 @@ function Scene({
         position={[7, 12, 6]}
         intensity={isDark ? 2.1 : 2.4}
         color={isDark ? '#cbb6ff' : '#fff6ec'}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
+        castShadow={!lite}
+        shadow-mapSize={lite ? [512, 512] : [2048, 2048]}
         shadow-camera-left={-12}
         shadow-camera-right={12}
         shadow-camera-top={12}
@@ -496,12 +511,14 @@ export default function HouseModel({
 }) {
   const diag = Math.max(project.house.lengthX, project.house.widthY) * 0.001;
   const gizmo = useGizmoMargin();
+  const lite = useLite();
   const cam: [number, number, number] = [diag * 1.15, diag * 0.82, diag * 1.3];
   return (
     <div className={className} style={{ width: '100%', height: '100%' }}>
       <Canvas
-        shadows
-        dpr={[1, 2]}
+        shadows={lite ? 'basic' : 'soft'}
+        dpr={lite ? [1, 1.5] : [1, 2]}
+        performance={{ min: 0.5 }}
         resize={{ debounce: { scroll: 50, resize: 120 } }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         camera={{ position: cam, fov: 38, near: 0.1, far: 200 }}
@@ -517,6 +534,7 @@ export default function HouseModel({
             showDimensions={showDimensions}
             autoRotate={autoRotate}
             gizmo={gizmo}
+            lite={lite}
           />
         </Suspense>
       </Canvas>

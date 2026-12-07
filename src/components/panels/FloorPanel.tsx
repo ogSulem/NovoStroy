@@ -28,6 +28,7 @@ export default function FloorPanel({ c }: { c: Computed }) {
               <button
                 key={o.id}
                 onClick={() => setProject((p) => void (p.foundation.type = o.id))}
+                aria-pressed={on}
                 className="flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-all"
                 style={{
                   borderColor: on ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'var(--border)',

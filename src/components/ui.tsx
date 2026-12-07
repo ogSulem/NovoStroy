@@ -163,6 +163,8 @@ export function Toggle({
       <button
         type="button"
         aria-label={label}
+        aria-pressed={checked}
+        role="switch"
         className="switch mt-0.5"
         data-on={checked}
         onClick={() => onChange(!checked)}
@@ -324,6 +326,7 @@ export function Slider({
       </div>
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         step={step}

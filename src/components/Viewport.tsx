@@ -196,15 +196,6 @@ export default function Viewport({ c }: { c: Computed }) {
 
       {full && (
         <button
-          className="btn btn-primary btn-sm absolute right-3 top-3"
-          style={{ display: 'none' }}
-          onClick={() => setFull(false)}
-        >
-          <Minimize2 size={14} />
-        </button>
-      )}
-      {full && (
-        <button
           onClick={() => setFull(false)}
           className="glass absolute left-1/2 bottom-16 -translate-x-1/2 rounded-xl px-4 py-2 text-[12px] font-bold"
           style={{ borderColor: 'var(--border-strong)' }}

@@ -216,6 +216,43 @@ export function audit(p: Project, c: Computed): Issue[] {
     });
   }
 
+  // запас по сечению: подсказываем, где можно сэкономить
+  if (p.roof.enabled && c.loads.raftersOk) {
+    const util = Math.max(
+      c.loads.rafterStress / Math.max(1, c.loads.rafterAllow),
+      c.loads.deflection / Math.max(1, c.loads.deflectionLimit),
+    );
+    if (util > 0.95) {
+      out.push({
+        level: 'info',
+        title: 'Стропила на пределе',
+        detail: `Загрузка ${Math.round(util * 100)}% от допускаемой. Запас почти нулевой — при снегопаде лучше иметь больше.`,
+        fix: 'Поднимите сечение стропила на ступень или уменьшите шаг до 600 мм.',
+      });
+    } else if (util < 0.55) {
+      out.push({
+        level: 'info',
+        title: 'Стропила с большим запасом',
+        detail: `Загрузка всего ${Math.round(util * 100)}% — сечение можно уменьшить и сэкономить на пиломатериале.`,
+        fix: `Попробуйте ${p.roof.rafterThickness}×${Math.max(100, p.roof.rafterHeight - 40)} мм: пересчёт мгновенный.`,
+      });
+    }
+  }
+  if (p.floor.enabled && c.loads.joistsOk) {
+    const util = Math.max(
+      c.loads.joistStress / Math.max(1, c.loads.joistAllow),
+      c.loads.joistDeflection / Math.max(1, c.loads.joistLimit),
+    );
+    if (util > 0.95) {
+      out.push({
+        level: 'info',
+        title: 'Лаги на пределе по прогибу',
+        detail: `Загрузка ${Math.round(util * 100)}%. Пол будет пружинить под тяжёлой мебелью.`,
+        fix: 'Прогон по центру, сечение выше или шаг 400–500 мм.',
+      });
+    }
+  }
+
   // склад
   if (p.stockLengths.length === 1) {
     out.push({
@@ -233,5 +270,6 @@ export function audit(p: Project, c: Computed): Issue[] {
     });
   }
 
-  return out;
+  const rank: Record<Issue['level'], number> = { error: 0, warn: 1, info: 2, ok: 3 };
+  return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
