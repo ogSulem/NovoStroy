@@ -42,6 +42,9 @@ export default function WallElevation({
   }
 
   const fs = frame.length / 12;
+  // подписи осей не должны наезжать друг на друга: 20 секций — это 21 цифра на 12 м,
+  // на телефоне они превращались в сплошную кашу «0123456789…»
+  const labelStep = Math.max(1, Math.ceil(frame.sections / 8));
   return (
     <svg viewBox={`${-pad} ${-pad} ${vbW} ${vbH}`} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <title>{`Стена ${frame.id}: ${frame.length} мм`}</title>
@@ -67,17 +70,19 @@ export default function WallElevation({
             strokeWidth={4}
             opacity={0.6}
           />
-          <text
-            x={i * frame.spacing}
-            y={-190}
-            textAnchor="middle"
-            fontSize={fs * 0.55}
-            fontWeight={700}
-            fill="var(--text-mute)"
-            style={{ fontFamily: 'Manrope, sans-serif' }}
-          >
-            {i}
-          </text>
+          {i % labelStep === 0 && (
+            <text
+              x={i * frame.spacing}
+              y={-190}
+              textAnchor="middle"
+              fontSize={fs * 0.55}
+              fontWeight={700}
+              fill="var(--text-mute)"
+              style={{ fontFamily: 'Manrope, sans-serif' }}
+            >
+              {i}
+            </text>
+          )}
         </g>
       ))}
 

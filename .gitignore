@@ -17,3 +17,4 @@ backups
 .shot*.mjs
 .spike*.mjs
 *.tmp.mjs
+.chk.mjs

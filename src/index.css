@@ -584,12 +584,17 @@ button {
   -webkit-overflow-scrolling: touch;
 }
 @media (max-width: 767px) {
+  /* на телефоне таблица не уезжает вбок: второстепенный столбец «Деталей»
+     скрыт, и все четыре значения читаются без горизонтальной прокрутки */
   .table-scroll table {
-    min-width: 520px;
+    min-width: 0;
   }
   .table-scroll th,
   .table-scroll td {
-    white-space: nowrap;
+    white-space: normal;
+  }
+  .table-scroll .col-details {
+    display: none;
   }
 }
 

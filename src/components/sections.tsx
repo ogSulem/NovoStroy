@@ -55,7 +55,7 @@ export const SECTIONS: SectionGroup[] = [
     label: 'Оболочка',
     items: [
       { id: 'sheathing', label: 'Обшивка фасада', hint: 'Листы снаружи и схема раскладки', icon: <PanelsTopLeft size={16} /> },
-      { id: 'inner', label: 'Утепление и отделка', hint: 'Мембрана, минвата, обшивка изнутри', icon: <Thermometer size={16} /> },
+      { id: 'inner', label: 'Утепление и отделка', hint: 'Минвата, мембрана, обшивка изнутри', icon: <Thermometer size={16} /> },
     ],
   },
   {
@@ -70,14 +70,14 @@ export const SECTIONS: SectionGroup[] = [
     id: 'money',
     label: 'Смета',
     items: [
-      { id: 'estimate', label: 'Стоимость', hint: 'Цены, работы, наценка, бюджет заказчика', icon: <Calculator size={16} /> },
-      { id: 'tiers', label: 'Варианты комплектации', hint: 'Базовый, оптимальный, премиум', icon: <Sparkles size={16} /> },
+      { id: 'estimate', label: 'Стоимость', hint: 'Цены, работы, наценка, бюджет', icon: <Calculator size={16} /> },
+      { id: 'tiers', label: 'Варианты комплектации', hint: 'Эконом, стандарт, премиум', icon: <Sparkles size={16} /> },
     ],
   },
   {
     id: 'engineering',
     label: 'Проверки',
-    items: [{ id: 'physics', label: 'Тепло и прочность', hint: 'Сопротивление теплопередаче, снег, ветер, прогибы', icon: <Activity size={16} /> }],
+    items: [{ id: 'physics', label: 'Тепло и прочность', hint: 'Тепло, снег, ветер и прогибы', icon: <Activity size={16} /> }],
   },
 ];
 
