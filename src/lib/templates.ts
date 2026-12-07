@@ -12,16 +12,20 @@ export interface HouseTemplate {
 
 const base = () => structuredClone(DEFAULT_PROJECT);
 
-/** Утеплитель не толще стойки — иначе аудит честно ругается. */
+/**
+ * Утеплитель заполняет полость каркаса целиком: и стена, и стропило, и лага.
+ * Плиту подрезают по фактической ширине стойки, поэтому толщина = сечению, а не
+ * «сечение минус зазор» — незаполненная полость это мостик холода и конденсат.
+ */
 const fitInsulation = (p: Project, thick?: number, density?: number) => {
-  // утеплитель кровли всегда заполняет стропило целиком: незаполненный зазор
-  // в кровле — это мостик холода и роса на подшивке
   p.insulation = {
     ...p.insulation,
-    thickness: Math.min(thick ?? p.insulation.thickness, p.board.width - 20),
-    roofThickness: Math.max(50, Math.min(p.roof.rafterHeight - 20, 400)),
+    thickness: Math.min(thick ?? p.insulation.thickness, p.board.width),
+    // кровлю и пол заполняем на всю глубину: там недобор утеплителя дороже всего
+    roofThickness: p.roof.rafterHeight,
     density: density ?? p.insulation.density,
   };
+  p.floor = { ...p.floor, insulationThickness: p.floor.joistHeight };
   return p;
 };
 
@@ -44,8 +48,8 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
         { id: 'b3', wall: 'C', kind: 'window', line: 3, bays: 1, width: 600, bottom: 1300, top: 1900, header: 0, supports: 0 },
       ];
       fitInsulation(p, 150, 35);
-      p.roof = { ...p.roof, slope: 25, eaveOverhang: 400, gableOverhang: 250 };
-      p.floor = { ...p.floor, insulationThickness: 150 };
+      p.roof = { ...p.roof, slope: 25, eaveOverhang: 400, gableOverhang: 250, rafterHeight: 220 };
+      p.floor = { ...p.floor, joistHeight: 220 };
       p.prices = { ...p.prices, laborM2: 3800, marginPct: 10, delivery: 8000 };
       p.foundation = { ...p.foundation, type: 'piles' };
       return p;
@@ -63,6 +67,7 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
       p.house = { ...p.house, lengthX: 6000, widthY: 4000, sectionsX: 10, sectionsY: 7, wallHeight: 2500 };
       p.board = { ...p.board, thickness: 50, width: 200, spacing: 600 };
       p.floor = { ...p.floor, joistHeight: 240, joistThickness: 60 };
+      p.roof = { ...p.roof, rafterHeight: 220 };
       p.openings = [
         { id: 'g1', wall: 'A', kind: 'door', line: 3, bays: 4, width: 2500, bottom: 0, top: 2200, header: 0, supports: 1 },
         { id: 'g2', wall: 'B', kind: 'door', line: 3, bays: 1, width: 900, bottom: 0, top: 2100, header: 0, supports: 0 },
@@ -87,6 +92,7 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
       p.board = { ...p.board, thickness: 60, width: 160, spacing: 600 };
       fitInsulation(p, 150);
       p.floor = { ...p.floor, joistHeight: 240, joistThickness: 60 };
+      p.roof = { ...p.roof, rafterHeight: 220 };
       p.openings = [
         { id: 'c1', wall: 'A', kind: 'door', line: 5, bays: 3, width: 1000, bottom: 0, top: 2100, header: 0, supports: 1 },
         { id: 'c2', wall: 'A', kind: 'window', line: 1, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 0 },
@@ -111,6 +117,7 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
       p.house = { ...p.house, lengthX: 12000, widthY: 8000, sectionsX: 20, sectionsY: 13, wallHeight: 2900 };
       fitInsulation(p, 160);
       p.floor = { ...p.floor, joistHeight: 260, joistThickness: 60 };
+      p.roof = { ...p.roof, rafterHeight: 240 };
       p.openings = [
         { id: 'l1', wall: 'A', kind: 'door', line: 9, bays: 3, width: 1000, bottom: 0, top: 2200, header: 0, supports: 1 },
         { id: 'l2', wall: 'A', kind: 'window', line: 3, bays: 3, width: 1800, bottom: 800, top: 2300, header: 0, supports: 0 },
@@ -142,7 +149,7 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
       ];
       fitInsulation(p, 150, 30);
       p.innerSheathing = { ...p.innerSheathing, enabled: false };
-      p.roof = { ...p.roof, slope: 30, rafterThickness: 50, rafterHeight: 150 };
+      p.roof = { ...p.roof, slope: 30, rafterThickness: 50, rafterHeight: 200 };
       p.prices = { ...p.prices, laborM2: 3200, marginPct: 10, delivery: 12000 };
       return p;
     },
@@ -158,7 +165,7 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
       p.house = { ...p.house, lengthX: 10000, widthY: 7000, sectionsX: 16, sectionsY: 12, wallHeight: 2750 };
       p.board = { ...p.board, thickness: 48, width: 198, spacing: 600 };
       fitInsulation(p, 200, 40);
-      p.roof = { ...p.roof, slope: 40, rafterThickness: 48, rafterHeight: 198, eaveOverhang: 600, gableOverhang: 400 };
+      p.roof = { ...p.roof, slope: 40, rafterThickness: 48, rafterHeight: 248, eaveOverhang: 600, gableOverhang: 400 };
       p.prices = { ...p.prices, laborM2: 4800, marginPct: 15 };
       return p;
     },

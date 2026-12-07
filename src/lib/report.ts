@@ -81,7 +81,10 @@ export function buildReportHtml(p: Project, c: Computed): string {
       <div class="kpi"><span>Стена R</span><b>${fmt(c.thermal.rWall, 2)} м²·К/Вт</b></div>
       <div class="kpi"><span>Кровля R</span><b>${fmt(c.thermal.rRoof, 2)}</b></div>
       <div class="kpi"><span>Пол R</span><b>${fmt(c.thermal.rFloor, 2)}</b></div>
-      <div class="kpi"><span>Норма стены (${esc(p.thermal.region)})</span><b>${fmt(c.thermal.req.wall, 2)}</b></div>
+      <div class="kpi"><span>Фасад с окнами</span><b>${fmt(c.thermal.rWallAvg, 2)}</b></div>
+      <div class="kpi"><span>Норма (${esc(p.thermal.region)})</span><b>${fmt(c.thermal.req.wall, 2)}</b></div>
+      <div class="kpi"><span>Точка росы / поверхность</span><b>${fmt(c.thermal.dewPoint, 1)} / ${fmt(c.thermal.surfaceTemp, 1)} °С</b></div>
+      <div class="kpi"><span>Паропроницание</span><b>${c.thermal.condensPlane ? `${Math.round(c.thermal.condensateYear)} г/м² за сезон` : 'нет плоскости'}</b></div>
       <div class="kpi"><span>Вес</span><b>${fmt(c.totals.weight / 1000, 2)} т</b></div>
     </div>
     <p class="dim" style="margin-top:6px">
@@ -89,7 +92,11 @@ export function buildReportHtml(p: Project, c: Computed): string {
       ветер ${fmt(c.loads.wind, 0)} кг/м² (давление ${fmt(c.loads.windPressure, 0)}) ·
       стропило: ${fmt(c.loads.rafterStress, 1)} МПа при допускаемых ${c.loads.rafterAllow} МПа,
       прогиб ${fmt(c.loads.deflection, 1)} / ${fmt(c.loads.deflectionLimit, 1)} мм ·
-      лага: ${fmt(c.loads.joistStress, 1)} МПа, прогиб ${fmt(c.loads.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)} мм.
+      лага: ${fmt(c.loads.joistStress, 1)} МПа, прогиб ${fmt(c.loads.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)} мм ·
+      стойка: ${fmt(c.loads.stud.axial, 1)} / ${fmt(c.loads.stud.capacity, 1)} кН (φ = ${fmt(c.loads.stud.phi, 2)},
+      гибкость ${Math.round(c.loads.stud.slenderness)})${c.loads.pile.applicable ? ` ·
+      свая: ${fmt(c.loads.pile.load, 1)} / ${fmt(c.loads.pile.allow, 1)} кН` : ''}.
+      Расчёт по СП 50.13330, СП 20.13330, СП 64.13330, СП 24.13330; не заменяет проект конструктора.
     </p>`;
   const tiers = buildTiers(p).map((t) => [t.name, t.total, t.rWall] as const);
 

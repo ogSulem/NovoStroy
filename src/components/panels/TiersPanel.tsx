@@ -46,9 +46,10 @@ export default function TiersPanel({ c }: { c: Computed }) {
                     <div className="tnum text-[11px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
                   </div>
                 </div>
-                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   {[
                     { k: 'R стены', v: fmt(t.rWall, 2), bad: t.rWall < c.thermal.req.wall, hint: 'норма ' + fmt(c.thermal.req.wall, 2) },
+                    { k: 'R кровли', v: fmt(t.rRoof, 2), bad: t.rRoof < c.thermal.req.roof, hint: 'норма ' + fmt(c.thermal.req.roof, 2) },
                     { k: 'Прогиб лаг', v: `${fmt(t.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)}`, bad: !t.ok },
                     { k: 'Стоек', v: String(t.studs), bad: false },
                   ].map((x) => (
