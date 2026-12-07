@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileJson, FileSpreadsheet, FileText, Link2, X, Box } from 'lucide-react';
-import { useStore, type TabId } from './store';
+import { useStore } from './store';
 import { computeProject } from './lib/calc';
 import { Header } from './components/Header';
-import Tabs, { TABS } from './components/Tabs';
+import Tabs from './components/Tabs';
+import { SECTIONS, findSection, findGroupOf } from './components/sections';
 import Viewport from './components/Viewport';
 import HousePanel from './components/panels/HousePanel';
 import WallsPanel from './components/panels/WallsPanel';
@@ -17,6 +18,7 @@ import PhysicsPanel from './components/panels/PhysicsPanel';
 import TiersPanel from './components/panels/TiersPanel';
 import PlanPanel from './components/panels/PlanPanel';
 import CommandPalette from './components/CommandPalette';
+import AuditPanel from './components/AuditPanel';
 import ProjectGallery from './components/ProjectGallery';
 import CloudPanel from './components/CloudPanel';
 import OrgSettings from './components/OrgSettings';
@@ -26,7 +28,7 @@ import StatusBar from './components/StatusBar';
 import MobileNav from './components/MobileNav';
 import { buildReportHtml, downloadBlob, toCsv, toJson } from './lib/report';
 import type { exportGlb as ExportGlbFn } from './lib/glb';
-import AuditPanel from './components/AuditPanel';
+
 import type { Project } from './lib/types';
 import Welcome from './components/Welcome';
 
@@ -266,51 +268,56 @@ export default function App() {
       />
 
       <div className="app-shell relative flex min-h-0 flex-1">
-        {/* Left rail */}
-        <aside className="no-print hidden w-[54px] shrink-0 flex-col items-center gap-1.5 border-r py-3 md:flex" style={{ borderColor: 'var(--border)' }}>
+        {/* Left rail: разделы по группам, активный подписан */}
+        <aside
+          className="no-print hidden w-[68px] shrink-0 flex-col items-center gap-1 border-r py-3 md:flex"
+          style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 55%, transparent)' }}
+          aria-label="Разделы конструктора"
+        >
           <button
             className="btn btn-ghost btn-sm !p-2"
-            onClick={() => setTab('plan')}
-            title="План и 3D"
-            style={{ color: 'var(--accent)' }}
+            onClick={() => setStarted(false)}
+            title="На главную"
+            aria-label="На главную"
+            style={{ color: 'var(--text-dim)' }}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path d="M12 2 21 7v10l-9 5-9-5V7l9-5Z" strokeLinejoin="round" />
-              <path d="M3 7l9 5 9-5M12 12v10" strokeLinejoin="round" />
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5.5 9.5V21h13V9.5" />
             </svg>
           </button>
-          <div className="my-1 h-px w-6" style={{ background: 'var(--border)' }} />
-          {[
-            { id: 'plan', label: 'План', icon: '▣' },
-            { id: 'house', label: 'Дом', icon: '◱' },
-            { id: 'walls', label: 'Стены', icon: '▤' },
-            { id: 'sheathing', label: 'Обшивка', icon: '▥' },
-            { id: 'inner', label: 'Внутри', icon: '◧' },
-            { id: 'floor', label: 'Пол', icon: '▁' },
-            { id: 'roof', label: 'Крыша', icon: '△' },
-            { id: 'materials', label: 'Материалы', icon: '▦' },
-            { id: 'cuts', label: 'Раскрой', icon: '✂' },
-            { id: 'estimate', label: 'Смета', icon: '₽' },
-            { id: 'tiers', label: 'Варианты', icon: '✦' },
-            { id: 'physics', label: 'Физика', icon: '∿' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              title={t.label}
-              onClick={() => setTab(t.id as TabId)}
-              className="grid h-9 w-9 place-items-center rounded-xl text-[15px] font-bold transition-all"
-              style={{
-                background: tab === t.id ? 'var(--accent-soft)' : 'transparent',
-                color: tab === t.id ? 'var(--accent)' : 'var(--text-mute)',
-                border: `1px solid ${tab === t.id ? 'color-mix(in oklab, var(--accent) 35%, transparent)' : 'transparent'}`,
-              }}
-            >
-              {t.icon}
-            </button>
+          <div className="my-1 h-px w-7" style={{ background: 'var(--border)' }} />
+          {SECTIONS.map((g) => (
+            <div key={g.id} className="flex w-full flex-col items-center gap-0.5">
+              {g.items.map((item) => {
+                const on = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setTab(item.id)}
+                    title={`${item.label} — ${item.hint}`}
+                    aria-label={item.label}
+                    aria-current={on ? 'page' : undefined}
+                    className="group relative grid h-9 w-9 place-items-center rounded-[11px] transition-all"
+                    style={{
+                      background: on ? 'var(--accent-soft)' : 'transparent',
+                      color: on ? 'var(--accent)' : 'var(--text-mute)',
+                      boxShadow: on ? 'inset 0 0 0 1px color-mix(in oklab, var(--accent) 32%, transparent)' : 'none',
+                    }}
+                  >
+                    <span className="[&>svg]:h-[17px] [&>svg]:w-[17px]">{item.icon}</span>
+                    <span
+                      className="pointer-events-none absolute left-[46px] z-30 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-bold opacity-0 transition-opacity group-hover:opacity-100"
+                      style={{ background: 'var(--panel-2)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}
+                    >
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+              <div className="my-0.5 h-px w-5" style={{ background: 'color-mix(in oklab, var(--border) 70%, transparent)' }} />
+            </div>
           ))}
-          <div className="mt-auto grid h-8 w-8 place-items-center rounded-full text-[10px] font-extrabold text-white" style={{ background: 'linear-gradient(140deg,#a880ff,#6a1dda)' }}>
-            РС
-          </div>
         </aside>
 
         {/* 3D stage */}
@@ -336,26 +343,26 @@ export default function App() {
           style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 88%, transparent)', backdropFilter: 'blur(18px)' }}
         >
           <Tabs active={tab} onChange={setTab} />
+
           {/* на телефоне вместо сетки вкладок — заголовок раздела */}
           <div
             className="flex shrink-0 items-center justify-between border-b px-3 py-2 md:hidden"
             style={{ borderColor: 'var(--border)' }}
           >
-            <div className="flex items-center gap-2">
-              <span style={{ color: 'var(--accent)' }}>{TABS.find((t) => t.id === tab)?.icon}</span>
-              <h2 className="text-[13.5px] font-extrabold tracking-tight">{TABS.find((t) => t.id === tab)?.label}</h2>
-              <span className="chip" style={{ padding: '1px 6px', fontSize: 9 }}>
-                {TABS.find((t) => t.id === tab)?.num}
-              </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-[14px] font-extrabold tracking-tight">{findSection(tab)?.label}</h2>
+              <p className="truncate text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                {findSection(tab)?.hint}
+              </p>
             </div>
-            <button className="btn btn-ghost btn-sm !py-1" onClick={() => setTab('plan')} aria-label="К плану">
-              План
-            </button>
+            <span className="lbl shrink-0" style={{ fontSize: 9.5 }}>
+              {findGroupOf(tab)?.label}
+            </span>
           </div>
           <div className="app-panel-scroll min-h-0 flex-1 overflow-y-auto p-3">
             <div className="space-y-3">
-              <AuditPanel project={project} c={c} />
               {Panel()}
+              <AuditPanel project={project} c={c} />
             </div>
           </div>
         </section>
