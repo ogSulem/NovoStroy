@@ -31,17 +31,18 @@ export default function TiersPanel({ c }: { c: Computed }) {
                   background: active ? 'var(--accent-soft)' : 'var(--panel-2)',
                 }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[13px] font-extrabold">{t.name}</span>
                       {active && <span className="chip">текущий</span>}
                     </div>
                     <div className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
                   </div>
-                  <div className="text-right">
+                  {/* цена не сжимается: уходит на свою строку, а не рвётся по «₽» */}
+                  <div className="shrink-0 text-right">
                     <div className="tnum text-[15.5px] font-bold tracking-[-0.02em]">{money(t.total)}</div>
-                    <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
+                    <div className="tnum text-[11px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
                   </div>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-1.5">

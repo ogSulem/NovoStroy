@@ -120,12 +120,22 @@ export default function EstimatePanel({ c }: { c: Computed }) {
               }}
             />
           </div>
-          <div className="mt-1.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
-            {p.budget <= 0
-              ? 'Введите бюджет — покажем запас или перерасход'
-              : c.cost.total > p.budget
-                ? `Перерасход ${money(c.cost.total - p.budget)}`
-                : `Остаток ${money(p.budget - c.cost.total)}`}
+          <div className="mt-1.5 flex items-baseline justify-between gap-3 text-[11.5px]">
+            <span style={{ color: 'var(--text-mute)' }}>
+              {p.budget <= 0
+                ? 'Введите бюджет — покажем запас или перерасход'
+                : c.cost.total > p.budget
+                  ? 'Перерасход'
+                  : 'Остаток бюджета'}
+            </span>
+            {p.budget > 0 && (
+              <span
+                className="tnum font-bold"
+                style={{ color: c.cost.total > p.budget ? 'var(--bad)' : 'var(--good)' }}
+              >
+                {money(Math.abs(p.budget - c.cost.total))}
+              </span>
+            )}
           </div>
         </div>
       </Card>
