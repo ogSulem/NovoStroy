@@ -242,6 +242,9 @@ export function normalizeProject(input: Project): Project {
   const base = DEFAULT_PROJECT;
   const p: any = input && typeof input === 'object' ? input : {};
   const num = (v: unknown, fallback: number, min: number, max: number) => {
+    // null / '' / bool / объект — это «нет значения», а не ноль: иначе дом 10×7 становится 10×2
+    if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'object') return fallback;
+    if (typeof v === 'string' && !v.trim()) return fallback;
     const n = typeof v === 'number' ? v : Number(v);
     if (!Number.isFinite(n)) return fallback;
     return Math.min(max, Math.max(min, n));
@@ -357,7 +360,63 @@ export function normalizeProject(input: Project): Project {
   }
   p.openings = kept;
 
-  if (p.coating && !['metal', 'seam', 'shingle', 'ondulin', 'none'].includes(p.coating.type)) p.coating.type = 'metal';
+  // ---- деньги и всё, что умножается: битые числа из чужого JSON не должны давать NaN
+  const price = (v: unknown, fallback: number, max = 5_000_000) => num(v, fallback, 0, max);
+  const pr = p.prices;
+  pr.lumberM3 = price(pr.lumberM3, base.prices.lumberM3, 1_000_000);
+  pr.sheet15 = price(pr.sheet15, base.prices.sheet15, 100_000);
+  pr.sheet12 = price(pr.sheet12, base.prices.sheet12, 100_000);
+  pr.sheet18 = price(pr.sheet18, base.prices.sheet18, 100_000);
+  pr.plywood12 = price(pr.plywood12, base.prices.plywood12, 100_000);
+  pr.insulationM2 = price(pr.insulationM2, base.prices.insulationM2, 100_000);
+  pr.roofM2 = price(pr.roofM2, base.prices.roofM2, 100_000);
+  pr.membraneM2 = price(pr.membraneM2, base.prices.membraneM2, 100_000);
+  pr.fastenersM3 = price(pr.fastenersM3, base.prices.fastenersM3, 1_000_000);
+  pr.laborM2 = price(pr.laborM2, base.prices.laborM2, 1_000_000);
+  pr.laborRoofM2 = price(pr.laborRoofM2, base.prices.laborRoofM2, 1_000_000);
+  pr.laborFloorM2 = price(pr.laborFloorM2, base.prices.laborFloorM2, 1_000_000);
+  pr.foundationM = price(pr.foundationM, base.prices.foundationM, 1_000_000);
+  pr.delivery = price(pr.delivery, base.prices.delivery, 10_000_000);
+  pr.budget = price(pr.budget, base.prices.budget, 1_000_000_000);
+  pr.marginPct = num(pr.marginPct, base.prices.marginPct, -50, 200);
+
+  p.coating.priceM2 = price(p.coating.priceM2, base.coating.priceM2, 100_000);
+  p.coating.sheetW = Math.round(num(p.coating.sheetW, base.coating.sheetW, 300, 2000));
+  p.coating.sheetL = Math.round(num(p.coating.sheetL, base.coating.sheetL, 300, 6000));
+  p.coating.underlayment = Boolean(p.coating.underlayment);
+  if (!['metal', 'seam', 'shingle', 'ondulin', 'none'].includes(p.coating.type)) p.coating.type = 'metal';
+
+  p.floor.joistThickness = Math.round(num(p.floor.joistThickness, base.floor.joistThickness, 25, 100));
+  p.floor.joistHeight = Math.round(num(p.floor.joistHeight, base.floor.joistHeight, 100, 400));
+  p.floor.spacing = Math.round(num(p.floor.spacing, base.floor.spacing, 300, 1200));
+  p.floor.insulationThickness = Math.round(num(p.floor.insulationThickness, base.floor.insulationThickness, 50, 400));
+  if (!['osb18', 'osb22', 'board', 'none'].includes(p.floor.deck)) p.floor.deck = base.floor.deck;
+  p.floor.enabled = Boolean(p.floor.enabled);
+  p.floor.insulation = Boolean(p.floor.insulation);
+
+  if (!['piles', 'screw', 'strip', 'usp', 'none'].includes(p.foundation.type)) p.foundation.type = base.foundation.type;
+  p.foundation.pileSpacing = Math.round(num(p.foundation.pileSpacing, base.foundation.pileSpacing, 600, 6000));
+  p.foundation.unitPrice = price(p.foundation.unitPrice, base.foundation.unitPrice, 1_000_000);
+
+  p.insulation.density = Math.round(num(p.insulation.density, base.insulation.density, 10, 120));
+  p.insulation.enabled = Boolean(p.insulation.enabled);
+  p.thermal.tIn = num(p.thermal.tIn, base.thermal.tIn, 5, 30);
+  p.thermal.vaporBarrier = Boolean(p.thermal.vaporBarrier);
+  p.loads.floorLive = num(p.loads.floorLive, base.loads.floorLive, 50, 600);
+  p.roof.enabled = Boolean(p.roof.enabled);
+  p.roof.sheathing = Boolean(p.roof.sheathing);
+
+  // брендинг: всё строки, иначе в PDF попадёт «undefined»
+  const br = p.branding;
+  br.company = typeof br.company === 'string' ? br.company.slice(0, 80) : String(base.branding.company);
+  br.phone = typeof br.phone === 'string' ? br.phone.slice(0, 40) : String(base.branding.phone);
+  br.site = typeof br.site === 'string' ? br.site.slice(0, 80) : String(base.branding.site);
+  br.manager = typeof br.manager === 'string' ? br.manager.slice(0, 80) : String(base.branding.manager);
+  if (!/^#[0-9a-f]{3,8}$/i.test(String(br.accent))) br.accent = base.branding.accent;
+  p.name = typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 120) : base.name;
+  p.client = typeof p.client === 'string' ? p.client.slice(0, 120) : '';
+  p.address = typeof p.address === 'string' ? p.address.slice(0, 200) : '';
+
   return p as Project;
 }
 

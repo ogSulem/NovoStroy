@@ -4,7 +4,7 @@
  * проходит регистрацию → проекты → версии → доступ, и печатает отчёт.
  * npm test
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,6 +29,7 @@ child.stderr.on('data', (d) => {
 });
 
 let fails = 0;
+const section = (name) => console.log(`\n— ${name} —`);
 const check = (name, ok, extra = '') => {
   console.log(`${ok ? '✓' : '✗'} ${name}${extra ? ` · ${extra}` : ''}`);
   if (!ok) fails++;
@@ -45,6 +46,19 @@ async function call(path, opts = {}, cookie = '') {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+section('расчёт и шаблоны');
+// инженерные проверки считаются из исходников: смета сходится, шаблоны без ошибок аудита
+const calc = spawnSync('npx', ['esbuild', 'scripts/check-calc.ts', '--bundle', '--format=esm', '--platform=node', '--outfile=/tmp/novostroy-calc.mjs', '--log-level=error'], { encoding: 'utf8' });
+if (calc.status !== 0) {
+  check('сборка проверок расчёта', false, (calc.stderr || '').slice(0, 200));
+} else {
+  const res = spawnSync(process.execPath, ['/tmp/novostroy-calc.mjs'], { encoding: 'utf8' });
+  const lines = (res.stdout || '').trim().split('\n');
+  lines.forEach((l) => console.log(l));
+  check('инженерные проверки расчёта', res.status === 0, `${lines.filter((l) => l.startsWith('✓')).length} пройдено`);
+}
+
+section('сервер и API');
 try {
   let health = null;
   for (let i = 0; i < 40; i++) {

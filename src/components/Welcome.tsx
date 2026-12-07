@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { ArrowRight, Box, FileText, Layers, Scissors, Sparkles, Zap, Moon, Maximize } from 'lucide-react';
 import { DEFAULT_PROJECT, PRESETS } from '../lib/calc';
 import type { Project } from '../lib/types';
 import { money } from '../lib/cut';
+import { HOUSE_TEMPLATES } from '../lib/templates';
 import { computeProject } from '../lib/calc';
 
 const PRESET_HOUSES: { name: string; sub: string; patch: Partial<Project> & { meta?: string } }[] = [
@@ -60,6 +61,7 @@ const PRESET_HOUSES: { name: string; sub: string; patch: Partial<Project> & { me
 
 export default function Welcome({ onStart }: { onStart: (p: Project | null) => void }) {
   const [hover, setHover] = useState<number | null>(null);
+  const house = useMemo(() => HOUSE_TEMPLATES[4] ?? HOUSE_TEMPLATES[0], []);
   const { saved } = useStore();
 
   return (
@@ -109,13 +111,27 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
             </p>
 
             <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <button className="btn btn-primary w-full sm:w-auto" onClick={() => onStart(null)} style={{ padding: '11px 18px' }}>
-                <Zap size={16} /> Открыть демо-проект
+              <button className="btn btn-primary w-full sm:w-auto" onClick={() => onStart(house.make())} style={{ padding: '11px 18px' }}>
+                <Zap size={16} /> Открыть демо «{house.name}»
                 <ArrowRight size={15} />
               </button>
               <button className="btn w-full sm:w-auto" onClick={() => onStart(null)} style={{ padding: '11px 16px' }}>
                 <Box size={16} /> Новый проект с нуля
               </button>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {HOUSE_TEMPLATES.slice(0, 4).map((t) => (
+                <button
+                  key={t.id}
+                  className="chip transition-colors hover:border-[var(--border-strong)]"
+                  style={{ padding: '4px 9px', fontSize: 10.5 }}
+                  onClick={() => onStart(t.make())}
+                  title={t.note}
+                >
+                  {t.name} · {t.size}
+                </button>
+              ))}
             </div>
 
             {saved.length > 0 && (

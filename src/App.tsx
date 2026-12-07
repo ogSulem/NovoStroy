@@ -194,10 +194,24 @@ export default function App() {
   }, [project]);
 
   const print = () => {
+    const html = buildReportHtml(project, c);
+    // в standalone-PWA (и на iOS) window.open блокируется — тогда печатаем через iframe
     const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(buildReportHtml(project, c));
-    w.document.close();
+    if (w) {
+      w.document.write(html);
+      w.document.close();
+      return;
+    }
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    frame.srcdoc = html;
+    frame.onload = () => {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+      setTimeout(() => frame.remove(), 60000);
+    };
+    document.body.append(frame);
+    useStore.getState().toast('Печать открыта в этом окне', 'info');
   };
 
   const Panel = () => {
