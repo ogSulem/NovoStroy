@@ -447,6 +447,13 @@ button {
   }
 }
 
+/* совсем узкие телефоны: в шапке оставляем только главное */
+@media (max-width: 400px) {
+  .hdr-cost {
+    display: none !important;
+  }
+}
+
 @media (max-width: 420px) {
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;

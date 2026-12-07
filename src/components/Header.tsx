@@ -115,7 +115,7 @@ export function Header({
         </div>
 
         {/* compact смета для телефона */}
-        <div className="mr-0.5 flex items-center gap-1.5 rounded-xl border px-2 py-1 xl:hidden" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
+        <div className="hdr-cost mr-0.5 flex items-center gap-1.5 rounded-xl border px-2 py-1 xl:hidden" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
           <Sparkles size={12} style={{ color: 'var(--accent)' }} />
           <span className="tnum text-[11.5px] font-extrabold">{money(computedTotal)}</span>
         </div>

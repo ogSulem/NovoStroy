@@ -23,6 +23,8 @@ export default function SheathingDiagram({
   const fs = frame.length / 16;
   const pieces = sheathingPieces(frame, height, cfg, { stagger: cfg.stagger, xOffset });
   const whole = pieces.filter((p) => !p.split).length;
+  // узкие обрезки выгоднее докрыть целым листом — показываем их пунктиром
+  const narrow = pieces.filter((p) => Math.min(p.w, p.h) < cfg.minPiece).length;
 
   return (
     <svg
@@ -54,6 +56,7 @@ export default function SheathingDiagram({
                 opacity={0.26}
                 stroke={color}
                 strokeWidth={4}
+                strokeDasharray={Math.min(p.w, p.h) < cfg.minPiece ? '14 10' : undefined}
               />
               <text
                 x={p.x + p.w / 2}
@@ -103,11 +106,12 @@ export default function SheathingDiagram({
       </g>
 
       <text x={frame.length / 2} y={height + fs * 1.6} textAnchor="middle" fontSize={fs * 0.8} fontWeight={800} fill="var(--accent)">
-        Стена {frame.id} · {pieces.length} кусков, из них целых {whole}
+        Стена {frame.id} · {pieces.length} кусков, целых {whole}
+        {narrow ? `, узких ${narrow}` : ''}
       </text>
       <text x={frame.length / 2} y={height + fs * 2.5} textAnchor="middle" fontSize={fs * 0.55} fontWeight={600} fill="var(--text-mute)">
         {frame.length} мм · лист {cfg.short}×{cfg.long} {cfg.orientation === 'vertical' ? 'вертикально' : 'горизонтально'}
-        {cfg.stagger ? ' · вразбежку' : ''}
+        {cfg.stagger ? ' · вразбежку' : ''} · обрезок &lt; {cfg.minPiece} мм — пунктиром
       </text>
     </svg>
   );

@@ -56,7 +56,7 @@ export function SheathingCard({
               max={1200}
               step={10}
               onNum={(v) => set({ minPiece: v })}
-              hint="Меньше — в отход"
+              hint="Куски меньше — на схеме пунктиром, их удобнее докрыть целым листом"
             />
           </div>
           <div className="mt-2">
