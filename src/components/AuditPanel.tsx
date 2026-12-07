@@ -32,7 +32,7 @@ export default function AuditPanel({ project, c }: { project: Project; c: Comput
           <span className="block text-[12px] font-bold" style={{ color: bad ? 'var(--warn)' : 'var(--text)' }}>
             {bad ? `${problems.length} ${problems.length === 1 ? 'замечание' : 'замечания'} по конструкции` : 'Проверки пройдены'}
           </span>
-          <span className="block text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+          <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
             {bad ? 'нажмите, чтобы увидеть и исправить' : `${passed.length} проверок: шаг, утеплитель, тепло, нагрузки`}
           </span>
         </span>
@@ -46,8 +46,8 @@ export default function AuditPanel({ project, c }: { project: Project; c: Comput
               <div className="flex items-start gap-2 text-[11.5px] font-bold" style={{ color: 'var(--warn)' }}>
                 <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {i.title}
               </div>
-              <p className="mt-0.5 pl-5 text-[10.5px] leading-snug" style={{ color: 'var(--text-dim)' }}>{i.detail}</p>
-              {i.fix && <p className="mt-0.5 pl-5 text-[10.5px] font-semibold" style={{ color: 'var(--text)' }}>→ {i.fix}</p>}
+              <p className="mt-0.5 pl-5 text-[11px] leading-snug" style={{ color: 'var(--text-dim)' }}>{i.detail}</p>
+              {i.fix && <p className="mt-0.5 pl-5 text-[11px] font-semibold" style={{ color: 'var(--text)' }}>→ {i.fix}</p>}
             </div>
           ))}
           {passed.map((i, idx) => (
@@ -58,7 +58,7 @@ export default function AuditPanel({ project, c }: { project: Project; c: Comput
           {notes.length > 0 && (
             <div className="mt-1 border-t pt-1.5" style={{ borderColor: 'var(--border)' }}>
               {notes.map((i, idx) => (
-                <div key={`n${idx}`} className="flex items-start gap-2 px-2 py-0.5 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                <div key={`n${idx}`} className="flex items-start gap-2 px-2 py-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
                   <Info size={11} className="mt-0.5 shrink-0" /> {i.title}
                 </div>
               ))}

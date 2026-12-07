@@ -77,7 +77,7 @@ export default function WallsPanel({ c }: { c: Computed }) {
           {(['A', 'B', 'C', 'D'] as WallId[]).map((w) => (
             <button key={w} data-on={wall === w} className="flex-1" onClick={() => setWall(w)}>
               {w}
-              <span className="ml-1 text-[10px] font-semibold opacity-60">
+              <span className="ml-1 text-[11px] font-semibold opacity-60">
                 {project.openings.filter((o) => o.wall === w).length}
               </span>
             </button>
@@ -138,7 +138,7 @@ export default function WallsPanel({ c }: { c: Computed }) {
                   <span className="block text-[12px] font-bold">
                     {KIND_LABEL[o.kind]} · линия {o.line}–{o.line + o.bays}
                   </span>
-                  <span className="block text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                  <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
                     {Math.round(r.w)} × {Math.round(r.h)} мм · низ {o.bottom} мм
                   </span>
                 </span>
@@ -182,7 +182,7 @@ export default function WallsPanel({ c }: { c: Computed }) {
             />
             <NumField label="Секций" value={sel.bays} min={1} max={frame.sections} onNum={(v) => update(sel.id, { bays: Math.round(v) })} />
             <NumField label="Ширина, мм" value={sel.width} min={400} max={frame.length} step={10} onNum={(v) => update(sel.id, { width: v })} />
-            <div className="col-span-2 rounded-lg px-2.5 py-1.5 text-[10.5px] leading-snug" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)', color: 'var(--text-mute)' }}>
+            <div className="col-span-2 rounded-lg px-2.5 py-1.5 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)', color: 'var(--text-mute)' }}>
               Отступ от угла: {Math.round(openingRect(sel, frame).x)} мм, свободно справа:{' '}
               {Math.round(frame.length - openingRect(sel, frame).x - sel.width)} мм. Проёмы на одной стене
               автоматически разводятся, если начнут пересекаться.

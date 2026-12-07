@@ -120,10 +120,10 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[12.5px] font-extrabold">{t.name}</span>
-                      <span className="chip shrink-0" style={{ fontSize: 9 }}>{t.size}</span>
+                      <span className="chip shrink-0" style={{ fontSize: 10.5 }}>{t.size}</span>
                     </div>
-                    <div className="mt-0.5 truncate text-[10.5px]" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
-                    <div className="mt-1 flex items-center justify-between text-[10.5px]">
+                    <div className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
+                    <div className="mt-1 flex items-center justify-between text-[11px]">
                       <span style={{ color: 'var(--text-mute)' }}>{s.area.toFixed(0)} м²</span>
                       <span className="tnum font-bold">{money(s.total)}</span>
                     </div>
@@ -142,7 +142,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
               <p className="mt-0.5 max-w-[280px] text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
                 Нажмите «Сохранить» в шапке — проект появится здесь и его можно будет открыть за секунду.
               </p>
-              <p className="mt-2 flex items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+              <p className="mt-2 flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
                 <FileJson size={11} /> Или импортируйте JSON проекта через кнопку «Импорт».
               </p>
             </div>
@@ -157,16 +157,16 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
                 <div className="flex items-start justify-between gap-2">
                   <button className="min-w-0 flex-1 text-left" onClick={() => { openSaved(x.id); onClose(); setTab('house'); }}>
                     <div className="truncate text-[13px] font-extrabold">{x.name}</div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
                       <Clock size={10} />
                       {new Date(x.updated).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </div>
                   </button>
                   <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                    <button className="btn btn-ghost btn-sm !p-1" title="Дублировать" onClick={() => duplicateSaved(x.id)}>
+                    <button className="btn btn-ghost btn-sm !p-1" title="Дублировать" aria-label="Дублировать" onClick={() => duplicateSaved(x.id)}>
                       <Copy size={12} />
                     </button>
-                    <button className="btn btn-ghost btn-sm !p-1" title="Удалить" onClick={() => deleteSaved(x.id)}>
+                    <button className="btn btn-ghost btn-sm !p-1" title="Удалить" aria-label="Удалить" onClick={() => deleteSaved(x.id)}>
                       <Trash2 size={12} />
                     </button>
                   </div>

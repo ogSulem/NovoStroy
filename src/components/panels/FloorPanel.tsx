@@ -38,7 +38,7 @@ export default function FloorPanel({ c }: { c: Computed }) {
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: on ? 'var(--accent)' : 'var(--text-mute)' }} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12px] font-bold">{o.label}</span>
-                  <span className="block text-[10px]" style={{ color: 'var(--text-mute)' }}>{o.note}</span>
+                  <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>{o.note}</span>
                 </span>
               </button>
             );

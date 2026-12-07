@@ -50,6 +50,8 @@ interface State {
   saved: SavedProject[];
   toasts: Toast[];
   lastSavedAt: number;
+  /** запись в браузере, с которой сейчас работаем (чтобы «Сохранить» обновлял её) */
+  savedId: string | null;
   /** облачная сессия: null — гость/локальный режим */
   user: CloudUser | null;
   cloudChecked: boolean;
@@ -107,6 +109,7 @@ export const useStore = create<State>()(
       saved: [],
       toasts: [],
       lastSavedAt: 0,
+      savedId: null,
       user: null,
       cloudChecked: false,
       cloudBusy: false,
@@ -150,6 +153,8 @@ export const useStore = create<State>()(
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
           openCloudId: null,
           cloudRev: 0,
+          // загруженный проект ещё не сохранён в браузере: первое «Сохранить» создаст запись
+          savedId: null,
         })),
 
       pasteJson: (text) => {
@@ -319,26 +324,28 @@ export const useStore = create<State>()(
       },
 
       saveCurrent: (name) => {
-        const { project, saved } = get();
+        const { project, saved, savedId } = get();
         const c = computeProject(project);
-        const id = uid();
         const entry: SavedProject = {
-          id,
+          id: savedId ?? uid(),
           name: name ?? project.name,
           total: c.cost.total,
           area: c.totals.floorArea,
           updated: Date.now(),
           project: structuredClone(project),
         };
-        set({ saved: [entry, ...saved].slice(0, 24), lastSavedAt: Date.now() });
-        get().toast('Проект сохранён в браузере', 'ok');
+        // сохранение поверх своей же записи вместо бесконечных копий
+        const rest = saved.filter((x) => x.id !== entry.id);
+        const existed = rest.length !== saved.length;
+        set({ saved: [entry, ...rest].slice(0, 24), savedId: entry.id, lastSavedAt: Date.now() });
+        get().toast(existed ? 'Проект обновлён в браузере' : 'Проект сохранён в браузере', 'ok');
       },
 
       deleteSaved: (id) =>
         set((s) => {
           const removed = s.saved.find((x) => x.id === id);
           if (removed) get().toast(`«${removed.name}» удалён`, 'info');
-          return { saved: s.saved.filter((x) => x.id !== id) };
+          return { saved: s.saved.filter((x) => x.id !== id), savedId: s.savedId === id ? null : s.savedId };
         }),
 
       duplicateSaved: (id) =>
@@ -359,18 +366,33 @@ export const useStore = create<State>()(
         const src = get().saved.find((x) => x.id === id);
         if (!src) return;
         get().load(src.project);
+        set({ savedId: src.id });
         get().toast(`Открыт «${src.name}»`, 'ok');
       },
     }),
     {
       name: 'novostroy-v1',
-      version: 2,
+      version: 3,
+      // страховка от повреждённого хранилища: проект всегда есть, история и списки — массивы
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<State>;
+        return {
+          ...current,
+          ...p,
+          project: p.project ? normalizeProject(p.project as Project) : DEFAULT_PROJECT,
+          saved: Array.isArray(p.saved) ? p.saved : [],
+          tab: p.tab ?? current.tab,
+          theme: p.theme === 'light' ? 'light' : 'dark',
+        } as State;
+      },
       migrate: (persisted: unknown) => {
         const state = (persisted ?? {}) as Partial<State>;
-        if (state.project) state.project = normalizeProject(state.project as Project);
+        // повреждённое или пустое хранилище не должно ронять приложение
+        state.project = state.project ? normalizeProject(state.project as Project) : DEFAULT_PROJECT;
+        if (!Array.isArray(state.saved)) state.saved = [];
         return state as State;
       },
-      partialize: (s) => ({ project: s.project, theme: s.theme, saved: s.saved, openCloudId: s.openCloudId, cloudRev: s.cloudRev }),
+      partialize: (s) => ({ project: s.project, theme: s.theme, saved: s.saved, savedId: s.savedId, openCloudId: s.openCloudId, cloudRev: s.cloudRev }),
     },
   ),
 );

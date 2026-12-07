@@ -112,14 +112,14 @@ export default function HousePanel({ c }: { c: Computed }) {
                 }}
               >
                 <span
-                  className="grid h-8 w-8 place-items-center rounded-lg text-[10px] font-extrabold"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[11px] font-extrabold"
                   style={{ background: on ? 'var(--accent)' : 'var(--panel-2)', color: on ? '#fff' : 'var(--text-dim)' }}
                 >
                   {p.t}×{p.w}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12.5px] font-bold">{p.name}</span>
-                  <span className="block text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                  <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
                     {p.note}
                   </span>
                 </span>
@@ -212,7 +212,7 @@ export default function HousePanel({ c }: { c: Computed }) {
             );
           })}
         </div>
-        <div className="mt-2 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+        <div className="mt-2 text-[11px]" style={{ color: 'var(--text-mute)' }}>
           Сейчас: {project.stockLengths.map((l) => `${l}`).join(', ')} мм · перебор комбинаций под минимальный отход
         </div>
       </Card>

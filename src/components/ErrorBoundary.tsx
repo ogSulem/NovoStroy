@@ -41,7 +41,7 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
             <button className="btn btn-primary btn-sm mt-3" onClick={() => this.setState({ error: null })}>
               <RotateCcw size={14} /> Повторить
             </button>
-            <a className="btn btn-sm ml-2 mt-3" href="/">
+            <a className="btn btn-sm ml-2 mt-3" href={import.meta.env.BASE_URL}>
               На главную
             </a>
           </div>

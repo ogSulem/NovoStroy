@@ -185,7 +185,7 @@ export default function OrgSettings({ open, onClose }: { open: boolean; onClose:
                     </label>
                   ))}
                 </div>
-                <div className="mt-1.5 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                <div className="mt-1.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
                   В проекте сейчас: пиломатериал {money(project.prices.lumberM3)}/м³ · сборка {money(project.prices.laborM2)}/м² · наценка{' '}
                   {project.prices.marginPct}%
                 </div>
@@ -207,7 +207,7 @@ export default function OrgSettings({ open, onClose }: { open: boolean; onClose:
                 <RotateCcw size={14} /> Из проекта
               </button>
               {diff > 0 && (
-                <span className="chip" style={{ fontSize: 10 }}>
+                <span className="chip" style={{ fontSize: 11 }}>
                   {diff} цен(ы) отличаются
                 </span>
               )}

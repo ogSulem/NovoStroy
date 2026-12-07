@@ -26,7 +26,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
     <div className="space-y-3">
       <Card title="Итого" icon={<Wallet size={15} />}>
         <div className="rounded-2xl p-4 text-white" style={{ background: 'linear-gradient(140deg,#a880ff,#7c2ef5 48%,#48168f)', boxShadow: '0 20px 40px -24px #7c2ef5' }}>
-          <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] opacity-80">Итого по проекту</div>
+          <div className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-80">Итого по проекту</div>
           <div className="tnum mt-1 text-[30px] font-extrabold leading-none tracking-tight">{money(c.cost.total)}</div>
           <div className="mt-2 flex items-center gap-3 text-[11.5px] font-semibold opacity-90">
             <span>{money(c.cost.perM2)} / м²</span>

@@ -19,7 +19,7 @@ export default function CutBoard({ board, max }: { board: Board; max?: number })
   let x = 0;
   return (
     <div className="flex items-center gap-2">
-      <span className="tnum w-6 shrink-0 text-right text-[10.5px] font-bold" style={{ color: 'var(--text-mute)' }}>
+      <span className="tnum w-6 shrink-0 text-right text-[11px] font-bold" style={{ color: 'var(--text-mute)' }}>
         {board.index}
       </span>
       <div
@@ -41,7 +41,7 @@ export default function CutBoard({ board, max }: { board: Board; max?: number })
               }}
             >
               {w > 6 && (
-                <span className="absolute inset-0 flex items-center justify-center truncate px-1 text-[9px] font-bold text-white/90">
+                <span className="absolute inset-0 flex items-center justify-center truncate px-1 text-[11px] font-bold text-white/90">
                   {Math.round(c.len)}
                 </span>
               )}
@@ -61,11 +61,11 @@ export default function CutBoard({ board, max }: { board: Board; max?: number })
           />
         )}
       </div>
-      <span className="tnum w-14 shrink-0 text-[10.5px] font-bold" style={{ color: 'var(--text-mute)' }}>
+      <span className="tnum w-14 shrink-0 text-[11px] font-bold" style={{ color: 'var(--text-mute)' }}>
         {Math.round((board.stock - board.used) / 10) / 100} м
       </span>
       {max && board.index > max && (
-        <span className="text-[9px] font-bold" style={{ color: 'var(--warn)' }}>
+        <span className="text-[11px] font-bold" style={{ color: 'var(--warn)' }}>
           +
         </span>
       )}

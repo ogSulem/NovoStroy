@@ -37,11 +37,11 @@ export default function TiersPanel({ c }: { c: Computed }) {
                       <span className="text-[13px] font-extrabold">{t.name}</span>
                       {active && <span className="chip">текущий</span>}
                     </div>
-                    <div className="mt-0.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
+                    <div className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
                   </div>
                   <div className="text-right">
                     <div className="tnum text-[14px] font-extrabold">{money(t.total)}</div>
-                    <div className="text-[10px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
                   </div>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -51,14 +51,14 @@ export default function TiersPanel({ c }: { c: Computed }) {
                     { k: 'Стоек', v: String(t.studs), bad: false },
                   ].map((x) => (
                     <div key={x.k} className="rounded-lg px-2 py-1" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)' }}>
-                      <div className="lbl" style={{ fontSize: 8.5 }}>{x.k}</div>
+                      <div className="lbl" style={{ fontSize: 10.5 }}>{x.k}</div>
                       <div className="tnum text-[11px] font-extrabold" style={{ color: x.bad ? 'var(--warn)' : 'var(--text)' }}>{x.v}</div>
-                      {x.hint && <div className="text-[8.5px]" style={{ color: 'var(--text-mute)' }}>{x.hint}</div>}
+                      {x.hint && <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>{x.hint}</div>}
                     </div>
                   ))}
                 </div>
                 <div className="mt-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-[10px] font-semibold" style={{ color: 'var(--text-dim)' }}>
+                  <div className="flex items-center gap-2 text-[11px] font-semibold" style={{ color: 'var(--text-dim)' }}>
                     <span>{fmt(t.volume, 2)} м³</span>
                     <span>·</span>
                     <span>{t.sheets} листов</span>

@@ -26,7 +26,7 @@ export default function Tabs({ active, onChange }: { active: TabId; onChange: (t
             {section?.hint}
           </p>
         </div>
-        <span className="lbl shrink-0" style={{ fontSize: 9.5 }}>
+        <span className="lbl shrink-0" style={{ fontSize: 10.5 }}>
           {group?.label}
         </span>
       </div>

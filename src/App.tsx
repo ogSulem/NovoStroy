@@ -181,11 +181,16 @@ export default function App() {
         setGallery(true);
         return;
       }
+      // по «/» и «?» открываем палитру команд — так обещает подсказка на экране
+      if (!typing && (e.key === '/' || e.key === '?')) {
+        e.preventDefault();
+        setPalette((v) => !v);
+        return;
+      }
       if (typing || e.metaKey || e.ctrlKey) return;
       const ids = ['plan', 'house', 'walls', 'sheathing', 'inner', 'floor', 'roof', 'materials', 'cuts', 'estimate', 'tiers', 'physics'] as const;
       const idx = Number(e.key);
       if (idx >= 1 && idx <= ids.length) setTab(ids[idx - 1]);
-      if (e.key === '?') setPalette(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -257,6 +262,8 @@ export default function App() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" style={{ height: '100dvh' }}>
+      {/* структурный h1 для скринридеров: на экране его роль играет заголовок раздела */}
+      <h1 className="sr-only">NovoStroy — конструктор каркасного дома: {project.name}</h1>
       <Header
         computedTotal={c.cost.total}
         onExport={() => setExportOpen(true)}
@@ -324,7 +331,7 @@ export default function App() {
         <main className="app-stage relative min-w-0 flex-1" data-collapsed={stageCollapsed}>
           <Viewport c={c} />
           <button
-            className="stage-handle no-print absolute bottom-1 left-1/2 z-20 -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold"
+            className="stage-handle no-print absolute bottom-1 left-1/2 z-20 -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold"
             style={{ background: 'var(--panel-2)', border: '1px solid var(--border)', color: 'var(--text-dim)' }}
             onClick={() => setStageCollapsed((v) => !v)}
             aria-label={stageCollapsed ? 'Развернуть 3D' : 'Свернуть 3D'}
@@ -351,11 +358,11 @@ export default function App() {
           >
             <div className="min-w-0">
               <h2 className="truncate text-[14px] font-extrabold tracking-tight">{findSection(tab)?.label}</h2>
-              <p className="truncate text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+              <p className="truncate text-[11px]" style={{ color: 'var(--text-mute)' }}>
                 {findSection(tab)?.hint}
               </p>
             </div>
-            <span className="lbl shrink-0" style={{ fontSize: 9.5 }}>
+            <span className="lbl shrink-0" style={{ fontSize: 10.5 }}>
               {findGroupOf(tab)?.label}
             </span>
           </div>
