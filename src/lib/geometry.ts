@@ -57,10 +57,11 @@ export function openingRect(op: Opening, frame: WallFrame): Rect {
   const bays = Number.isFinite(op.bays) && op.bays > 0 ? op.bays : 1;
   const line = Number.isFinite(op.line) ? Math.max(0, op.line) : 0;
   const maxW = frame.spacing * bays;
-  const w = clamp(Number.isFinite(op.width) ? op.width : maxW, 200, Math.min(maxW, frame.length));
+  const w = clamp(Number.isFinite(op.width) ? op.width : maxW, 200, frame.length);
   const bayW = frame.length / Math.max(1, frame.sections);
-  // проём начинается на линии сетки: линия 3 = третья стойка от левого угла
-  const x = clamp(line * bayW, 0, Math.max(0, frame.length - w));
+  // точная привязка (x) приоритетнее линии сетки
+  const wanted = Number.isFinite(op.x) ? (op.x as number) : line * bayW;
+  const x = clamp(wanted, 0, Math.max(0, frame.length - w));
   const bottom = Math.max(0, Number.isFinite(op.bottom) ? op.bottom : 0);
   const top = Number.isFinite(op.top) ? op.top : bottom + 1200;
   const h = Math.max(100, top - bottom);

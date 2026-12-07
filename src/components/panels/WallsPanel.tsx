@@ -28,7 +28,19 @@ export default function WallsPanel({ c }: { c: Computed }) {
   const add = () =>
     setProject((p) => {
       const id = `o${Date.now().toString(36)}`;
-      const line = Math.min(maxLine, 2);
+      // ставим в свободное место: ищем линию, где проёма ещё нет
+      const busy = new Set(
+        p.openings
+          .filter((o) => o.wall === wall)
+          .flatMap((o) => Array.from({ length: Math.max(1, o.bays) }, (_, k) => o.line + k)),
+      );
+      let line = 2;
+      for (let i = 0; i <= maxLine; i++) {
+        if (!busy.has(i) && !busy.has(i + 1)) {
+          line = Math.min(maxLine, i);
+          break;
+        }
+      }
       p.openings.push({
         id,
         wall,
@@ -170,6 +182,11 @@ export default function WallsPanel({ c }: { c: Computed }) {
             />
             <NumField label="Секций" value={sel.bays} min={1} max={frame.sections} onNum={(v) => update(sel.id, { bays: Math.round(v) })} />
             <NumField label="Ширина, мм" value={sel.width} min={400} max={frame.length} step={10} onNum={(v) => update(sel.id, { width: v })} />
+            <div className="col-span-2 rounded-lg px-2.5 py-1.5 text-[10.5px] leading-snug" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)', color: 'var(--text-mute)' }}>
+              Отступ от угла: {Math.round(openingRect(sel, frame).x)} мм, свободно справа:{' '}
+              {Math.round(frame.length - openingRect(sel, frame).x - sel.width)} мм. Проёмы на одной стене
+              автоматически разводятся, если начнут пересекаться.
+            </div>
             <NumField label="Низ, мм" value={sel.bottom} min={0} max={project.house.wallHeight - 300} step={10} onNum={(v) => update(sel.id, { bottom: Math.min(v, sel.top - 300) })} />
             <NumField label="Верх, мм" value={sel.top} min={600} max={project.house.wallHeight - 100} step={10} onNum={(v) => update(sel.id, { top: Math.max(v, sel.bottom + 300) })} />
             <NumField label="Перемычка, мм" value={sel.header} min={0} max={400} step={5} hint="0 — авто по пролёту" onNum={(v) => update(sel.id, { header: v })} />

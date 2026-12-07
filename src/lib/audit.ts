@@ -199,7 +199,7 @@ export function audit(p: Project, c: Computed): Issue[] {
   }
 
   // прочность
-  if (!c.loads.raftersOk) {
+  if (p.roof.enabled && !c.loads.raftersOk) {
     out.push({
       level: 'error',
       title: 'Стропила не проходят по прочности/прогибу',
@@ -207,7 +207,7 @@ export function audit(p: Project, c: Computed): Issue[] {
       fix: 'Увеличьте высоту стропила, уменьшите шаг или пролёт (ригели).',
     });
   }
-  if (!c.loads.joistsOk) {
+  if (p.floor.enabled && !c.loads.joistsOk) {
     out.push({
       level: 'error',
       title: 'Лаги пола не проходят по прогибу',

@@ -50,12 +50,13 @@ export const PRESETS = [
   { id: 'eco-50', name: 'Эконом 50×100', t: 50, w: 100, spacing: 600, note: 'Бытовка / гараж' },
 ];
 
+/** Базовые проёмы для сетки 10 × 7,5 м (16 / 12 секций по 625 мм). */
 export const DEFAULT_OPENINGS: Opening[] = [
   { id: 'o1', wall: 'A', kind: 'window', line: 3, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
   { id: 'o2', wall: 'A', kind: 'door', line: 9, bays: 3, width: 900, bottom: 0, top: 2100, header: 0, supports: 1 },
   { id: 'o3', wall: 'A', kind: 'window', line: 13, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
   { id: 'o4', wall: 'B', kind: 'window', line: 4, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
-  { id: 'o5', wall: 'C', kind: 'gate', line: 6, bays: 4, width: 2400, bottom: 0, top: 2200, header: 0, supports: 2 },
+  { id: 'o5', wall: 'C', kind: 'window', line: 6, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
   { id: 'o6', wall: 'D', kind: 'window', line: 4, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
 ];
 
@@ -325,6 +326,33 @@ export function normalizeProject(input: Project): Project {
         supports: Math.round(num(o.supports, 1, 0, 3)),
       };
     });
+  // проёмы не должны наезжать друг на друга: разводим по стене, лишние убираем
+  const byWall = new Map<string, typeof p.openings>();
+  for (const o of p.openings) {
+    const arr = byWall.get(o.wall) ?? [];
+    arr.push(o);
+    byWall.set(o.wall, arr);
+  }
+  const kept: typeof p.openings = [];
+  for (const [wall, list] of byWall) {
+    const h2 = p.house;
+    const frameLen = wall === 'A' || wall === 'C' ? h2.lengthX : h2.widthY;
+    const sections = wall === 'A' || wall === 'C' ? h2.sectionsX : h2.sectionsY;
+    const bay = frameLen / Math.max(1, sections);
+    list.sort((a: any, b: any) => a.line - b.line || a.x - b.x);
+    let cursor = 0;
+    for (const o of list as any[]) {
+      const w = o.width;
+      const want = (o.line ?? 0) * bay;
+      const x = Math.max(want, cursor);
+      if (x + w > frameLen + 1) continue; // места нет — проём не влезает
+      o.x = Math.round(x);
+      kept.push(o);
+      cursor = x + w + Math.max(100, bay * 0.15);
+    }
+  }
+  p.openings = kept;
+
   if (p.coating && !['metal', 'seam', 'shingle', 'ondulin', 'none'].includes(p.coating.type)) p.coating.type = 'metal';
   return p as Project;
 }

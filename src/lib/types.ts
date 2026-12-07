@@ -19,6 +19,13 @@ export interface Opening {
   header: number;
   /** additional trimmers each side */
   supports: number;
+  /** точная привязка левого края к стене, мм (если задана — приоритетнее линии сетки) */
+  x?: number;
+}
+
+/** Нормализованный проём: всегда есть x и оба размера в миллиметрах. */
+export interface OpeningResolved extends Opening {
+  x: number;
 }
 
 export type SheetOrientation = 'vertical' | 'horizontal';

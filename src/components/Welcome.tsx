@@ -50,7 +50,10 @@ const PRESET_HOUSES: { name: string; sub: string; patch: Partial<Project> & { me
         { id: 'o2', wall: 'A', kind: 'window', line: 8, bays: 4, width: 2500, bottom: 300, top: 2700, header: 0, supports: 2 },
         { id: 'o3', wall: 'A', kind: 'window', line: 15, bays: 4, width: 2500, bottom: 300, top: 2700, header: 0, supports: 2 },
       ],
-      roof: { ...DEFAULT_PROJECT.roof, slope: 22 },
+      // пролёт 4,25 м: стропила выше и с ригелями
+      roof: { ...DEFAULT_PROJECT.roof, slope: 22, rafterThickness: 60, rafterHeight: 240, collars: 'always' as const },
+      // широкий корпус: лаги усилены, иначе пол «играет» при пролёте 4,25 м
+      floor: { ...DEFAULT_PROJECT.floor, joistThickness: 60, joistHeight: 240 },
     },
   },
 ];
