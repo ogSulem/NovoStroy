@@ -100,7 +100,7 @@ export default function Viewport({ c }: { c: Computed }) {
             <button
               key={m.id}
               onClick={() => setMode(m.id)}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold transition-all sm:px-2.5"
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold transition-colors sm:px-2.5"
               aria-label={m.label}
               aria-pressed={mode === m.id}
               style={{
@@ -193,7 +193,7 @@ export default function Viewport({ c }: { c: Computed }) {
         ЛКМ — вращение · колесо — зум · ПКМ — панорама
       </div>
       {isTouch && (
-        <div className="pointer-events-none absolute bottom-11 right-2 rounded-full px-2.5 py-1 text-[10.5px] font-semibold opacity-70" style={{ color: 'var(--text-mute)' }}>
+        <div className="pointer-events-none absolute bottom-11 right-2 rounded-full px-2.5 py-1 text-[11px] font-semibold opacity-75" style={{ color: 'var(--text-mute)' }}>
           один палец — вращение · два — зум
         </div>
       )}

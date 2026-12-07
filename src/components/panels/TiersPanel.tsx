@@ -25,10 +25,10 @@ export default function TiersPanel({ c }: { c: Computed }) {
             return (
               <div
                 key={t.id}
-                className="rounded-xl border p-3 transition-all"
+                className="rounded-xl border p-3.5 transition-colors"
                 style={{
                   borderColor: active ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',
-                  background: active ? 'var(--accent-soft)' : 'transparent',
+                  background: active ? 'var(--accent-soft)' : 'var(--panel-2)',
                 }}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -40,7 +40,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
                     <div className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
                   </div>
                   <div className="text-right">
-                    <div className="tnum text-[14px] font-extrabold">{money(t.total)}</div>
+                    <div className="tnum text-[15.5px] font-bold tracking-[-0.02em]">{money(t.total)}</div>
                     <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
                   </div>
                 </div>
@@ -50,7 +50,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
                     { k: 'Прогиб лаг', v: `${fmt(t.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)}`, bad: !t.ok },
                     { k: 'Стоек', v: String(t.studs), bad: false },
                   ].map((x) => (
-                    <div key={x.k} className="rounded-lg px-2 py-1" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)' }}>
+                    <div key={x.k} className="rounded-lg px-2 py-1.5" style={{ background: 'color-mix(in oklab, var(--panel-solid) 70%, transparent)' }}>
                       <div className="lbl" style={{ fontSize: 11 }}>{x.k}</div>
                       <div className="tnum text-[11px] font-extrabold" style={{ color: x.bad ? 'var(--warn)' : 'var(--text)' }}>{x.v}</div>
                       {x.hint && <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>{x.hint}</div>}
@@ -70,7 +70,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
                     )}
                   </div>
                   <button
-                    className={active ? 'btn btn-sm' : 'btn btn-primary btn-sm'}
+                    className={active ? 'btn btn-sm min-h-9' : 'btn btn-primary btn-sm min-h-9'}
                     onClick={() => {
                       load(t.config);
                       toast(`Применён вариант «${t.name}»`, 'ok');

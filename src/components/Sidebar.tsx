@@ -41,7 +41,7 @@ export default function Sidebar({
   return (
     <aside
       className={clsx(
-        'no-print hidden shrink-0 flex-col border-r transition-[width] duration-200 md:flex',
+        'no-print hidden shrink-0 flex-col border-r transition-[width] duration-200 md:flex print:hidden',
         collapsed ? 'w-[68px]' : 'w-[248px]',
       )}
       style={{ borderColor: 'var(--border)', background: 'var(--bg-soft)' }}
@@ -79,8 +79,8 @@ export default function Sidebar({
         {SECTIONS.map((g, gi) => (
           <div key={g.id} className={gi ? 'mt-4' : ''}>
             {!collapsed ? (
-              <div className="mb-1.5 flex items-center gap-1.5 px-2">
-                <span className="lbl">{gi + 1}. {g.label}</span>
+              <div className="mb-1.5 flex items-center gap-2 px-2">
+                <span className="lbl" style={{ letterSpacing: '0.08em' }}>{gi + 1}. {g.label}</span>
                 <span className="h-px flex-1" style={{ background: 'var(--border)' }} />
               </div>
             ) : (
@@ -96,7 +96,7 @@ export default function Sidebar({
                     aria-current={on ? 'page' : undefined}
                     title={collapsed ? `${s.label} — ${s.hint}` : undefined}
                     className={clsx(
-                      'group relative flex w-full items-center gap-2.5 rounded-[10px] px-2 py-[7px] text-left transition-colors',
+                      'group relative flex min-h-9 w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left transition-colors',
                       collapsed && 'justify-center px-0',
                     )}
                     style={{
@@ -113,7 +113,7 @@ export default function Sidebar({
                     <span className="shrink-0 [&>svg]:h-[17px] [&>svg]:w-[17px]">{s.icon}</span>
                     {!collapsed && (
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-bold" style={{ color: on ? 'var(--accent)' : 'var(--text)' }}>
+                        <span className="block truncate text-[13px] font-semibold" style={{ color: on ? 'var(--accent)' : 'var(--text)' }}>
                           {s.label}
                         </span>
                       </span>
@@ -151,7 +151,7 @@ export default function Sidebar({
         )}
         <button
           onClick={onAudit}
-          className={clsx('mb-1 flex w-full items-center gap-2 rounded-[10px] px-2 py-[7px] text-left transition-colors hover:bg-[var(--panel-2)]', collapsed && 'justify-center px-0')}
+          className={clsx('mb-1 flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--panel-2)]', collapsed && 'justify-center px-0')}
           title="Проверки проекта"
           aria-label="Проверки проекта"
         >
@@ -166,7 +166,7 @@ export default function Sidebar({
         </button>
         <button
           onClick={toggle}
-          className={clsx('flex w-full items-center gap-2 rounded-[10px] px-2 py-[7px] text-left transition-colors hover:bg-[var(--panel-2)]', collapsed && 'justify-center px-0')}
+          className={clsx('flex min-h-9 w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--panel-2)]', collapsed && 'justify-center px-0')}
           aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
           title={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
         >

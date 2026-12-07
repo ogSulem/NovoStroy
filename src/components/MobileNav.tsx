@@ -79,7 +79,7 @@ export default function MobileNav({ active, onChange }: { active: TabId; onChang
             <div className="mx-auto mt-2 h-1 w-9 rounded-full" style={{ background: 'var(--border-strong)' }} />
             <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-3">
               <div>
-                <h2 className="text-[16px] font-extrabold tracking-tight">Разделы</h2>
+                <h2 className="text-[16px] font-bold tracking-[-0.015em]">Разделы</h2>
                 <p className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
                   {current?.label} · {group?.label}
                 </p>
@@ -112,14 +112,14 @@ export default function MobileNav({ active, onChange }: { active: TabId; onChang
               {filtered.map((g) => (
                 <div key={g.id} className="mb-2">
                   <div className="lbl px-2 py-1.5">{g.label}</div>
-                  <div className="overflow-hidden rounded-[14px] border" style={{ borderColor: 'var(--border)' }}>
+                  <div className="overflow-hidden rounded-[14px] border" style={{ borderColor: 'var(--border)', boxShadow: 'var(--shadow-card)' }}>
                     {g.items.map((s, i) => {
                       const on = active === s.id;
                       return (
                         <button
                           key={s.id}
                           onClick={() => go(s.id)}
-                          className="flex w-full items-center gap-3 px-3 py-3 text-left"
+                          className="flex min-h-[52px] w-full items-center gap-3 px-3 py-3 text-left transition-colors"
                           style={{
                             borderTop: i ? '1px solid var(--border)' : 'none',
                             background: on ? 'var(--accent-soft)' : 'transparent',

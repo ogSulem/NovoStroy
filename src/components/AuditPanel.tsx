@@ -39,14 +39,14 @@ export default function AuditPanel({
       style={{ borderColor: bad ? 'color-mix(in oklab, var(--warn) 32%, var(--border))' : 'var(--border)' }}
     >
       <button
-        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left"
+        className="flex min-h-[52px] w-full items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--panel-2)]"
         onClick={toggle}
         aria-expanded={open}
         aria-label="Инженерный аудит"
       >
         <span style={{ color: tone }}>{bad ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[12px] font-bold" style={{ color: bad ? 'var(--warn)' : 'var(--text)' }}>
+          <span className="block text-[12.5px] font-bold" style={{ color: bad ? 'var(--warn)' : 'var(--text)' }}>
             {bad ? `${problems.length} ${problems.length === 1 ? 'замечание' : 'замечания'} по конструкции` : 'Проверки пройдены'}
           </span>
           <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
@@ -57,26 +57,45 @@ export default function AuditPanel({
       </button>
 
       {open && (
-        <div className="space-y-1 border-t px-2.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
+        <div className="space-y-1.5 border-t p-2.5" style={{ borderColor: 'var(--border)' }}>
           {problems.map((i, idx) => (
-            <div key={`p${idx}`} className="rounded-lg px-2 py-1.5" style={{ background: 'color-mix(in oklab, var(--warn) 9%, transparent)' }}>
-              <div className="flex items-start gap-2 text-[11.5px] font-bold" style={{ color: 'var(--warn)' }}>
-                <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {i.title}
+            <div
+              key={`p${idx}`}
+              className="rounded-xl px-3 py-2"
+              style={{ background: 'color-mix(in oklab, var(--warn) 9%, transparent)', border: '1px solid color-mix(in oklab, var(--warn) 20%, transparent)' }}
+            >
+              <div className="flex items-start gap-2 text-[12px] font-bold leading-snug" style={{ color: 'var(--warn)' }}>
+                <AlertTriangle size={13} className="mt-px shrink-0" /> {i.title}
               </div>
-              <p className="mt-0.5 pl-5 text-[11px] leading-snug" style={{ color: 'var(--text-dim)' }}>{i.detail}</p>
-              {i.fix && <p className="mt-0.5 pl-5 text-[11px] font-semibold" style={{ color: 'var(--text)' }}>→ {i.fix}</p>}
+              <p className="mt-1 pl-[21px] text-[11.5px] leading-relaxed" style={{ color: 'var(--text-dim)' }}>{i.detail}</p>
+              {i.fix && (
+                <p className="mt-1 flex items-start gap-1.5 pl-[21px] text-[11.5px] font-semibold leading-relaxed">
+                  <span style={{ color: 'var(--warn)' }}>→</span>
+                  <span>{i.fix}</span>
+                </p>
+              )}
             </div>
           ))}
-          {passed.map((i, idx) => (
-            <div key={`o${idx}`} className="flex items-center gap-2 px-2 py-0.5 text-[11px]" style={{ color: 'var(--text-dim)' }}>
-              <Check size={11} style={{ color: 'var(--good)' }} /> {i.title}
+          {passed.length > 0 && (
+            <div className="space-y-0.5 rounded-xl px-3 py-2" style={{ background: 'color-mix(in oklab, var(--good) 8%, transparent)' }}>
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--good)' }}>
+                <ShieldCheck size={12} /> Пройдено
+              </div>
+              {passed.map((i, idx) => (
+                <div key={`o${idx}`} className="flex items-start gap-2 py-0.5 text-[11.5px] leading-snug" style={{ color: 'var(--text-dim)' }}>
+                  <Check size={12} className="mt-px shrink-0" style={{ color: 'var(--good)' }} /> {i.title}
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {notes.length > 0 && (
-            <div className="mt-1 border-t pt-1.5" style={{ borderColor: 'var(--border)' }}>
+            <div className="rounded-xl px-3 py-2" style={{ background: 'var(--panel-2)' }}>
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
+                <Info size={12} /> Заметки
+              </div>
               {notes.map((i, idx) => (
-                <div key={`n${idx}`} className="flex items-start gap-2 px-2 py-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                  <Info size={11} className="mt-0.5 shrink-0" /> {i.title}
+                <div key={`n${idx}`} className="flex items-start gap-2 py-0.5 text-[11.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+                  <Info size={12} className="mt-px shrink-0 opacity-60" /> {i.title}
                 </div>
               ))}
             </div>

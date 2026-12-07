@@ -6,7 +6,8 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0913" />
+    <meta name="build" content="__BUILD_ID__" />
+    <meta name="theme-color" content="#08070f" />
     <meta name="color-scheme" content="dark light" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -22,23 +23,34 @@
     <meta name="twitter:card" content="summary_large_image" />
     <style>
       /* первый экран не «прыгает»: фон и шрифт до загрузки JS */
-      html { background: #0b0913; color-scheme: dark light; }
-      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0913; }
+      html { background: #08070f; color-scheme: dark light; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #08070f; }
+      .boot-inner { display: grid; justify-items: center; gap: 4px; text-align: center; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
       #boot svg { width: 64px; height: 64px; animation: bootPulse 1.6s ease-in-out infinite; }
+      .boot-title { margin-top: 14px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: #f4f2f9; }
+      .boot-sub { font-size: 11.5px; color: #8e89a1; }
       @keyframes bootPulse { 0%,100% { opacity: .35; transform: scale(.96);} 50% { opacity: 1; transform: scale(1);} }
-      @media (prefers-color-scheme: light) { html, #boot { background: #f6f4fb; } }
+      @media (prefers-color-scheme: light) {
+        html, #boot { background: #fbfafd; }
+        .boot-title { color: #16122a; }
+        .boot-sub { color: #6b6580; }
+      }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <div id="boot" aria-hidden="true">
-      <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-        <g fill="none" stroke="#a880ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 29 32 13l20 16" />
-          <path d="M17 27v24h30V27" />
-          <path d="M27 51V37h10v14" />
-        </g>
-      </svg>
+      <div class="boot-inner">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <g fill="none" stroke="#a880ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 29 32 13l20 16" />
+            <path d="M17 27v24h30V27" />
+            <path d="M27 51V37h10v14" />
+          </g>
+        </svg>
+        <div class="boot-title">NovoStroy</div>
+        <div class="boot-sub">Каркасный дом: расчёт, раскрой и смета</div>
+      </div>
     </div>
     <script>
       // убираем заставку, как только React отрисовал приложение

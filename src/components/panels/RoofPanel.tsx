@@ -82,20 +82,20 @@ export default function RoofPanel({ c }: { c: Computed }) {
 
       {r.enabled && (
         <Card title="Стропильная система" icon={<Triangle size={15} />}>
-          <ul className="space-y-1.5 text-[12px]">
-            <li className="flex justify-between">
+          <ul className="divide-y text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+            <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Стропил</span>
               <span className="tnum font-bold">
                 {2 * (Math.round((r.ridge === 'X' ? project.house.lengthX : project.house.widthY) / r.spacing) + 1)} шт
               </span>
             </li>
-            <li className="flex justify-between">
+            <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Балок перекрытия</span>
               <span className="tnum font-bold">
                 {Math.round((r.ridge === 'X' ? project.house.lengthX : project.house.widthY) / r.spacing) + 1} шт
               </span>
             </li>
-            <li className="flex justify-between">
+            <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Объём пиломатериала крыши</span>
               <span className="tnum font-bold">
                 {fmt(

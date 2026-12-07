@@ -15,8 +15,12 @@ export default function PlanPanel({ c }: { c: Computed }) {
         icon={<Maximize size={15} />}
       >
         <div
-          className="relative overflow-hidden rounded-xl p-2"
-          style={{ background: 'color-mix(in oklab, var(--panel-2) 45%, transparent)', border: '1px solid var(--border)', height: 300 }}
+          className="relative h-[clamp(240px,44vh,340px)] overflow-hidden rounded-xl"
+          style={{
+            background:
+              'radial-gradient(120% 120% at 20% 0%, color-mix(in oklab, var(--accent) 9%, var(--panel-2)), var(--panel-2) 70%)',
+            border: '1px solid var(--border)',
+          }}
         >
           <PlanView c={c} />
         </div>
@@ -29,7 +33,7 @@ export default function PlanPanel({ c }: { c: Computed }) {
       </Card>
 
       <Card title="Экспресс-сводка" icon={<Layers size={15} />}>
-        <ul className="space-y-1.5 text-[12px]">
+        <ul className="divide-y text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
           {[
             ['Габариты', `${project.house.lengthX} × ${project.house.widthY} мм`],
             ['Площадь', `${fmt(c.totals.floorArea, 1)} м²`],
@@ -40,7 +44,7 @@ export default function PlanPanel({ c }: { c: Computed }) {
             ['Листов', `${c.totals.sheets} шт`],
             ['Кровля', `${fmt(c.totals.roofArea, 1)} м²`],
           ].map(([k, v]) => (
-            <li key={k} className="flex justify-between gap-3">
+            <li key={k} className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>{k}</span>
               <span className="tnum text-right font-bold">{v}</span>
             </li>
@@ -53,7 +57,7 @@ export default function PlanPanel({ c }: { c: Computed }) {
           <Stat label="Вес дома" value={fmt(c.totals.weight / 1000, 2)} unit="т" tone="accent" />
           <Stat label="На м²" value={fmt(c.totals.perM2Weight, 0)} unit="кг/м²" tone="muted" />
         </div>
-        <p className="mt-2 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+        <p className="mt-2.5 border-t pt-2 text-[11.5px] leading-relaxed" style={{ color: 'var(--text-mute)', borderColor: 'var(--border)' }}>
           Вес нужен для подбора манипулятора и проверки несущей способности свай. Расчёт без мебели и отделки.
         </p>
       </Card>

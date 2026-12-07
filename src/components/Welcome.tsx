@@ -1,5 +1,17 @@
 import { useMemo } from 'react';
-import { ArrowRight, ArrowUpRight, ChevronRight, FileText, FolderOpen, Plus, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  FileText,
+  FolderOpen,
+  Layers,
+  Plus,
+  Ruler,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
 import { useStore } from '../store';
 import { money } from '../lib/cut';
 import { HOUSE_TEMPLATES, templateSummary } from '../lib/templates';
@@ -53,7 +65,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
               <Sparkles size={12} /> Расчёт, раскрой и смета в одном окне
             </span>
             <h1 className="mt-4 max-w-[620px] text-[32px] font-extrabold leading-[1.05] tracking-[-0.035em] sm:text-[46px]">
-              Каркасный дом,
+              Каркасный дом,{' '}
               <br />
               посчитанный до последней доски
             </h1>
@@ -132,11 +144,39 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
           </div>
         </section>
 
+        {/* что внутри продукта — заполняет стартовый экран по делу, без рекламных обещаний */}
+        <section className="mt-10">
+          <div
+            className="grid gap-px overflow-hidden rounded-[16px] border sm:grid-cols-2 lg:grid-cols-4"
+            style={{ borderColor: 'var(--border)', background: 'var(--border)' }}
+          >
+            {[
+              { icon: <Ruler size={15} />, title: 'Каркас по шагу', text: 'Стойки, лаги и стропила с проверкой сечений' },
+              { icon: <Layers size={15} />, title: 'Ведомость и раскрой', text: 'Сколько досок и листов купить, как пилить с минимумом отхода' },
+              { icon: <Wallet size={15} />, title: 'Смета и варианты', text: 'Себестоимость, наценка и три сценария комплектации' },
+              { icon: <FileText size={15} />, title: 'Документы', text: 'PDF, Excel и 3D-модель для заказчика и подрядчика' },
+            ].map((f) => (
+              <div key={f.title} className="p-4" style={{ background: 'var(--panel-solid)' }}>
+                <span
+                  className="grid h-7 w-7 place-items-center rounded-[8px]"
+                  style={{ color: 'var(--accent)', background: 'var(--accent-soft)' }}
+                >
+                  {f.icon}
+                </span>
+                <div className="mt-2.5 text-[12.5px] font-bold">{f.title}</div>
+                <div className="mt-1 text-[11.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+                  {f.text}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* недавние проекты */}
         {recent.length > 0 && (
-          <section className="mt-12">
+          <section className="mt-9">
             <div className="mb-2.5 flex items-baseline justify-between gap-2">
-              <h2 className="text-[13.5px] font-extrabold tracking-tight">Недавние проекты</h2>
+              <h2 className="text-[13.5px] font-bold tracking-tight">Недавние проекты</h2>
               <span className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
                 <FolderOpen size={12} className="mr-1 inline" />
                 открываются в один клик
@@ -174,9 +214,9 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
         )}
 
         {/* шаблоны */}
-        <section className="mt-12 pb-10">
+        <section className="mt-9 pb-10">
           <div className="mb-2.5 flex items-baseline justify-between gap-2">
-            <h2 className="text-[13.5px] font-extrabold tracking-tight">Начать с готового проекта</h2>
+            <h2 className="text-[13.5px] font-bold tracking-tight">Начать с готового проекта</h2>
             <span className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
               параметры можно изменить в любой момент
             </span>
@@ -186,7 +226,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
               <button
                 key={t.id}
                 onClick={() => onStart(t.make())}
-                className="group flex flex-col rounded-[14px] border p-3.5 text-left transition-all hover:-translate-y-0.5"
+                className="group flex flex-col rounded-[14px] border p-3.5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--panel-2)]"
                 style={{ borderColor: 'var(--border)', background: 'var(--panel-solid)', boxShadow: 'var(--shadow-sm)' }}
               >
                 <div className="flex items-start justify-between gap-2">

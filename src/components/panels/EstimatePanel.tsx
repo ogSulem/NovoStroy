@@ -10,28 +10,61 @@ export default function EstimatePanel({ c }: { c: Computed }) {
   const set = (v: Partial<typeof p>) => setProject((proj) => void Object.assign(proj.prices, v));
   const budgetPct = p.budget > 0 ? Math.min(100, (c.cost.total / p.budget) * 100) : 0;
 
+  // одна гамма вместо радуги: читается как палитра продукта, а не как диаграмма из демо
+  const ramp = [
+    'var(--accent)',
+    'color-mix(in oklab, var(--accent) 84%, var(--text))',
+    'color-mix(in oklab, var(--accent) 68%, var(--text))',
+    'color-mix(in oklab, var(--accent) 54%, var(--text-dim))',
+    'color-mix(in oklab, var(--accent) 42%, var(--text-dim))',
+    'color-mix(in oklab, var(--accent) 32%, var(--text-dim))',
+    'color-mix(in oklab, var(--accent) 22%, var(--text-mute))',
+    'color-mix(in oklab, var(--text-mute) 55%, transparent)',
+  ];
+
   const rows: { label: string; value: number; icon: React.ReactNode; color: string }[] = [
-    { label: 'Фундамент', value: c.cost.foundation, icon: <Hammer size={13} />, color: '#5b21b6' },
-    { label: 'Пиломатериал', value: c.cost.lumber, icon: <Hammer size={13} />, color: 'var(--accent)' },
-    { label: 'Обшивка листами', value: c.cost.sheets, icon: <Calculator size={13} />, color: '#8f52ff' },
-    { label: 'Утепление и мембрана', value: c.cost.insulation, icon: <TrendingUp size={13} />, color: '#a880ff' },
-    { label: 'Кровля', value: c.cost.roof, icon: <TrendingUp size={13} />, color: '#c4a3ff' },
-    { label: 'Крепёж и расходники', value: c.cost.consumables, icon: <Percent size={13} />, color: '#6a1dda' },
-    { label: 'Сборка (работы)', value: c.cost.labor, icon: <Hammer size={13} />, color: '#9d7ff0' },
-    { label: 'Доставка', value: c.cost.delivery, icon: <Truck size={13} />, color: '#746a95' },
+    { label: 'Фундамент', value: c.cost.foundation, icon: <Hammer size={13} />, color: ramp[0] },
+    { label: 'Пиломатериал', value: c.cost.lumber, icon: <Hammer size={13} />, color: ramp[1] },
+    { label: 'Обшивка листами', value: c.cost.sheets, icon: <Calculator size={13} />, color: ramp[2] },
+    { label: 'Утепление и мембрана', value: c.cost.insulation, icon: <TrendingUp size={13} />, color: ramp[3] },
+    { label: 'Кровля', value: c.cost.roof, icon: <TrendingUp size={13} />, color: ramp[4] },
+    { label: 'Крепёж и расходники', value: c.cost.consumables, icon: <Percent size={13} />, color: ramp[5] },
+    { label: 'Сборка (работы)', value: c.cost.labor, icon: <Hammer size={13} />, color: ramp[6] },
+    { label: 'Доставка', value: c.cost.delivery, icon: <Truck size={13} />, color: ramp[7] },
   ];
   const max = Math.max(...rows.map((r) => r.value), 1);
+  const stack = rows.filter((r) => r.value > 0);
+  const stackTotal = stack.reduce((a, r) => a + r.value, 0) || 1;
 
   return (
     <div className="space-y-3">
       <Card title="Итого" icon={<Wallet size={15} />}>
-        <div className="rounded-2xl p-4 text-white" style={{ background: 'linear-gradient(140deg,#a880ff,#7c2ef5 48%,#48168f)', boxShadow: '0 20px 40px -24px #7c2ef5' }}>
-          <div className="text-[11px] font-bold uppercase tracking-[0.14em] opacity-80">Итого по проекту</div>
-          <div className="tnum mt-1 text-[30px] font-extrabold leading-none tracking-tight">{money(c.cost.total)}</div>
-          <div className="mt-2 flex items-center gap-3 text-[11.5px] font-semibold opacity-90">
-            <span>{money(c.cost.perM2)} / м²</span>
-            <span className="opacity-50">|</span>
-            <span>{fmt(c.totals.floorArea, 1)} м² площадь</span>
+        <div
+          className="rounded-2xl border p-4"
+          style={{
+            borderColor: 'color-mix(in oklab, var(--accent) 24%, var(--border))',
+            background: 'radial-gradient(130% 160% at 0% 0%, color-mix(in oklab, var(--accent) 14%, var(--panel-2)), var(--panel-2) 64%)',
+          }}
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="lbl">Итого по проекту</div>
+            <div className="tnum text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
+              {money(c.cost.perM2)} / м²
+            </div>
+          </div>
+          <div className="tnum mt-1.5 text-[31px] font-extrabold leading-none tracking-tight">{money(c.cost.total)}</div>
+          <div className="mt-2 text-[11.5px] font-medium" style={{ color: 'var(--text-dim)' }}>
+            {fmt(c.totals.floorArea, 1)} м² площадь · себестоимость {money(c.cost.subtotal)}
+          </div>
+          <div className="mt-3 flex h-1.5 w-full gap-[3px] overflow-hidden rounded-full">
+            {stack.map((r) => (
+              <div
+                key={r.label}
+                className="h-full rounded-full"
+                style={{ width: `${(r.value / stackTotal) * 100}%`, background: r.color }}
+                title={`${r.label}: ${money(r.value)}`}
+              />
+            ))}
           </div>
         </div>
 
@@ -45,8 +78,8 @@ export default function EstimatePanel({ c }: { c: Computed }) {
                 </span>
                 <span className="tnum font-bold">{money(r.value)}</span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
-                <div className="h-full rounded-full transition-all" style={{ width: `${(r.value / max) * 100}%`, background: r.color }} />
+              <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
+                <div className="h-full rounded-full transition-[width]" style={{ width: `${(r.value / max) * 100}%`, background: r.color }} />
               </div>
             </div>
           ))}
@@ -83,7 +116,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
               className="h-full rounded-full"
               style={{
                 width: `${Math.min(100, budgetPct)}%`,
-                background: budgetPct > 100 ? 'var(--bad)' : 'linear-gradient(90deg, var(--accent), var(--good))',
+                background: budgetPct > 100 ? 'var(--bad)' : 'var(--accent)',
               }}
             />
           </div>

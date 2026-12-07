@@ -40,11 +40,11 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
         </div>
 
         <div className="mt-2.5 flex gap-1.5">
-          <button className="btn btn-sm flex-1" onClick={copyForSupplier}>
+          <button className="btn btn-sm min-h-10 flex-1" onClick={copyForSupplier}>
             <ShoppingCart size={14} /> Заявка поставщику
           </button>
-          <button className="btn btn-sm" onClick={() => window.print()} title="Печать спецификации" aria-label="Печать спецификации">
-            <Printer size={14} />
+          <button className="btn btn-sm min-h-10 min-w-10 !px-0" onClick={() => window.print()} title="Печать спецификации" aria-label="Печать спецификации">
+            <Printer size={15} />
           </button>
         </div>
 
@@ -60,13 +60,13 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
       </Card>
 
       <div className="card table-scroll overflow-hidden">
-        <table className="w-full text-[11.5px]">
+        <table className="w-full text-[12px]">
           <thead>
-            <tr style={{ color: 'var(--text-mute)' }}>
-              <th className="px-3 py-2 text-left font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Материал</th>
-              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Купить</th>
-              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Деталей</th>
-              <th className="px-3 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Сумма</th>
+            <tr style={{ color: 'var(--text-mute)', background: 'var(--panel-solid)' }}>
+              <th className="px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.07em]">Материал</th>
+              <th className="px-2 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.07em]">Купить</th>
+              <th className="px-2 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.07em]">Деталей</th>
+              <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.07em]">Сумма</th>
             </tr>
           </thead>
           <tbody>
@@ -76,7 +76,7 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
               return (
                 <Fragment key={g}>
                   <tr style={{ background: 'var(--accent-soft)' }}>
-                    <td colSpan={4} className="px-3 py-1.5">
+                    <td colSpan={4} className="px-3 py-2">
                       <span className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
                         <span className="flex items-center gap-1.5">
                           {GROUP_META[g].icon}
@@ -87,8 +87,8 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
                     </td>
                   </tr>
                   {rows.map((m) => (
-                    <tr key={m.key} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                      <td className="px-3 py-2">
+                    <tr key={m.key} className="border-t transition-colors hover:bg-[var(--panel-2)]" style={{ borderColor: 'var(--border)' }}>
+                      <td className="px-3 py-2.5">
                         <div className="font-bold">{m.label}</div>
                         <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
                           {m.size}
@@ -96,14 +96,14 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
                           {m.area ? ` · ${fmt(m.area, 1)} м²` : ''}
                         </div>
                       </td>
-                      <td className="tnum px-2 py-2 text-right font-extrabold">
+                      <td className="tnum px-2 py-2.5 text-right font-bold">
                         {m.qty}
                         <span className="ml-0.5 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>{m.unit}</span>
                       </td>
                       <td className="tnum px-2 py-2 text-right" style={{ color: 'var(--text-dim)' }}>
                         {m.pieces || '—'}
                       </td>
-                      <td className="tnum px-3 py-2 text-right font-bold">{money(m.sum)}</td>
+                      <td className="tnum px-3 py-2.5 text-right font-bold">{money(m.sum)}</td>
                     </tr>
                   ))}
                 </Fragment>
@@ -112,10 +112,10 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
           </tbody>
           <tfoot>
             <tr className="border-t" style={{ borderColor: 'var(--border-strong)' }}>
-              <td className="px-3 py-2 text-[12px] font-extrabold">Материалы</td>
+              <td className="px-3 py-2.5 text-[12.5px] font-bold">Материалы</td>
               <td />
               <td />
-              <td className="tnum px-3 py-2 text-right text-[13px] font-extrabold" style={{ color: 'var(--accent)' }}>
+              <td className="tnum px-3 py-2.5 text-right text-[14px] font-bold" style={{ color: 'var(--accent)' }}>
                 {money(c.materials.reduce((s, m) => s + m.sum, 0))}
               </td>
             </tr>

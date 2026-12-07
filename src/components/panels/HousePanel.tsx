@@ -105,7 +105,7 @@ export default function HousePanel({ c }: { c: Computed }) {
                     proj.roof.joistHeight = p.w;
                   })
                 }
-                className="flex items-center gap-3 rounded-xl border px-3 py-2 text-left transition-all"
+                className="flex min-h-[56px] items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors hover:bg-[var(--panel-2)]"
                 style={{
                   borderColor: on ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',
                   background: on ? 'var(--accent-soft)' : 'transparent',
@@ -200,7 +200,7 @@ export default function HousePanel({ c }: { c: Computed }) {
                     p.stockLengths = next.length ? next.sort((a, b) => a - b) : [6000];
                   })
                 }
-                className="rounded-lg border px-2.5 py-1.5 text-[11.5px] font-bold transition-all"
+                className="min-h-9 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors hover:border-[var(--border-strong)]"
                 style={{
                   borderColor: on ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',
                   background: on ? 'var(--accent-soft)' : 'transparent',
@@ -218,20 +218,20 @@ export default function HousePanel({ c }: { c: Computed }) {
       </Card>
 
       <Card title="Проверка геометрии" icon={<ArrowLeftRight size={15} />}>
-        <ul className="space-y-1.5 text-[12px]">
-          <li className="flex justify-between">
+        <ul className="divide-y text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+          <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Стоек по стене A</span>
             <span className="tnum font-bold">{h.sectionsX + 1}</span>
           </li>
-          <li className="flex justify-between">
+          <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Шаг по X</span>
             <span className="tnum font-bold">{fmt(h.lengthX / h.sectionsX, 1)} мм</span>
           </li>
-          <li className="flex justify-between">
+          <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Шаг по Y</span>
             <span className="tnum font-bold">{fmt(h.widthY / h.sectionsY, 1)} мм</span>
           </li>
-          <li className="flex justify-between">
+          <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Годных листов в раскрое</span>
             <span className="tnum font-bold">{c.totals.sheets}</span>
           </li>

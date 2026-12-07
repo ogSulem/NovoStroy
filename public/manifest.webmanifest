@@ -6,8 +6,8 @@
   "scope": ".",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b0913",
-  "theme_color": "#0b0913",
+  "background_color": "#08070f",
+  "theme_color": "#08070f",
   "lang": "ru",
   "categories": [
     "productivity",
