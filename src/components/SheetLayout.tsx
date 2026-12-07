@@ -15,7 +15,7 @@ export default function SheetLayout({ data, short, long }: { data: Pack2DResult;
             border: '1px solid var(--border)',
           }}
         >
-          <div className="absolute left-1 top-1 z-10 rounded px-1 text-[9px] font-extrabold" style={{ background: 'var(--accent)', color: '#fff' }}>
+          <div className="absolute left-1 top-1 z-10 rounded px-1 text-[11px] font-extrabold" style={{ background: 'var(--accent)', color: '#fff' }}>
             #{sheet.index}
           </div>
           {sheet.pieces.map((p, i) => (
@@ -33,7 +33,7 @@ export default function SheetLayout({ data, short, long }: { data: Pack2DResult;
                 opacity: 0.85,
               }}
             >
-              <span className="truncate px-0.5 text-[8.5px] font-bold text-white/95">
+              <span className="truncate px-0.5 text-[11px] font-bold text-white/95">
                 {Math.round(p.w)}×{Math.round(p.h)}
               </span>
             </div>
@@ -47,7 +47,7 @@ export default function SheetLayout({ data, short, long }: { data: Pack2DResult;
           className="grid place-items-center rounded-lg p-2 text-center"
           style={{ background: 'color-mix(in oklab, var(--bad) 14%, transparent)', border: '1px dashed var(--bad)' }}
         >
-          <span className="text-[10px] font-bold" style={{ color: 'var(--bad)' }}>
+          <span className="text-[11px] font-bold" style={{ color: 'var(--bad)' }}>
             не помещается
             <br />
             {Math.round(p.w)}×{Math.round(p.h)}

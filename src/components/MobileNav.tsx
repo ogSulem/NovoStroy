@@ -88,7 +88,7 @@ export default function MobileNav({ active, onChange }: { active: TabId; onChang
                             <span className="block text-[13px] font-bold" style={{ color: on ? 'var(--accent)' : 'var(--text)' }}>
                               {s.label}
                             </span>
-                            <span className="block truncate text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                            <span className="block truncate text-[11px]" style={{ color: 'var(--text-mute)' }}>
                               {s.hint}
                             </span>
                           </span>

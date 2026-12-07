@@ -107,7 +107,7 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             </div>
           </div>
         </div>
-        <p className="mt-2 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+        <p className="mt-2 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
           Расчёт ориентировочный: не заменяет проект инженера-конструктора и не учитывает снеговые мешки, связи и
           раскрепление.
         </p>

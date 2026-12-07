@@ -92,7 +92,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
                   </span>
                   <span className="mt-3 flex w-full items-baseline justify-between">
                     <span className="tnum text-[13px] font-extrabold">{money(s.total)}</span>
-                    <span className="text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                    <span className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
                       {s.area.toFixed(0)} м²
                     </span>
                   </span>

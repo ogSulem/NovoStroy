@@ -128,6 +128,9 @@ export default function CommandPalette({
       className="no-print fixed inset-0 z-[60] flex items-start justify-center p-2 pt-[8vh] sm:p-4 sm:pt-[12vh]"
       style={{ background: 'rgba(8,6,16,.55)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Команды и переходы"
     >
       <div
         className="w-full max-w-[560px] overflow-hidden rounded-2xl"
@@ -146,7 +149,7 @@ export default function CommandPalette({
             placeholder="Перейти, отменить, экспортировать…" aria-label="Команда или запрос"
             className="w-full bg-transparent text-[13.5px] font-medium outline-none"
           />
-          <span className="rounded-md px-1.5 py-0.5 text-[10px] font-bold" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>esc</span>
+          <span className="rounded-md px-1.5 py-0.5 text-[11px] font-bold" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>esc</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {filtered.length === 0 && (
@@ -158,7 +161,7 @@ export default function CommandPalette({
             return (
               <div key={c.id}>
                 {showGroup && (
-                  <div className="lbl px-2.5 pb-1 pt-2" style={{ fontSize: 9.5 }}>{c.group}</div>
+                  <div className="lbl px-2.5 pb-1 pt-2" style={{ fontSize: 10.5 }}>{c.group}</div>
                 )}
                 <button
                   onMouseEnter={() => setIdx(i)}
@@ -169,7 +172,7 @@ export default function CommandPalette({
                   <span style={{ color: i === idx ? 'var(--accent)' : 'var(--text-mute)' }}>{c.icon}</span>
                   <span className="flex-1 text-[12.5px] font-semibold">{c.label}</span>
                   {c.keys && (
-                    <span className="rounded px-1.5 py-0.5 text-[10px] font-bold" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>{c.keys}</span>
+                    <span className="rounded px-1.5 py-0.5 text-[11px] font-bold" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>{c.keys}</span>
                   )}
                   {i === idx && <CornerDownLeft size={13} style={{ color: 'var(--accent)' }} />}
                 </button>
@@ -177,9 +180,9 @@ export default function CommandPalette({
             );
           })}
         </div>
-        <div className="flex items-center justify-between border-t px-3 py-2 text-[10px]" style={{ borderColor: 'var(--border)', color: 'var(--text-mute)' }}>
+        <div className="flex items-center justify-between border-t px-3 py-2 text-[11px]" style={{ borderColor: 'var(--border)', color: 'var(--text-mute)' }}>
           <span>↑↓ выбрать · Enter выполнить</span>
-          <span>NovoStroy · ⌘K</span>
+          <span>NovoStroy · ⌘K или /</span>
         </div>
       </div>
     </div>

@@ -78,6 +78,7 @@ export function Header({
       <button
         onClick={onHome}
         title="К проектам"
+        aria-label="К проектам — на главный экран"
         className="relative grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white transition-transform hover:scale-[1.04]"
         style={{
           background: 'linear-gradient(140deg,#a880ff,#7c2ef5 55%,#48168f)',
@@ -94,9 +95,9 @@ export function Header({
       <div className="hidden leading-none lg:block">
         <div className="flex items-center gap-1.5">
           <span className="text-[14px] font-extrabold tracking-tight">NovoStroy</span>
-          <span className="chip" style={{ padding: '1px 6px', fontSize: 9 }}>PRO</span>
+          <span className="chip" style={{ padding: '1px 6px', fontSize: 10.5 }}>PRO</span>
         </div>
-        <div className="mt-0.5 text-[9.5px] font-semibold" style={{ color: 'var(--text-mute)' }}>Каркасный конструктор</div>
+        <div className="mt-0.5 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>Каркасный конструктор</div>
       </div>
 
       <div className="mx-0.5 hidden h-6 w-px lg:block" style={{ background: 'var(--border)' }} />
@@ -114,18 +115,19 @@ export function Header({
           className="hdr-cost mr-0.5 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 transition-colors hover:border-[var(--border-strong)]"
           style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}
           title="Итого по смете — открыть расчёт"
+          aria-label={`Итого по смете ${money(computedTotal)} — открыть расчёт`}
         >
           <span className="tnum text-[12.5px] font-extrabold">{money(computedTotal)}</span>
-          <span className="hidden text-[10px] font-semibold lg:inline" style={{ color: 'var(--text-mute)' }}>
+          <span className="hidden text-[11px] font-semibold lg:inline" style={{ color: 'var(--text-mute)' }}>
             итого
           </span>
         </button>
 
         <div className="hidden items-center gap-0.5 rounded-xl border p-0.5 sm:flex" style={{ borderColor: 'var(--border)' }}>
-          <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={undo} disabled={!canUndo} title={`Отменить ${mac ? '⌘Z' : 'Ctrl+Z'}`} style={{ opacity: canUndo ? 1 : 0.35 }}>
+          <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={undo} disabled={!canUndo} title={`Отменить ${mac ? '⌘Z' : 'Ctrl+Z'}`} aria-label="Отменить" style={{ opacity: canUndo ? 1 : 0.35 }}>
             <Undo2 size={14} />
           </button>
-          <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={redo} disabled={!canRedo} title={`Повторить ${mac ? '⇧⌘Z' : 'Ctrl+Shift+Z'}`} style={{ opacity: canRedo ? 1 : 0.35 }}>
+          <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={redo} disabled={!canRedo} title={`Повторить ${mac ? '⇧⌘Z' : 'Ctrl+Shift+Z'}`} aria-label="Повторить" style={{ opacity: canRedo ? 1 : 0.35 }}>
             <Redo2 size={14} />
           </button>
         </div>
@@ -145,7 +147,7 @@ export function Header({
           )}
         </button>
 
-        <button className="btn btn-ghost btn-sm hidden sm:inline-flex" onClick={onGallery} title="Мои проекты (⌘O)">
+        <button className="btn btn-ghost btn-sm hidden sm:inline-flex" onClick={onGallery} title="Мои проекты (⌘O)" aria-label="Мои проекты">
           <FolderOpen size={16} />
         </button>
 

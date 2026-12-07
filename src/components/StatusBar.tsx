@@ -34,7 +34,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
 
   return (
     <footer
-      className="no-print hidden h-7 shrink-0 items-center gap-3 overflow-hidden border-t px-3 text-[10px] font-semibold sm:flex"
+      className="no-print hidden h-7 shrink-0 items-center gap-3 overflow-hidden border-t px-3 text-[11px] font-semibold sm:flex"
       style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 90%, transparent)', color: 'var(--text-mute)' }}
     >
       <span className="flex items-center gap-1" style={{ color: openCloudId ? 'var(--accent)' : 'var(--good)' }}>
@@ -61,7 +61,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
       ))}
       <span className="ml-auto flex items-center gap-2">
         <span className="hidden sm:inline">изменено {ago}</span>
-        <span className="chip" style={{ padding: '0 6px', fontSize: 9 }}>{fmt(c.cost.perM2)} ₽/м²</span>
+        <span className="chip" style={{ padding: '0 6px', fontSize: 10.5 }}>{fmt(c.cost.perM2)} ₽/м²</span>
       </span>
     </footer>
   );

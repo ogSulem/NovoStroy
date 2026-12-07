@@ -48,7 +48,7 @@
   --border-strong: rgba(160, 140, 255, 0.26);
   --text: #f2effc;
   --text-dim: #a79fc2;
-  --text-mute: #7a7295;
+  --text-mute: #8d85a8;
   --accent: #a880ff;
   --accent-2: #7c2ef5;
   --accent-soft: rgba(140, 82, 255, 0.14);
@@ -69,14 +69,14 @@ html.light {
   --border: rgba(101, 68, 190, 0.13);
   --border-strong: rgba(101, 68, 190, 0.26);
   --text: #1b1430;
-  --text-dim: #5f5580;
-  --text-mute: #8b82a3;
+  --text-dim: #574d76;
+  --text-mute: #6a6282;
   --accent: #6a1dda;
-  --accent-2: #7c2ef5;
+  --accent-2: #6d1fe0;
   --accent-soft: rgba(124, 46, 245, 0.09);
-  --good: #12a06b;
-  --warn: #c47a10;
-  --bad: #d63a58;
+  --good: #0b724c;
+  --warn: #8d5207;
+  --bad: #b82540;
   --shadow: 0 14px 36px -26px rgba(58, 28, 120, 0.28);
   --grid: rgba(120, 70, 220, 0.06);
 }
@@ -162,8 +162,8 @@ button {
   background: color-mix(in oklab, var(--panel-2) 55%, transparent);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 8px 11px;
-  font-size: 13px;
+  padding: 9px 12px;
+  font-size: 13.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
@@ -184,9 +184,9 @@ button {
 }
 
 .lbl {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-mute);
 }
@@ -505,9 +505,9 @@ button {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: 50px;
+  min-height: 52px;
   border-radius: 12px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--text-mute);
   transition: color 0.15s ease, background 0.15s ease;

@@ -269,13 +269,13 @@ export function Stat({
     >
       <div className="flex items-center gap-1.5">
         {icon && <span style={{ color }}>{icon}</span>}
-        <span className="lbl" style={{ fontSize: 10 }}>{label}</span>
+        <span className="lbl" style={{ fontSize: 11 }}>{label}</span>
       </div>
       <div className="mt-1 flex items-baseline gap-1">
         <span className="tnum text-[17px] font-extrabold leading-none tracking-tight">{value}</span>
         {unit && <span className="text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>{unit}</span>}
       </div>
-      {sub && <div className="mt-0.5 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>{sub}</div>}
+      {sub && <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>{sub}</div>}
     </div>
   );
 }
@@ -285,7 +285,7 @@ export function Divider({ label }: { label?: string }) {
   return (
     <div className="my-4 flex items-center gap-3">
       <div className="h-px flex-1" style={{ background: 'var(--border)' }} />
-      <span className="lbl" style={{ fontSize: 10 }}>{label}</span>
+      <span className="lbl" style={{ fontSize: 11 }}>{label}</span>
       <div className="h-px flex-1" style={{ background: 'var(--border)' }} />
     </div>
   );

@@ -36,7 +36,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
               aria-label={`Раскрой ${g.section.thickness} на ${g.section.width}`}
             >
               <span
-                className="grid h-9 w-9 place-items-center rounded-xl text-[10px] font-extrabold leading-none text-white"
+                className="grid h-9 w-9 place-items-center rounded-xl text-[11px] font-extrabold leading-none text-white"
                 style={{ background: 'linear-gradient(150deg, var(--accent), var(--accent-2))' }}
               >
                 {g.section.thickness}
@@ -47,7 +47,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
                 <span className="block text-[13px] font-extrabold">
                   {g.section.thickness} × {g.section.width} мм
                 </span>
-                <span className="block text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
                   {g.boards.length} досок · {g.totalPieces} деталей · {fmt(g.volume, 2)} м³
                   {g.boards.length > 0 ? ` · ${[...new Set(g.boards.map((b) => b.stock))].sort((a, b) => a - b).join('/')} мм` : ''}
                 </span>
@@ -65,7 +65,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
             </button>
             {isOpen && (
               <div className="space-y-2 border-t px-3.5 py-3" style={{ borderColor: 'var(--border)' }}>
-                <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-mute)' }}>
+                <div className="flex justify-between text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-mute)' }}>
                   <span>Доска по складу</span>
                   <span>остаток</span>
                 </div>
@@ -121,12 +121,12 @@ export function Legend() {
   return (
     <div className="flex flex-wrap gap-x-3 gap-y-1.5">
       {items.map(([k, v]) => (
-        <span key={k} className="flex items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-dim)' }}>
+        <span key={k} className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-dim)' }}>
           <span className={clsx('h-2 w-2 rounded-full')} style={{ background: v }} />
           {k}
         </span>
       ))}
-      <span className="flex items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-dim)' }}>
+      <span className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-dim)' }}>
         <Ruler size={10} /> остаток заштрихован
       </span>
     </div>

@@ -248,7 +248,7 @@ export default function CloudPanel({
                 {mode === 'login' ? <LogIn size={15} /> : <UserPlus size={15} />}
                 {cloudBusy ? 'Секунду…' : mode === 'login' ? 'Войти' : 'Создать аккаунт'}
               </button>
-              <p className="text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+              <p className="text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
                 Пароли хранятся как scrypt-хеши, сессия — в HttpOnly-cookie. Данные ваши: сервер и база ваши.
               </p>
             </div>
@@ -263,7 +263,7 @@ export default function CloudPanel({
                 <li>• Ссылки на проект для заказчика без входа</li>
                 <li>• Защита от перезаписи чужих правок (версии + 409)</li>
               </ul>
-              <div className="mt-3 rounded-lg px-2 py-1.5 text-[10.5px]" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>
+              <div className="mt-3 rounded-lg px-2 py-1.5 text-[11px]" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>
                 Демо: <b>demo@novostroy.local</b> / <b>demo12345</b>
               </div>
             </div>
@@ -370,11 +370,11 @@ export default function CloudPanel({
                             }}
                           >
                             <div className="truncate text-[13px] font-extrabold">{x.name}</div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
                               <Clock size={10} />
                               {new Date(x.updated_at).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                               {x.client ? <span>· {x.client}</span> : null}
-                              <span className="chip" style={{ padding: '0 5px', fontSize: 9 }}>v{x.rev}</span>
+                              <span className="chip" style={{ padding: '0 5px', fontSize: 10.5 }}>v{x.rev}</span>
                             </div>
                           </button>
                           <div className="flex gap-0.5">
@@ -452,11 +452,11 @@ export default function CloudPanel({
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[12.5px] font-bold">{m.name}</div>
-                          <div className="truncate text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                          <div className="truncate text-[11px]" style={{ color: 'var(--text-mute)' }}>
                             {m.email}
                           </div>
                         </div>
-                        <span className="chip" style={{ fontSize: 9 }}>
+                        <span className="chip" style={{ fontSize: 10.5 }}>
                           {m.role === 'owner' ? 'владелец' : 'участник'}
                         </span>
                       </div>
@@ -492,7 +492,7 @@ export default function CloudPanel({
                       <div key={s.id} className="flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border)' }}>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[12px] font-bold">{s.label || 'версия'}</div>
-                          <div className="text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                          <div className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
                             v{s.rev} · {new Date(s.created_at).toLocaleString('ru-RU')} · {s.author ?? '—'}
                           </div>
                         </div>

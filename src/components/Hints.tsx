@@ -33,7 +33,7 @@ export default function Hints() {
         { icon: <ArrowDown size={14} />, t: 'Меняйте параметры справа', s: '3D, раскрой и смета пересчитываются мгновенно — без кнопки «Рассчитать».' },
         { icon: <Grid2x2 size={14} />, t: 'Смотрите режимы 3D', s: 'Дом / Каркас / Обшивка / Крыша — каждая деталь видна отдельно.' },
         { icon: <Undo2 size={14} />, t: 'Ошиблись — отмените', s: '⌘Z / Ctrl+Z на любое изменение, ⇧⌘Z вернёт обратно.' },
-        { icon: <Command size={14} />, t: 'Команды по ⌘K', s: 'Перейти в раздел, сохранить, распечатать, экспортировать — без мышки.' },
+        { icon: <Command size={14} />, t: 'Команды по ⌘K или /', s: 'Перейти в раздел, сохранить, распечатать, экспортировать — без мышки.' },
         { icon: <Keyboard size={14} />, t: 'Цифры 1…9', s: 'Быстрое переключение между разделами.' },
       ];
 
@@ -58,7 +58,7 @@ export default function Hints() {
               <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{i.icon}</span>
               <div>
                 <div className="text-[12px] font-bold">{i.t}</div>
-                <div className="text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>{i.s}</div>
+                <div className="text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>{i.s}</div>
               </div>
             </div>
           ))}

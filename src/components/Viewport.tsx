@@ -114,7 +114,7 @@ export default function Viewport({ c }: { c: Computed }) {
           ))}
         </div>
 
-        <div className="glass hidden w-fit items-center gap-2 rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold sm:flex" style={{ borderColor: 'var(--border)' }}>
+        <div className="glass hidden w-fit items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold sm:flex" style={{ borderColor: 'var(--border)' }}>
           <Grid3x3 size={12} style={{ color: 'var(--accent)' }} />
           <span className="tnum">
             {project.house.lengthX} × {project.house.widthY} × {project.house.wallHeight}
@@ -128,6 +128,8 @@ export default function Viewport({ c }: { c: Computed }) {
           <button
             className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={showLabels ? 'Скрыть подписи' : 'Показать подписи'}
+            aria-label={showLabels ? 'Скрыть подписи размеров' : 'Показать подписи размеров'}
+            aria-pressed={showLabels}
             onClick={() => set({ showLabels: !showLabels })}
             style={{ color: showLabels ? 'var(--accent)' : 'var(--text-dim)' }}
           >
@@ -137,6 +139,7 @@ export default function Viewport({ c }: { c: Computed }) {
           <button
             className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title="Снимок 3D"
+            aria-label="Снимок 3D"
             onClick={takeShot}
             style={{ color: 'var(--text-dim)' }}
           >
@@ -146,6 +149,8 @@ export default function Viewport({ c }: { c: Computed }) {
           <button
             className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={autoRotate ? 'Остановить вращение' : 'Автоповорот'}
+            aria-label={autoRotate ? 'Остановить автоматическое вращение' : 'Включить автоповорот'}
+            aria-pressed={autoRotate}
             onClick={() => setAutoRotate(!autoRotate)}
             style={{ color: autoRotate ? 'var(--accent)' : 'var(--text-dim)' }}
           >
@@ -155,6 +160,7 @@ export default function Viewport({ c }: { c: Computed }) {
           <button
             className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={full ? 'Свернуть' : 'На весь экран'}
+            aria-label={full ? 'Свернуть 3D-сцену' : 'Развернуть 3D-сцену на весь экран'}
             onClick={() => setFull(!full)}
             style={{ color: 'var(--text-dim)' }}
           >
@@ -173,21 +179,21 @@ export default function Viewport({ c }: { c: Computed }) {
         ]
           .map((s) => (
           <div key={s.k} className="glass rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5" style={{ borderColor: 'var(--border)' }}>
-            <div className="lbl" style={{ fontSize: 8.5 }}>{s.k}</div>
+            <div className="lbl" style={{ fontSize: 10.5 }}>{s.k}</div>
             <div className="tnum text-[12px] font-extrabold leading-tight">{s.v}</div>
           </div>
         ))}
       </div>
 
       <div
-        className="pointer-events-none absolute bottom-3 right-[92px] hidden text-[10px] font-semibold sm:block"
+        className="pointer-events-none absolute bottom-3 right-[92px] hidden text-[11px] font-semibold sm:block"
         style={{ color: 'var(--text-mute)' }}
       >
         ЛКМ — вращение · колесо — зум · ПКМ — панорама
       </div>
       {isTouch && (
         <div
-          className="pointer-events-none absolute bottom-2 right-2 rounded-lg px-2 py-1 text-[9px] font-bold"
+          className="pointer-events-none absolute bottom-2 right-2 rounded-lg px-2 py-1 text-[11px] font-bold"
           style={{ color: 'var(--text-mute)', background: 'color-mix(in oklab, var(--bg) 60%, transparent)' }}
         >
           один палец — вращать · два — зум
