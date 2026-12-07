@@ -60,6 +60,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 18px 40px -24px rgba(0, 0, 0, 0.85);
   --shadow-lg: 0 40px 90px -40px rgba(0, 0, 0, 0.95);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 16px 34px -28px rgba(0, 0, 0, 0.9);
   --grid: rgba(255, 255, 255, 0.022);
   --ring: 0 0 0 3px color-mix(in oklab, var(--accent) 26%, transparent);
 }
@@ -87,6 +88,7 @@ html.light {
   --shadow-sm: 0 1px 2px rgba(24, 16, 48, 0.06);
   --shadow: 0 1px 2px rgba(24, 16, 48, 0.05), 0 16px 36px -28px rgba(24, 16, 48, 0.35);
   --shadow-lg: 0 40px 80px -40px rgba(24, 16, 48, 0.4);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 10px 26px -22px rgba(24, 16, 48, 0.5);
   --grid: rgba(28, 20, 52, 0.035);
   --ring: 0 0 0 3px color-mix(in oklab, var(--accent) 20%, transparent);
 }
@@ -139,6 +141,14 @@ body::before {
 }
 .card:hover {
   border-color: var(--border-strong);
+}
+
+/* премиальный приём: карточки не «слипаются» в один серый блок,
+   у каждой тонкая световая кромка и мягкая тень */
+.card,
+.group,
+.rounded-\[14px\].border {
+  box-shadow: var(--shadow-card);
 }
 
 /* премиальная группа настроек: заголовок + аккуратные строки */
@@ -573,8 +583,8 @@ button {
   gap: 3px;
   min-height: 50px;
   border-radius: 13px;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--text-mute);
   transition: color 0.15s ease, background 0.15s ease;
 }
@@ -622,5 +632,33 @@ button {
 @media (max-width: 767px) {
   .stage-handle {
     display: flex;
+  }
+}
+
+/* Печать и экспорт: интерфейс не мешает документу, а тёмная тема не даёт белых страниц */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #16122a !important;
+  }
+  body::before,
+  .mobile-nav,
+  .sidebar,
+  .stage-handle,
+  header,
+  footer {
+    display: none !important;
+  }
+  .app-shell,
+  .app-panel {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+  .card,
+  .group {
+    break-inside: avoid;
+    box-shadow: none !important;
   }
 }

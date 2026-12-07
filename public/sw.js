@@ -1,6 +1,11 @@
-/* NovoStroy service worker: приложение открывается офлайн и ставится на телефон. */
-const CACHE = 'novostroy-v3';
-const SHELL = ['./', './index.html', './favicon.svg', './manifest.webmanifest'];
+/* NovoStroy service worker.
+ * Задача — не «офлайн ради офлайна», а предсказуемая загрузка:
+ * старая версия не должна залипать в браузере. Поэтому кэш именуется по билду
+ * (id подставляет сборка), а на каждой навигации сверяем version.json.
+ */
+const BUILD = '__BUILD_ID__';
+const CACHE = `novostroy-${BUILD}`;
+const SHELL = ['./', './index.html', './favicon.svg', './manifest.webmanifest', './version.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -20,6 +25,10 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+self.addEventListener('message', (e) => {
+  if (e.data === 'skip-waiting') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -27,8 +36,9 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   // данные пользователя и сессии никогда не кэшируем: чужой ответ после выхода — это утечка
   if (url.pathname.startsWith('/api/') || url.pathname === '/api') return;
+  // версия и html всегда из сети: иначе демо показывает прошлую сборку
+  if (url.pathname.endsWith('/version.json')) return;
 
-  // навигация: сеть, при обрыве — кэш
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)

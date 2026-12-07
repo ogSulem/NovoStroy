@@ -1,8 +1,8 @@
 name: Публичное демо (GitHub Pages)
 
-# Публикует статическую сборку: любой может открыть ссылку и посмотреть приложение
-# без входа и регистрации. Облако/API на Pages отключено — приложение работает
-# локально в браузере (проекты в localStorage, офлайн, PWA).
+# Публикует статическую сборку: любая ссылка https://ogsulem.github.io/NovoStroy/
+# открывает последнюю версию. Облако/API на Pages отключено — проекты живут
+# в браузере (localStorage), сборка сама обновляется по version.json.
 on:
   push:
     branches: [main]
@@ -33,6 +33,12 @@ jobs:
           npm run build
       - name: Проверить, что ассеты относительные (работает из подпапки)
         run: grep -q 'src="./assets/' dist/index.html
+      - name: Проверить штамп сборки и отсутствие кэша на версию
+        run: |
+          node -e "const v=require('./dist/version.json').build; const fs=require('fs'); if(!v||v==='dev') throw new Error('нет id сборки'); if(!fs.readFileSync('dist/index.html','utf8').includes(v)) throw new Error('штамп не в index.html'); if(!fs.readFileSync('dist/sw.js','utf8').includes(v)) throw new Error('штамп не в sw.js'); if(fs.readFileSync('dist/index.html','utf8').includes('__BUILD_ID__')) throw new Error('незаполненный штамп'); console.log('версия', v)"
+          test -f dist/version.json
+      - name: Сохранить версию в артефакт сборки
+        run: echo "::notice::сборка $(node -p "require('./dist/version.json').build")" 
       - uses: actions/configure-pages@v5
         with:
           # включаем Pages автоматически (источник — GitHub Actions), если ещё не включён

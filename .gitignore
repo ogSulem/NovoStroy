@@ -7,6 +7,7 @@ dist-ssr
 !.vscode/extensions.json
 *.log
 t*.mjs
+.cache
 server-dist
 data
 backups

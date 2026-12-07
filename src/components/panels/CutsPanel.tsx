@@ -15,7 +15,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
     <div className="space-y-3">
       <Card
         title="Карта раскроя"
-        desc={`Склад: ${project.stockLengths.join(' / ')} мм · пропил 4 мм · оптимизация best-fit`}
+        desc={`Склад: ${project.stockLengths.join(' / ')} мм · пропил 4 мм · минимальный отход`}
         icon={<Scissors size={15} />}
       >
         <div className="stat-grid grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -30,14 +30,18 @@ export default function CutsPanel({ c }: { c: Computed }) {
         return (
           <div key={g.key} className="card overflow-hidden">
             <button
-              className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+              className="flex min-h-[56px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--panel-2)]"
               onClick={() => setOpen(isOpen ? null : g.key)}
               aria-expanded={isOpen}
               aria-label={`Раскрой ${g.section.thickness} на ${g.section.width}`}
             >
               <span
-                className="grid h-9 w-9 place-items-center rounded-xl text-[11px] font-extrabold leading-none text-white"
-                style={{ background: 'linear-gradient(150deg, var(--accent), var(--accent-2))' }}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-[11px] font-extrabold leading-[1.15] tabular-nums"
+                style={{
+                  color: 'var(--accent)',
+                  background: 'var(--accent-soft)',
+                  border: '1px solid color-mix(in oklab, var(--accent) 22%, transparent)',
+                }}
               >
                 {g.section.thickness}
                 <br />
@@ -65,17 +69,17 @@ export default function CutsPanel({ c }: { c: Computed }) {
             </button>
             {isOpen && (
               <div className="space-y-2 border-t px-3.5 py-3" style={{ borderColor: 'var(--border)' }}>
-                <div className="flex justify-between text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-mute)' }}>
+                <div className="flex justify-between text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
                   <span>Доска по складу</span>
                   <span>остаток</span>
                 </div>
-                <div className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
+                <div className="max-h-[min(52vh,420px)] space-y-1 overflow-y-auto overscroll-contain pr-1">
                   {g.boards.map((b) => (
                     <CutBoard key={b.index} board={b} />
                   ))}
                 </div>
                 {(g.spliced ?? []).length > 0 && (
-                  <div className="rounded-lg border p-2" style={{ borderColor: 'color-mix(in oklab, var(--accent) 35%, transparent)', background: 'var(--accent-soft)' }}>
+                  <div className="rounded-xl px-2.5 py-2" style={{ background: 'var(--accent-soft)' }}>
                     <div className="mb-1 text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
                       Длинномеры со стыком на стойке
                     </div>
@@ -88,7 +92,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
                   </div>
                 )}
                 {g.overlong.length > 0 && (
-                  <div className="rounded-lg border p-2" style={{ borderColor: 'color-mix(in oklab, var(--warn) 40%, transparent)', background: 'color-mix(in oklab, var(--warn) 10%, transparent)' }}>
+                  <div className="rounded-xl px-2.5 py-2" style={{ background: 'color-mix(in oklab, var(--warn) 11%, transparent)' }}>
                     <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold" style={{ color: 'var(--warn)' }}>
                       <AlertTriangle size={12} /> Детали длиннее доски — нужен сращивание / другая длина
                     </div>

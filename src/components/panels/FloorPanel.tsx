@@ -29,7 +29,7 @@ export default function FloorPanel({ c }: { c: Computed }) {
                 key={o.id}
                 onClick={() => setProject((p) => void (p.foundation.type = o.id))}
                 aria-pressed={on}
-                className="flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-all"
+                className="flex min-h-[52px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors hover:bg-[var(--panel-2)]"
                 style={{
                   borderColor: on ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'var(--border)',
                   background: on ? 'var(--accent-soft)' : 'transparent',
@@ -37,7 +37,7 @@ export default function FloorPanel({ c }: { c: Computed }) {
               >
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: on ? 'var(--accent)' : 'var(--text-mute)' }} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12px] font-bold">{o.label}</span>
+                  <span className="block text-[12.5px] font-bold">{o.label}</span>
                   <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>{o.note}</span>
                 </span>
               </button>

@@ -469,7 +469,9 @@ async function sendFile(req, res, file, immutable) {
   const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
   const headers = {
     'content-type': MIME[ext] ?? 'application/octet-stream',
-    'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    // version.json и html всегда проверяются заново: иначе демо показывает прошлую сборку.
+    // ассеты содержат хэш в имени, поэтому их можно кэшировать надолго.
+    'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate',
     etag,
     'last-modified': info.mtime.toUTCString(),
   };

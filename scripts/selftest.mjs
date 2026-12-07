@@ -126,6 +126,19 @@ try {
 
   const missing = await fetch(`http://127.0.0.1:${port}/assets/nope.js`);
   check('несуществующий ассет = 404, а не HTML', missing.status === 404);
+
+  // версия сборки: клиент сверяет version.json и обновляется сам, поэтому
+  // «залипшая» старая сборка считается ошибкой выкладки
+  const version = await fetch(`http://127.0.0.1:${port}/version.json`, { headers: { 'cache-control': 'no-cache' } });
+  const vJson = version.ok ? await version.json() : {};
+  check('version.json отдаётся', version.ok && typeof vJson.build === 'string', vJson.build ?? '');
+  check('version.json не кэшируется', /no-store|no-cache/.test(version.headers.get('cache-control') ?? ''));
+  const page = await (await fetch(`http://127.0.0.1:${port}/`)).text();
+  check('в index.html проставлен id сборки', page.includes(`content="${vJson.build}"`), vJson.build ?? '');
+  check('в html нет незаполненного штампа', !page.includes('__BUILD_ID__'));
+  const sw = await (await fetch(`http://127.0.0.1:${port}/sw.js`)).text();
+  check('service worker знает id сборки', sw.includes(`'${vJson.build}'`) && sw.includes('novostroy-${BUILD}'));
+  check('service worker не кэширует version.json', /version\.json/.test(sw) && !sw.includes('__BUILD_ID__'));
 } catch (err) {
   console.error('✗ исключение:', err);
   fails++;

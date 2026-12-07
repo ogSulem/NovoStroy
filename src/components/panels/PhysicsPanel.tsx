@@ -18,7 +18,7 @@ function Gauge({ value, limit, label, unit }: { value: number; limit: number; la
         </span>
       </div>
       <div className="relative h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
-        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+        <div className="h-full rounded-full transition-[width]" style={{ width: `${pct}%`, background: color }} />
         <div className="absolute inset-y-0" style={{ left: '100%', width: 1, background: 'var(--text-mute)' }} />
       </div>
     </div>
@@ -62,7 +62,7 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
                   </span>
                 </div>
                 <div className="relative h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
-                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: ok ? 'linear-gradient(90deg,var(--accent),var(--good))' : 'var(--bad)' }} />
+                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: ok ? (pct > 100 ? 'var(--accent)' : 'var(--good)') : 'var(--bad)' }} />
                   <div className="absolute inset-y-0 w-px" style={{ left: `${(100 * 100) / 140}%`, background: 'var(--text-mute)' }} />
                 </div>
               </div>

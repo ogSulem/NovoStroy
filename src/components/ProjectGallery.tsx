@@ -110,7 +110,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
                 return (
                   <button
                     key={t.id}
-                    className="rounded-xl border p-2.5 text-left transition-all hover:border-[var(--border-strong)]"
+                    className="rounded-xl border p-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
                     style={{ borderColor: 'var(--border)' }}
                     onClick={() => {
                       applyTemplate(t.make());
@@ -151,7 +151,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
             {list.map((x) => (
               <div
                 key={x.id}
-                className="group rounded-xl border p-3 transition-all hover:border-[var(--border-strong)]"
+                className="group rounded-xl border p-3.5 transition-colors hover:border-[var(--border-strong)]"
                 style={{ borderColor: 'var(--border)' }}
               >
                 <div className="flex items-start justify-between gap-2">

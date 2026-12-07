@@ -44,15 +44,15 @@ export default function Hints() {
           <div>
             <div className="flex items-center gap-1.5">
               <CheckCircle2 size={15} style={{ color: 'var(--accent)' }} />
-              <h2 className="text-[15px] font-extrabold tracking-tight">Как этим пользоваться</h2>
+              <h2 className="text-[15px] font-bold tracking-tight">Как этим пользоваться</h2>
             </div>
             <p className="mt-0.5 text-[11.5px]" style={{ color: 'var(--text-mute)' }}>Коротко о главном</p>
           </div>
-          <button className="btn btn-ghost btn-sm !p-1" onClick={close} aria-label="Закрыть подсказки">
+          <button className="btn btn-ghost btn-sm min-h-9 min-w-9 !p-0" onClick={close} aria-label="Закрыть подсказки">
             <X size={15} />
           </button>
         </div>
-        <div className="space-y-2 px-4 py-3">
+        <div className="space-y-2.5 px-4 py-3">
           {items.map((i) => (
             <div key={i.t} className="flex gap-2.5">
               <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{i.icon}</span>
@@ -64,7 +64,7 @@ export default function Hints() {
           ))}
         </div>
         <div className="px-4 pb-4">
-          <button className="btn btn-primary w-full" onClick={close}>Понятно, к делу</button>
+          <button className="btn btn-primary w-full" onClick={close}>Начать работу</button>
         </div>
       </div>
     </div>

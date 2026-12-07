@@ -129,11 +129,11 @@ export function Header({
         </button>
 
         <div className="hidden items-center gap-0.5 rounded-[11px] border p-0.5 md:flex" style={{ borderColor: 'var(--border)' }}>
-          <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={undo} disabled={!canUndo} title={`Отменить ${mac ? '⌘Z' : 'Ctrl+Z'}`} aria-label="Отменить" style={{ opacity: canUndo ? 1 : 0.35 }}>
-            <Undo2 size={14} />
+          <button className="btn btn-ghost btn-sm !p-2" onClick={undo} disabled={!canUndo} title={`Отменить ${mac ? '⌘Z' : 'Ctrl+Z'}`} aria-label="Отменить" style={{ opacity: canUndo ? 1 : 0.35 }}>
+            <Undo2 size={15} />
           </button>
-          <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={redo} disabled={!canRedo} title={`Повторить ${mac ? '⇧⌘Z' : 'Ctrl+Shift+Z'}`} aria-label="Повторить" style={{ opacity: canRedo ? 1 : 0.35 }}>
-            <Redo2 size={14} />
+          <button className="btn btn-ghost btn-sm !p-2" onClick={redo} disabled={!canRedo} title={`Повторить ${mac ? '⇧⌘Z' : 'Ctrl+Shift+Z'}`} aria-label="Повторить" style={{ opacity: canRedo ? 1 : 0.35 }}>
+            <Redo2 size={15} />
           </button>
         </div>
 

@@ -151,7 +151,8 @@ export default function App() {
     root.classList.toggle('dark', !isLight);
     root.style.colorScheme = isLight ? 'light' : 'dark';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b0913' : '#f7f5fd');
+    // совпадает с --bg, иначе на телефоне адресная строка выбивается из фона
+    if (meta) meta.setAttribute('content', isLight ? '#fbfafd' : '#08070f');
   }, [theme]);
 
   useEffect(() => {
@@ -329,7 +330,7 @@ export default function App() {
             style={{ borderColor: 'var(--border)', background: 'var(--bg-soft)' }}
           >
             <div className="min-w-0">
-              <h2 className="truncate text-[15px] font-extrabold tracking-tight">{findSection(tab)?.label}</h2>
+              <h2 className="truncate text-[15px] font-bold tracking-[-0.015em]">{findSection(tab)?.label}</h2>
               <p className="truncate text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
                 {findSection(tab)?.hint}
               </p>

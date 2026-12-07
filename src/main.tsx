@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
+import { startVersionWatch } from './lib/version.ts'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -11,6 +12,9 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+// всегда показываем актуальную сборку: проверяем version.json на старте и при возврате на вкладку
+startVersionWatch()
 
 // если вкладка долго лежит в фоне, а сервер обновили — подтягиваем новую версию
 let hiddenAt = 0
