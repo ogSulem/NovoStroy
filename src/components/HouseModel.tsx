@@ -3,7 +3,6 @@ import { Canvas } from '@react-three/fiber';
 import {
   OrbitControls,
   ContactShadows,
-  Environment,
   Html,
   Grid,
   GizmoHelper,
@@ -22,8 +21,9 @@ const WALL_COLORS: Record<WallId, string> = {
   D: '#bda076',
 };
 
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+
 function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
-  const geometry = useMemo(() => new THREE.BoxGeometry(m.s[0] * S, m.s[1] * S, m.s[2] * S), [m]);
   const isRoof = m.kind === 'roof';
   const isGlass = m.kind === 'glass';
   const color = isGlass ? '#8f52ff' : m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar' ? '#b39670' : WALL_COLORS[(m.wall as WallId) ?? 'A'];
@@ -39,7 +39,8 @@ function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
 
   return (
     <mesh
-      geometry={geometry}
+      geometry={UNIT_BOX}
+      scale={[Math.max(m.s[0] * S, 0.001), Math.max(m.s[1] * S, 0.001), Math.max(m.s[2] * S, 0.001)]}
       position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]}
       rotation={rot}
       castShadow={!isGlass && !isRoof}
@@ -74,7 +75,8 @@ function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
   );
 }
 
-function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) {
+export function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) {
+  void theme;
   const rg = roofGeometry(p.house, p.board, p.roof);
   const L = p.house.lengthX;
   const slope = (p.roof.slope * Math.PI) / 180;
@@ -111,6 +113,7 @@ function Outlines({ members, color }: { members: Member[]; color: string }) {
   const geo = useMemo(() => {
     const boxes = members
       .filter((m) => m.lumber)
+      .slice(0, 420)
       .map((m) => {
         const g = new THREE.BoxGeometry(m.s[0] * S, m.s[1] * S, m.s[2] * S);
         const e = new THREE.EdgesGeometry(g);
@@ -236,6 +239,7 @@ function Scene({
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
   const roofMembers = members.filter((m) => !m.wall);
 
+  void showRoofSkin;
   const showRoof = view === 'house' || view === 'roof';
   const showWalls = view !== 'roof';
   const showSheets = wallSheathing.enabled && (view === 'house' || view === 'sheathing');
@@ -246,34 +250,31 @@ function Scene({
     const W = house.widthY;
     const H = house.wallHeight;
     const t = 0.02;
-    const mat = (
-      <meshPhysicalMaterial
-        color="#8f52ff"
-        transparent
-        opacity={view === 'sheathing' ? 0.42 : 0.16}
-        roughness={0.25}
-        metalness={0.05}
-        transmission={0.3}
-        side={THREE.DoubleSide}
-      />
-    );
+    const matProps = {
+      color: '#8f52ff',
+      transparent: true,
+      opacity: view === 'sheathing' ? 0.38 : 0.14,
+      roughness: 0.3,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    } as const;
     return (
       <group>
-        <mesh position={[0, H / 2 * S, (-W / 2 - 30) * S]}>
+        <mesh position={[0, (H / 2) * S, (-W / 2 - 30) * S]}>
           <boxGeometry args={[L * S, H * S, t]} />
-          {mat}
+          <meshStandardMaterial {...matProps} />
         </mesh>
-        <mesh position={[0, H / 2 * S, (W / 2 + 30) * S]}>
+        <mesh position={[0, (H / 2) * S, (W / 2 + 30) * S]}>
           <boxGeometry args={[L * S, H * S, t]} />
-          {mat}
+          <meshStandardMaterial {...matProps} />
         </mesh>
-        <mesh position={[(-L / 2 - 30) * S, H / 2 * S, 0]}>
+        <mesh position={[(-L / 2 - 30) * S, (H / 2) * S, 0]}>
           <boxGeometry args={[t, H * S, W * S]} />
-          {mat}
+          <meshStandardMaterial {...matProps} />
         </mesh>
-        <mesh position={[(L / 2 + 30) * S, H / 2 * S, 0]}>
+        <mesh position={[(L / 2 + 30) * S, (H / 2) * S, 0]}>
           <boxGeometry args={[t, H * S, W * S]} />
-          {mat}
+          <meshStandardMaterial {...matProps} />
         </mesh>
       </group>
     );
@@ -344,7 +345,6 @@ function Scene({
             {roofMembers.map((m) => (
               <MemberMesh key={m.id} m={m} theme={theme} />
             ))}
-            {showRoofSkin && <RoofSlab p={project} theme={theme} />}
           </group>
         )}
 
@@ -382,7 +382,6 @@ function Scene({
         </group>
       </group>
 
-      <Environment preset={isDark ? 'night' : 'apartment'} background={false} />
       <OrbitControls
         makeDefault
         enablePan

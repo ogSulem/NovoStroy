@@ -19,9 +19,9 @@ export default function WallElevation({
   onSelect: (id: string | null) => void;
 }) {
   const ops = openings.filter((o) => o.wall === frame.id);
-  const pad = 380;
+  const pad = 300;
   const vbW = frame.length + pad * 2;
-  const vbH = height + pad * 2;
+  const vbH = height + pad * 2 + 300;
   const t = board.thickness;
 
   const studs: { x: number; cuts: [number, number][] }[] = [];
@@ -41,8 +41,10 @@ export default function WallElevation({
     studs.push({ x: u, cuts: segs });
   }
 
+  const fs = frame.length / 12;
   return (
-    <svg viewBox={`${-pad} ${-pad} ${vbW} ${vbH}`} className="h-full w-full" style={{ overflow: 'visible' }}>
+    <svg viewBox={`${-pad} ${-pad} ${vbW} ${vbH}`} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+      <title>{`Стена ${frame.id}: ${frame.length} мм`}</title>
       <defs>
         <pattern id="hatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
           <line x1="0" y1="0" x2="0" y2="8" stroke="var(--accent)" strokeWidth="2" opacity="0.35" />
@@ -69,7 +71,7 @@ export default function WallElevation({
             x={i * frame.spacing}
             y={-190}
             textAnchor="middle"
-            fontSize={76}
+            fontSize={fs * 0.55}
             fontWeight={700}
             fill="var(--text-mute)"
             style={{ fontFamily: 'Manrope, sans-serif' }}
@@ -155,7 +157,7 @@ export default function WallElevation({
               x={r.x + r.w / 2}
               y={height - r.z - r.h / 2}
               textAnchor="middle"
-              fontSize={Math.min(150, r.w / 6)}
+              fontSize={Math.min(fs * 1.1, r.w / 6)}
               fontWeight={800}
               fill="var(--text)"
               style={{ fontFamily: 'Manrope, sans-serif', pointerEvents: 'none' }}
@@ -166,7 +168,7 @@ export default function WallElevation({
               x={r.x + r.w / 2}
               y={height - r.z - r.h / 2 + Math.min(150, r.w / 6) * 1.1}
               textAnchor="middle"
-              fontSize={Math.min(110, r.w / 8)}
+              fontSize={Math.min(fs * 0.8, r.w / 8)}
               fontWeight={700}
               fill="var(--text-dim)"
               style={{ fontFamily: 'Manrope, sans-serif', pointerEvents: 'none' }}
@@ -180,9 +182,9 @@ export default function WallElevation({
       {/* labels A/B/C/D */}
       <text
         x={frame.length / 2}
-        y={height + 300}
+        y={height + fs * 2.1}
         textAnchor="middle"
-        fontSize={170}
+        fontSize={fs * 1.25}
         fontWeight={800}
         fill="var(--accent)"
         style={{ fontFamily: 'Manrope, sans-serif', letterSpacing: 6 }}
@@ -191,9 +193,9 @@ export default function WallElevation({
       </text>
       <text
         x={frame.length / 2}
-        y={height + 470}
+        y={height + fs * 3.4}
         textAnchor="middle"
-        fontSize={100}
+        fontSize={fs * 0.72}
         fontWeight={600}
         fill="var(--text-mute)"
         style={{ fontFamily: 'Manrope, sans-serif' }}
