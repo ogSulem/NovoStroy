@@ -6,6 +6,7 @@ import type { Computed } from '../../lib/calc';
 import type { Project } from '../../lib/types';
 import { buildTiers } from '../../lib/tiers';
 import { fmt, money } from '../../lib/cut';
+import { plural } from '../../lib/plural';
 
 export { buildTiers };
 
@@ -62,7 +63,9 @@ export default function TiersPanel({ c }: { c: Computed }) {
                   <div className="flex items-center gap-2 text-[11px] font-semibold" style={{ color: 'var(--text-dim)' }}>
                     <span>{fmt(t.volume, 2)} м³</span>
                     <span>·</span>
-                    <span>{t.sheets} листов</span>
+                    <span>
+                      {t.sheets} {plural(t.sheets, 'лист', 'листа', 'листов')}
+                    </span>
                     {t.delta !== 0 && (
                       <span className="flex items-center gap-0.5" style={{ color: cheaper ? 'var(--good)' : 'var(--warn)' }}>
                         {cheaper ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
@@ -102,7 +105,8 @@ export default function TiersPanel({ c }: { c: Computed }) {
             {[
               ['Стойка', (p: Project) => `${p.board.thickness}×${p.board.width}`],
               ['Шаг', (p: Project) => `${p.board.spacing} мм`],
-              ['Утеплитель', (p: Project) => `${p.insulation.thickness} мм`],
+              ['Утеплитель стен', (p: Project) => `${p.insulation.thickness} мм`],
+              ['Утеплитель кровли', (p: Project) => `${p.insulation.roofThickness} мм`],
               ['Обшивка', (p: Project) => `${p.wallSheathing.thickness} мм`],
               ['Стропило', (p: Project) => `${p.roof.rafterThickness}×${p.roof.rafterHeight}`],
               ['Пол', (p: Project) => `${p.floor.joistThickness}×${p.floor.joistHeight}`],

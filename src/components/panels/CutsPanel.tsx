@@ -6,6 +6,7 @@ import type { Computed } from '../../lib/calc';
 import CutBoard from '../CutBoard';
 import { fmt } from '../../lib/cut';
 import clsx from 'clsx';
+import { plural } from '../../lib/plural';
 
 export default function CutsPanel({ c }: { c: Computed }) {
   const { project } = useStore();
@@ -52,7 +53,8 @@ export default function CutsPanel({ c }: { c: Computed }) {
                   {g.section.thickness} × {g.section.width} мм
                 </span>
                 <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                  {g.boards.length} досок · {g.totalPieces} деталей · {fmt(g.volume, 2)} м³
+                  {g.boards.length} {plural(g.boards.length, 'доска', 'доски', 'досок')} · {g.totalPieces}{' '}
+                  {plural(g.totalPieces, 'деталь', 'детали', 'деталей')} · {fmt(g.volume, 2)} м³
                   {g.boards.length > 0 ? ` · ${[...new Set(g.boards.map((b) => b.stock))].sort((a, b) => a - b).join('/')} мм` : ''}
                 </span>
               </span>
@@ -86,7 +88,9 @@ export default function CutsPanel({ c }: { c: Computed }) {
                     {(g.spliced ?? []).map((o) => (
                       <div key={o.len} className="flex justify-between text-[11px]">
                         <span style={{ color: 'var(--text-dim)' }}>{o.role}</span>
-                        <span className="tnum font-bold">{o.len} мм × {o.count} — на 2 части</span>
+                        <span className="tnum font-bold">
+                          {o.len} мм × {o.count} {plural(o.count, 'штука', 'штуки', 'штук')} — на 2 части
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -94,7 +98,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
                 {g.overlong.length > 0 && (
                   <div className="rounded-xl px-2.5 py-2" style={{ background: 'color-mix(in oklab, var(--warn) 11%, transparent)' }}>
                     <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold" style={{ color: 'var(--warn)' }}>
-                      <AlertTriangle size={12} /> Детали длиннее доски — нужен сращивание / другая длина
+                      <AlertTriangle size={12} /> Детали длиннее доски — нужно сращивание или другая длина
                     </div>
                     {g.overlong.map((o) => (
                       <div key={o.len} className="flex justify-between text-[11px]">

@@ -233,6 +233,11 @@ export interface Member {
   /** rotation axis in model coords */
   rot?: { axis: [number, number, number]; angle: number };
   wall?: WallId;
+  /**
+   * К какому узлу относится деталь. Нужен сцене: в режиме «Крыша» видно
+   * только кровлю, а не лаги пола (у них тот же kind — балка).
+   */
+  layer?: 'roof' | 'floor' | 'foundation';
   /** lumber: section + length along grain */
   lumber?: { section: Section; length: number };
   /** sheet piece */

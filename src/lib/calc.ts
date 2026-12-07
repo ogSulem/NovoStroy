@@ -20,6 +20,7 @@ import {
   type WallFrame,
 } from './geometry';
 import { cutGroups, pack2D, type PieceReq } from './cut';
+import { plural } from './plural';
 
 export const COATING_LABEL: Record<string, string> = {
   metal: 'Металлочерепица',
@@ -546,7 +547,8 @@ export function computeProject(input: Project): Computed {
       materials.push({
         key: `l-${g.key}-${len}`,
         label: 'Доска',
-        size: `${g.section.thickness}×${g.section.width} × ${len}`,
+        // полное обозначение: толщина × ширина × длина, в мм
+      size: `${g.section.thickness}×${g.section.width}×${len} мм`,
         unit: 'шт',
         qty: boards.length,
         pieces: pieceCount,
@@ -565,7 +567,7 @@ export function computeProject(input: Project): Computed {
     materials.push({
       key: s.key,
       label: s.label,
-      size: `лист ${s.short}×${s.long}×${s.thickness}`,
+      size: `лист ${s.short}×${s.long}×${s.thickness} мм`,
       unit: 'лист',
       qty: s.count,
       pieces: s.layout.pieces,
@@ -579,7 +581,7 @@ export function computeProject(input: Project): Computed {
     materials.push({
       key: 'ins',
       label: 'Утеплитель (плита)',
-      size: `${p.insulation.thickness} мм, ${p.insulation.density} кг/м³`,
+      size: `${p.insulation.thickness} мм · ${p.insulation.density} кг/м³ · плита 1200×600`,
       unit: 'м²',
       qty: Math.ceil(insulationQty * 1.05),
       pieces: 0,
@@ -593,7 +595,7 @@ export function computeProject(input: Project): Computed {
       materials.push({
         key: 'ins-roof',
         label: 'Утеплитель кровли',
-        size: `${p.insulation.roofThickness} мм, ${p.insulation.density} кг/м³`,
+        size: `${p.insulation.roofThickness} мм · ${p.insulation.density} кг/м³ · плита 1200×600`,
         unit: 'м²',
         qty: Math.ceil(roofArea * 1.05),
         pieces: 0,
@@ -622,7 +624,7 @@ export function computeProject(input: Project): Computed {
     materials.push({
       key: 'roof',
       label: COATING_LABEL[p.coating.type],
-      size: `лист ${p.coating.sheetW}×${p.coating.sheetL} · ${cl.rows} ряда × ${cl.perRow}`,
+      size: `лист ${p.coating.sheetW}×${p.coating.sheetL} мм · ${cl.rows} ${plural(cl.rows, 'ряд', 'ряда', 'рядов')} по ${cl.perRow} шт`,
       unit: 'лист',
       qty: cl.sheets,
       pieces: cl.sheets,
@@ -674,8 +676,8 @@ export function computeProject(input: Project): Computed {
               : 'Ж/б сваи 108 мм с монтажом',
       size:
         p.foundation.type === 'strip'
-          ? `${foundation.volumeConcrete.toFixed(2)} м³ бетона`
-          : `${foundation.piles} свай, шаг ${p.foundation.pileSpacing} мм`,
+          ? `${foundation.volumeConcrete.toFixed(2).replace('.', ',')} м³ бетона`
+          : `${foundation.piles} ${plural(foundation.piles, 'свая', 'сваи', 'свай')}, шаг ${p.foundation.pileSpacing} мм`,
       unit: p.foundation.type === 'strip' ? 'компл.' : 'свая',
       qty: p.foundation.type === 'strip' ? 1 : foundation.piles,
       pieces: 0,
@@ -705,7 +707,7 @@ export function computeProject(input: Project): Computed {
       materials.push({
         key: 'floor-ins',
         label: 'Утеплитель пола',
-        size: `${p.floor.insulationThickness} мм`,
+        size: `${p.floor.insulationThickness} мм · плита 1200×600`,
         unit: 'м²',
         qty: Math.ceil(deckArea * 1.05),
         pieces: 0,
@@ -719,7 +721,7 @@ export function computeProject(input: Project): Computed {
   materials.push({
     key: 'fast',
     label: 'Крепёж, гвозди, уголки',
-    size: `на ${lumberVolumePurchased.toFixed(2)} м³`,
+    size: `на ${lumberVolumePurchased.toFixed(2).replace('.', ',')} м³ объёма`,
     unit: 'компл.',
     qty: 1,
     pieces: 0,
@@ -846,7 +848,10 @@ export function computeProject(input: Project): Computed {
   const deflectionLimit = (rafterSpan * 1000) / 200;
 
   const joistSpan = (p.house.widthY / 1000) * (p.house.widthY > 4500 ? 0.5 : 1);
-  const joistStep = p.floor.spacing / 1000;
+  // лаги расставляются по длине дома шагом «сколько влезет целыми пролётами»,
+  // поэтому фактический шаг — длина / число лаг, а не настройка
+  const joistN = Math.max(1, Math.round(p.house.lengthX / p.floor.spacing));
+  const joistStep = p.house.lengthX / joistN / 1000;
   const floorLoad = p.loads.floorLive + 120;
   const joistLoad = floorLoad * joistStep;
   const bJ = p.floor.joistThickness / 1000;

@@ -2,6 +2,7 @@ import { Layers, PanelsTopLeft, Scissors, Thermometer, Wind } from 'lucide-react
 import { useStore } from '../../store';
 import { Card, Checkbox, Divider, NumField, Select, Stat, Toggle } from '../ui';
 import type { Computed } from '../../lib/calc';
+import { plural } from '../../lib/plural';
 import SheetLayout from '../SheetLayout';
 import SheathingDiagram from '../SheathingDiagram';
 import { fmt } from '../../lib/cut';
@@ -88,9 +89,14 @@ export function SheathingCard({
           </div>
 
           {!inner && (
+            // текст подсказки раньше был про горизонтальную раскладку независимо от
+            // выбранной ориентации — теперь он честно описывает текущую
             <div className="mt-3 rounded-xl border p-2.5 text-[11px] leading-snug" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
-              Горизонтально-врасбежку: длинной стороной вдоль стены, стыки соседних рядов сдвинуты. На углу обшивка
-              заходит за угол на толщину листа.
+              {cfg.orientation === 'vertical'
+                ? 'Вертикально: лист стоит на всю высоту стены, стыки идут по стойкам вертикально'
+                : 'Горизонтально: лист лежит длинной стороной вдоль стены, ряды идут один над другим'}
+              {cfg.stagger ? ', каждый второй ряд сдвинут на пол-листа — шов не идёт крестом.' : '; стыки рядов совпадают, поэтому перевязка выключена.'}{' '}
+              На углу обшивка заходит за угол на толщину листа ({(cfg.thickness / 10).toFixed(1)} см).
             </div>
           )}
         </div>
@@ -118,7 +124,11 @@ export function SheathingCard({
       )}
 
       {cfg.enabled && mat && (
-        <Card title="Раскладка по листам" desc={`${mat.count} листов ${cfg.short}×${cfg.long} · отход ${fmt(mat.wastePct, 1)}%`} icon={<Layers size={15} />}>
+        <Card
+          title="Раскладка по листам"
+          desc={`Купить ${mat.count} ${plural(mat.count, 'лист', 'листа', 'листов')} ${cfg.short}×${cfg.long} · отход ${fmt(mat.wastePct, 1)}%`}
+          icon={<Layers size={15} />}
+        >
           <SheetLayout data={mat.layout} short={cfg.short} long={cfg.long} />
         </Card>
       )}

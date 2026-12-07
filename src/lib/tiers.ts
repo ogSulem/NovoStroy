@@ -26,11 +26,15 @@ export function buildTiers(base: Project): TierVariant[] {
 
   const econ = make((p) => {
     p.board = { ...p.board, thickness: 50, width: 150, spacing: 600, autoSpacing: false };
-    p.roof = { ...p.roof, rafterThickness: 50, rafterHeight: 150, joistThickness: 50, joistHeight: 150, spacing: 600 };
+    // стропило 50×150 не держит пролёт 8 м — поднимаем до 50×200, шаг 600
+    p.roof = { ...p.roof, rafterThickness: 50, rafterHeight: 200, joistThickness: 50, joistHeight: 150, spacing: 600 };
     p.wallSheathing = { ...p.wallSheathing, thickness: 12, short: 1250, long: 2500 };
     p.innerSheathing = { ...p.innerSheathing, enabled: false };
-    p.insulation = { ...p.insulation, thickness: 150, roofThickness: 150, density: 30 };
-    p.floor = { ...p.floor, joistThickness: 50, joistHeight: 200, insulationThickness: 150, deck: 'osb18' };
+    // 150-мм утеплитель не влезает в 150-мм стойку даже с зазором — 140, иначе
+    // вариант «Эконом» сам себе выдаёт предупреждение и правдой не является
+    p.insulation = { ...p.insulation, thickness: 140, roofThickness: 130, density: 30 };
+    // 50×200 при пролёте 4–6 м даёт прогиб больше нормы: в «Эконом» лага 50×240
+    p.floor = { ...p.floor, joistThickness: 50, joistHeight: 240, insulationThickness: 150, deck: 'osb18' };
     p.foundation = { ...p.foundation, type: 'piles' };
     p.coating = { ...p.coating, type: 'metal', priceM2: 620 };
     p.prices = { ...p.prices, laborM2: 3400, marginPct: 10 };
@@ -43,7 +47,7 @@ export function buildTiers(base: Project): TierVariant[] {
     p.roof = { ...p.roof, rafterThickness: 60, rafterHeight: 200, joistThickness: 60, joistHeight: 200, spacing: 600, slope: 30 };
     p.wallSheathing = { ...p.wallSheathing, thickness: 18, short: 1250, long: 2800 };
     p.innerSheathing = { ...p.innerSheathing, enabled: true, thickness: 12 };
-    p.insulation = { ...p.insulation, thickness: 200, roofThickness: 200, density: 45 };
+    p.insulation = { ...p.insulation, thickness: 190, roofThickness: 190, density: 45 };
     p.floor = { ...p.floor, joistThickness: 60, joistHeight: 240, insulationThickness: 200, deck: 'osb22' };
     p.foundation = { ...p.foundation, type: 'usp' };
     p.coating = { ...p.coating, type: 'seam', priceM2: 1150 };

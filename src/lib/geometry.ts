@@ -201,15 +201,11 @@ export function buildFraming(
       add('header', r.x + r.w / 2, r.z + r.h + header / 2, along, w, header);
       if (o.kind === 'window') {
         add('sill', r.x + r.w / 2, r.z + t / 2, along, w, t);
-        // cripples under the sill
-        const below = r.z - t;
-        if (below > 120) {
-          const n = Math.max(1, Math.round(along / (t * 4)));
-          for (let k = 0; k <= n; k++) {
-            const uu = r.x + (along * k) / n;
-            add('cripple', uu, t + below / 2, t, w, below);
-          }
-        }
+        // Опоры под подоконником уже стоят: стойки на линиях сетки внутри
+        // проёма нарезаются циклом выше (от обвязки до подоконника).
+        // Раньше здесь добавлялся ещё и свой ряд с шагом t*4 ≈ 200 мм —
+        // под каждым окном получался «частокол» втрое чаще каркаса,
+        // и доска уходила в отход. Ряд убран.
       }
       // glass / leaf
       const d = o.kind === 'gate' ? 45 : 32;
@@ -346,7 +342,7 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
     });
   }
 
-  return out;
+  return out.map((m) => ({ ...m, layer: 'roof' as const }));
 }
 
 export function roofGeometry(h: HouseConfig, board: BoardConfig, roof: RoofConfig) {
@@ -532,7 +528,7 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
     s: [L, 20, W],
     opacity: 0.55,
   });
-  return out;
+  return out.map((m) => ({ ...m, layer: 'floor' as const }));
 }
 
 export interface FoundationPlan {
@@ -565,7 +561,7 @@ export function buildFoundation(
       out.push({ id: uid('fs'), kind: 'foundation', c: [x, -hgt / 2, 0], s: [t, hgt, W + t * 2] });
     }
     const length = 2 * (L + W) + 4 * t;
-    return { members: out, piles: 0, points, length, volumeConcrete: (length * t * hgt) / 1e9 };
+    return { members: out.map((m) => ({ ...m, layer: 'foundation' as const })), piles: 0, points, length, volumeConcrete: (length * t * hgt) / 1e9 };
   }
 
   const nx = Math.max(2, Math.round(L / spacing) + 1);
@@ -599,7 +595,7 @@ export function buildFoundation(
   for (const x of [-L / 2, L / 2]) {
     out.push({ id: uid('gr'), kind: 'foundation', c: [x, -80 - rim / 2, 0], s: [150, rim, W + 200] });
   }
-  return { members: out, piles: points.length, points, length: 0, volumeConcrete: 0 };
+  return { members: out.map((m) => ({ ...m, layer: 'foundation' as const })), piles: points.length, points, length: 0, volumeConcrete: 0 };
 }
 
 /** Покрытие кровли листами: считаем листы и раскладку по скатам. */

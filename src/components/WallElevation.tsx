@@ -137,6 +137,11 @@ export default function WallElevation({
         const r = openingRect(o, frame);
         const isSel = selected === o.id;
         const header = o.header > 0 ? o.header : autoHeader(r.w);
+        // размер подписываем внутри створа: при узком проёме текст не должен
+        // вылезать за раму и наезжать на соседние надписи
+        const dim = `${Math.round(o.width)} мм`;
+        const unit = 0.58; // средняя ширина знака в долях кегля
+        const dimFs = Math.min(fs * 0.78, r.w / (dim.length * unit + 0.6));
         return (
           <g key={o.id} style={{ cursor: 'pointer' }} onClick={() => onSelect(isSel ? null : o.id)}>
             <rect
@@ -171,14 +176,14 @@ export default function WallElevation({
             </text>
             <text
               x={r.x + r.w / 2}
-              y={height - r.z - r.h / 2 + Math.min(150, r.w / 6) * 1.1}
+              y={height - r.z - r.h * 0.26}
               textAnchor="middle"
-              fontSize={Math.min(fs * 0.78, r.w / 6.4)}
+              fontSize={dimFs}
               fontWeight={700}
               fill="var(--text-dim)"
               style={{ fontFamily: 'Manrope, sans-serif', pointerEvents: 'none' }}
             >
-              {Math.round(o.width)} мм
+              {dim}
             </text>
           </g>
         );

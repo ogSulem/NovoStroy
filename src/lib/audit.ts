@@ -1,4 +1,5 @@
 import type { Project } from './types';
+import { plural } from './plural';
 import type { Computed } from './calc';
 import { openingRect } from './geometry';
 
@@ -10,16 +11,6 @@ export interface Issue {
 }
 
 /** Engineering checks a foreman would actually run before cutting. */
-/** Русское склонение после числа: 1 лист, 2 листа, 5 листов. */
-function plural(n: number, one: string, few: string, many: string): string {
-  const a = Math.abs(n) % 100;
-  const b = a % 10;
-  if (a > 10 && a < 20) return many;
-  if (b > 1 && b < 5) return few;
-  if (b === 1) return one;
-  return many;
-}
-
 export function audit(p: Project, c: Computed): Issue[] {
   const out: Issue[] = [];
   const t = p.board.thickness;
