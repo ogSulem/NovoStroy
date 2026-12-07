@@ -110,7 +110,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
                 <Zap size={16} /> Открыть демо-проект
                 <ArrowRight size={15} />
               </button>
-              <button className="btn" onClick={() => onStart('blank' as never)} style={{ padding: '11px 16px' }}>
+              <button className="btn" onClick={() => onStart(null)} style={{ padding: '11px 16px' }}>
                 <Box size={16} /> Новый проект с нуля
               </button>
             </div>

@@ -10,13 +10,12 @@ import clsx from 'clsx';
 export default function CutsPanel({ c }: { c: Computed }) {
   const { project } = useStore();
   const [open, setOpen] = useState<string | null>(c.cuts[0]?.key ?? null);
-  const stock = project.board.stockLength;
 
   return (
     <div className="space-y-3">
       <Card
         title="Карта раскроя"
-        desc={`Доска ${stock} мм · пропил 4 мм · оптимизация best-fit`}
+        desc={`Склад: ${project.stockLengths.join(' / ')} мм · пропил 4 мм · оптимизация best-fit`}
         icon={<Scissors size={15} />}
       >
         <div className="grid grid-cols-3 gap-2">
@@ -48,6 +47,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
                 </span>
                 <span className="block text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
                   {g.boards.length} досок · {g.totalPieces} деталей · {fmt(g.volume, 2)} м³
+                  {g.boards.length > 0 ? ` · ${[...new Set(g.boards.map((b) => b.stock))].sort((a, b) => a - b).join('/')} мм` : ''}
                 </span>
               </span>
               <span className="tnum text-right text-[11px]">
@@ -64,7 +64,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
             {isOpen && (
               <div className="space-y-2 border-t px-3.5 py-3" style={{ borderColor: 'var(--border)' }}>
                 <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-mute)' }}>
-                  <span>Доска {g.stock} мм</span>
+                  <span>Доска по складу</span>
                   <span>остаток</span>
                 </div>
                 <div className="max-h-[340px] space-y-1 overflow-y-auto pr-1">
@@ -72,6 +72,19 @@ export default function CutsPanel({ c }: { c: Computed }) {
                     <CutBoard key={b.index} board={b} />
                   ))}
                 </div>
+                {(g.spliced ?? []).length > 0 && (
+                  <div className="rounded-lg border p-2" style={{ borderColor: 'color-mix(in oklab, var(--accent) 35%, transparent)', background: 'var(--accent-soft)' }}>
+                    <div className="mb-1 text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
+                      Длинномеры со стыком на стойке
+                    </div>
+                    {(g.spliced ?? []).map((o) => (
+                      <div key={o.len} className="flex justify-between text-[11px]">
+                        <span style={{ color: 'var(--text-dim)' }}>{o.role}</span>
+                        <span className="tnum font-bold">{o.len} мм × {o.count} — на 2 части</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {g.overlong.length > 0 && (
                   <div className="rounded-lg border p-2" style={{ borderColor: 'color-mix(in oklab, var(--warn) 40%, transparent)', background: 'color-mix(in oklab, var(--warn) 10%, transparent)' }}>
                     <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold" style={{ color: 'var(--warn)' }}>

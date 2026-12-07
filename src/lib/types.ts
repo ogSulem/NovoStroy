@@ -269,6 +269,7 @@ export interface CutGroup {
   volume: number;
   wastePct: number;
   overlong: { len: number; role: string; count: number }[];
+  spliced?: { len: number; role: string; count: number }[];
   cost?: number;
 }
 

@@ -13,6 +13,18 @@ export default function HousePanel({ c }: { c: Computed }) {
   const inner = ((h.lengthX - board.width * 2) * (h.widthY - board.width * 2)) / 1e6;
   const perimeter = (h.lengthX + h.widthY) * 2;
 
+  /** держим габарит кратным шагу: секции пересчитываются, а не «плывут» */
+  const setLength = (v: number) => {
+    const sections = board.autoSpacing
+      ? Math.round(v / Math.max(200, board.spacing))
+      : h.sectionsX;
+    const snapped = Math.round(v / 100) * 100;
+    setProject((p) => {
+      p.house.lengthX = snapped;
+      if (board.autoSpacing && sections !== h.sectionsX) p.house.sectionsX = Math.max(1, sections || h.sectionsX);
+    });
+  };
+
   return (
     <div className="space-y-3">
       <Card
@@ -27,7 +39,7 @@ export default function HousePanel({ c }: { c: Computed }) {
             min={2000}
             max={30000}
             step={100}
-            onNum={(v) => setProject((p) => void (p.house.lengthX = Math.round(v / 100) * 100))}
+            onNum={setLength}
           />
           <NumField
             label="Секций по X"

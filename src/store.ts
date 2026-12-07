@@ -197,6 +197,11 @@ export const useStore = create<State>()(
     {
       name: 'novostroy-v1',
       version: 2,
+      migrate: (persisted: unknown) => {
+        const state = (persisted ?? {}) as Partial<State>;
+        if (state.project) state.project = normalizeProject(state.project as Project);
+        return state as State;
+      },
       partialize: (s) => ({ project: s.project, theme: s.theme, saved: s.saved }),
     },
   ),

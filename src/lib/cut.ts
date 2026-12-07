@@ -147,12 +147,36 @@ function packMulti(
   return { boards, overlong: [...overlongMap.values()].sort((a, b) => a.len - b.len) };
 }
 
+/** Длинномеры режем на сегменты по максимальной длине склада — со стыком на стойке. */
+function spliceOverlong(pieces: PieceReq[], maxStock: number): { list: PieceReq[]; spliced: { len: number; role: string; count: number }[] } {
+  const out: PieceReq[] = [];
+  const spliced = new Map<number, { len: number; role: string; count: number }>();
+  for (const p of pieces) {
+    if (p.len <= maxStock) {
+      out.push(p);
+      continue;
+    }
+    // keep segments at least 1200 mm, as even as possible
+    const n = Math.ceil(p.len / (maxStock - 200));
+    const segLen = Math.ceil(p.len / n);
+    for (let i = 0; i < n; i++) {
+      out.push({ ...p, id: `${p.id}~${i}`, len: segLen, role: `${p.role} (стык)` });
+    }
+    const cur = spliced.get(p.len);
+    if (cur) cur.count++;
+    else spliced.set(p.len, { len: p.len, role: p.role, count: 1 });
+  }
+  return { list: out, spliced: [...spliced.values()] };
+}
+
 export function cutGroups(
   pieces: PieceReq[],
   stock: number | number[],
   prices?: Record<number, number>,
 ): CutGroup[] {
   const stocks = Array.isArray(stock) ? stock : [stock];
+  const maxStock = Math.max(...stocks);
+  const splicedAll = new Map<number, { len: number; role: string; count: number }>();
   const groups = new Map<string, PieceReq[]>();
   for (const p of pieces) {
     const key = `${p.section.thickness}x${p.section.width}`;
@@ -161,7 +185,13 @@ export function cutGroups(
     else groups.set(key, [p]);
   }
   const out: CutGroup[] = [];
-  for (const [key, list] of groups) {
+  for (const [key, rawList] of groups) {
+    const { list, spliced } = spliceOverlong(rawList, maxStock);
+    for (const s of spliced) {
+      const cur = splicedAll.get(s.len);
+      if (cur) cur.count += s.count;
+      else splicedAll.set(s.len, { ...s });
+    }
     const section = list[0].section;
     const longest = Math.max(...list.map((p) => p.len));
     let stockLen = 0;
@@ -184,6 +214,7 @@ export function cutGroups(
         wastePct: cap ? ((cap - placedLength) / cap) * 100 : 0,
         cost,
         overlong,
+        spliced: [...splicedAll.values()],
       });
       continue;
     }
@@ -202,6 +233,7 @@ export function cutGroups(
       wastePct: usedBoardLen ? ((usedBoardLen - totalLength) / usedBoardLen) * 100 : 0,
       cost: boards.reduce((s, b) => s + (prices?.[b.stock] ?? b.stock), 0),
       overlong,
+      spliced: [...splicedAll.values()],
     });
   }
   return out.sort((a, b) => b.volume - a.volume);

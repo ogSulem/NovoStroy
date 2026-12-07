@@ -135,13 +135,15 @@ export function audit(p: Project, c: Computed): Issue[] {
   }
 
   // stock length
+  const maxStock = Math.max(...p.stockLengths);
   const maxPiece = Math.max(...c.members.filter((m) => m.lumber).map((m) => m.lumber!.length));
-  if (maxPiece > p.board.stockLength && maxPiece < 12000) {
+  if (maxPiece > maxStock) {
+    const longOnes = c.cuts.reduce((s, g) => s + g.overlong.reduce((x, o) => x + o.count, 0), 0);
     out.push({
       level: 'warn',
-      title: 'Детали длиннее закупленной доски',
-      detail: `Самая длинная деталь ${Math.round(maxPiece)} мм при доске ${p.board.stockLength} мм — нужна доска длиннее или сращивание.`,
-      fix: 'Увеличьте длину доски или уменьшите габариты/уклон.',
+      title: 'Есть длинномеры — нужно сращивание',
+      detail: `${longOnes} дет. длиннее ${maxStock} мм (максимум ${Math.round(maxPiece)} мм): обвязка и прогон идут составными по стойкам.`,
+      fix: 'Это норма для длинных стен: стык ставьте над стойкой, добавляйте накладки 600–1000 мм.',
     });
   }
 

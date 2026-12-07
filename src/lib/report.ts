@@ -29,7 +29,12 @@ export function buildReportHtml(p: Project, c: Computed): string {
               .join('')}</div><span class="rest">${b.stock} мм</span></div>`,
           )
           .join('')}
-      </div>`,
+      </div>
+      ${
+        (g.spliced ?? []).length
+          ? `<div class="dim">Стыки: ${(g.spliced ?? []).map((x) => `${x.role} ${x.len} мм × ${x.count}`).join(', ')} — над стойкой</div>`
+          : ''
+      }`,
     )
     .join('');
 
@@ -133,7 +138,7 @@ export function buildReportHtml(p: Project, c: Computed): string {
 <tbody>${rows}</tbody></table>
 <div class="total"><span>Итого с наценкой ${p.prices.marginPct}%</span><span>${money(c.cost.total)}</span></div>
 
-<h2>Карта раскроя (доска ${p.board.stockLength} мм)</h2>
+<h2>Карта раскроя (склад: ${p.stockLengths.join(' / ')} мм)</h2>
 ${cuts}
 
 <h2>Три варианта бюджета</h2>

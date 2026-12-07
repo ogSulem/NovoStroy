@@ -139,7 +139,7 @@ export const DEFAULT_PROJECT: Project = {
   loads: { snowRegion: 3, windRegion: 2, floorLive: 150 },
   coating: { type: 'metal', priceM2: 720, sheetW: 1180, sheetL: 2000, underlayment: true },
   branding: { company: 'СтройДом СПб', phone: '+7 (812) 000-00-00', site: 'stroy-dom.ru', manager: 'Рустам С.', accent: '#7c2ef5' },
-  stockLengths: [6000],
+  stockLengths: [6000, 4000],
 };
 
 export interface Computed {
@@ -697,12 +697,9 @@ export function computeProject(input: Project): Computed {
       volume: lumberVol,
       volumeWithWaste: lumberVolumePurchased,
       wastePct: (() => {
-        const cap = cuts.reduce(
-          (s, g) => s + (g.boards.length * g.stock * g.section.thickness * g.section.width) / 1e9,
-          0,
-        );
-        const used = cuts.reduce((s, g) => s + g.volume, 0);
-        return cap ? ((cap - used) / cap) * 100 : 0;
+        const capLen = cuts.reduce((s, g) => s + g.boards.reduce((x, b) => x + b.stock, 0), 0);
+        const usedLen = cuts.reduce((s, g) => s + g.totalLength, 0);
+        return capLen ? ((capLen - usedLen) / capLen) * 100 : 0;
       })(),
       lumber: totalBoards,
       sheets: sheetMaterials.reduce((s, m) => s + m.count, 0),
