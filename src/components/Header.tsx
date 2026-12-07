@@ -2,24 +2,21 @@ import { useEffect, useState } from 'react';
 import {
   Check,
   Cloud,
-  Copy,
   Download,
   FolderOpen,
   Moon,
+  MoreVertical,
   Printer,
   Redo2,
-  MoreVertical,
   RotateCcw,
   Save,
   Search,
   Share2,
-  Sparkles,
   Sun,
   Undo2,
   X,
 } from 'lucide-react';
 import { useStore } from '../store';
-import type { Project } from '../lib/types';
 import { money } from '../lib/cut';
 
 export function Header({
@@ -39,7 +36,7 @@ export function Header({
   onPalette: () => void;
   onCloud: () => void;
 }) {
-  const { project, theme, setTheme, setProject, reset, undo, redo, history, saveCurrent, toast, user, saveToCloud, cloudBusy, openCloudId } =
+  const { project, theme, setTheme, setProject, reset, undo, redo, history, saveCurrent, toast, user, saveToCloud, cloudBusy, openCloudId, setTab } =
     useStore();
   const [copied, setCopied] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
@@ -112,17 +109,17 @@ export function Header({
       />
 
       <div className="ml-auto flex items-center gap-1">
-        <div className="mr-1 hidden items-center gap-2 rounded-xl border px-2.5 py-1.5 xl:flex" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
-          <Sparkles size={13} style={{ color: 'var(--accent)' }} />
-          <span className="lbl" style={{ fontSize: 9 }}>Смета</span>
+        <button
+          onClick={() => setTab('estimate')}
+          className="hdr-cost mr-0.5 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 transition-colors hover:border-[var(--border-strong)]"
+          style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}
+          title="Итого по смете — открыть расчёт"
+        >
           <span className="tnum text-[12.5px] font-extrabold">{money(computedTotal)}</span>
-        </div>
-
-        {/* compact смета для телефона */}
-        <div className="hdr-cost mr-0.5 flex items-center gap-1.5 rounded-xl border px-2 py-1 xl:hidden" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
-          <Sparkles size={12} style={{ color: 'var(--accent)' }} />
-          <span className="tnum text-[11.5px] font-extrabold">{money(computedTotal)}</span>
-        </div>
+          <span className="hidden text-[10px] font-semibold lg:inline" style={{ color: 'var(--text-mute)' }}>
+            итого
+          </span>
+        </button>
 
         <div className="hidden items-center gap-0.5 rounded-xl border p-0.5 sm:flex" style={{ borderColor: 'var(--border)' }}>
           <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={undo} disabled={!canUndo} title={`Отменить ${mac ? '⌘Z' : 'Ctrl+Z'}`} style={{ opacity: canUndo ? 1 : 0.35 }}>
@@ -133,33 +130,23 @@ export function Header({
           </button>
         </div>
 
-        <button className="btn btn-ghost btn-sm hidden md:inline-flex" onClick={onPalette} title="Команды (⌘K)">
-          <Search size={15} />
-          <span className="hidden rounded px-1 py-0.5 text-[9.5px] font-bold xl:inline" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>
-            {mac ? '⌘' : 'Ctrl'} K
-          </span>
+        <button
+          className="btn btn-ghost btn-sm relative !px-2"
+          onClick={user ? onCloud : onPalette}
+          title={user ? `Облако: ${user.org?.name ?? ''} · ${user.name}` : 'Найти и выполнить команду'}
+          aria-label={user ? 'Облако и команда' : 'Команды'}
+        >
+          <Search size={16} />
+          {user && (
+            <span
+              className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
+              style={{ background: openCloudId ? 'var(--accent)' : 'var(--good)' }}
+            />
+          )}
         </button>
 
         <button className="btn btn-ghost btn-sm hidden sm:inline-flex" onClick={onGallery} title="Мои проекты (⌘O)">
-          <FolderOpen size={15} />
-        </button>
-
-        <button
-          className="btn btn-sm inline-flex !px-2 sm:!px-3"
-          onClick={onCloud}
-          title={user ? `Облако: ${user.org?.name ?? ''} · ${user.name}` : 'Облако и команда'}
-          aria-label="Облако и команда"
-          style={{
-            borderColor: user ? 'color-mix(in oklab, var(--good) 45%, transparent)' : 'var(--border)',
-            color: user ? 'var(--good)' : 'var(--text-dim)',
-          }}
-        >
-          <Cloud size={15} />
-          {openCloudId && <span className="hidden lg:inline text-[11px]">облако</span>}
-        </button>
-
-        <button className="btn btn-ghost btn-sm hidden lg:inline-flex" onClick={reset} title="Сбросить проект">
-          <RotateCcw size={15} />
+          <FolderOpen size={16} />
         </button>
 
         <button
@@ -178,14 +165,6 @@ export function Header({
         >
           {savedFlash ? <Check size={15} /> : <Save size={15} />}
           <span className="hidden md:inline">{savedFlash ? 'Сохранено' : 'Сохранить'}</span>
-        </button>
-
-        <button className="btn btn-sm hidden xl:inline-flex" onClick={copyLink} title="Скопировать ссылку на проект">
-          {copied ? <Check size={15} /> : <Share2 size={15} />}
-        </button>
-
-        <button className="btn btn-sm hidden xl:inline-flex" onClick={onPrint} title="Печать / PDF">
-          <Printer size={15} />
         </button>
 
         <button className="btn btn-primary btn-sm" onClick={onExport} aria-label="Экспорт проекта">
@@ -250,13 +229,14 @@ export function Header({
               {[
                 { icon: <Save size={15} />, label: savedFlash ? 'Сохранено' : 'Сохранить', run: () => { saveCurrent(); setSavedFlash(true); } },
                 { icon: <FolderOpen size={15} />, label: 'Мои проекты', run: onGallery },
+                { icon: <Search size={15} />, label: 'Найти и выполнить', run: onPalette },
                 { icon: <Cloud size={15} />, label: user ? 'Облако' : 'Войти в облако', run: onCloud },
                 { icon: <Search size={15} />, label: 'Команды', run: onPalette },
                 { icon: <Share2 size={15} />, label: copied ? 'Ссылка ок' : 'Ссылка', run: () => void copyLink() },
                 { icon: <Printer size={15} />, label: 'Печать / PDF', run: onPrint },
                 { icon: <Undo2 size={15} />, label: 'Отменить', run: undo },
                 { icon: <Redo2 size={15} />, label: 'Повторить', run: redo },
-                { icon: <RotateCcw size={15} />, label: 'Сбросить', run: reset },
+                { icon: <RotateCcw size={15} />, label: 'Сбросить проект', run: reset },
               ].map((a) => (
                 <button
                   key={a.label}
@@ -275,31 +255,5 @@ export function Header({
         </div>
       )}
     </header>
-  );
-}
-
-export function Breadcrumbs({ onBack }: { onBack: () => void }) {
-  return (
-    <button className="btn btn-ghost btn-sm" onClick={onBack}>
-      <RotateCcw size={15} /> Проекты
-    </button>
-  );
-}
-
-export function ProjectMeta({ project }: { project: Project }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
-      <span className="font-semibold">{project.client || 'Заказчик не указан'}</span>
-      <span>·</span>
-      <span>{project.address || 'Адрес не указан'}</span>
-      <span>·</span>
-      <span className="flex items-center gap-1">
-        <Copy size={11} />
-        {project.house.lengthX} × {project.house.widthY} мм
-      </span>
-      <span className="flex items-center gap-1">
-        <Cloud size={11} /> локально
-      </span>
-    </div>
   );
 }

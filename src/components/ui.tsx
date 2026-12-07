@@ -227,21 +227,14 @@ export function Card({
   desc?: string;
 }) {
   return (
-    <section className={clsx('rounded-2xl border p-4', className)} style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--panel-solid) 70%, transparent)' }}>
+    <section className={clsx('rounded-[14px] border p-3.5', className)} style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--panel-solid) 78%, transparent)' }}>
       {(title || right) && (
         <header className="mb-3 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            {icon && (
-              <span
-                className="grid h-8 w-8 place-items-center rounded-xl"
-                style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-              >
-                {icon}
-              </span>
-            )}
+          <div className="flex items-start gap-2">
+            {icon && <span className="mt-0.5 shrink-0" style={{ color: 'var(--accent)' }}>{icon}</span>}
             <div>
-              {title && <h3 className="text-[14px] font-extrabold tracking-tight">{title}</h3>}
-              {desc && <p className="mt-0.5 text-[11.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>{desc}</p>}
+              {title && <h3 className="text-[13px] font-extrabold tracking-tight">{title}</h3>}
+              {desc && <p className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>{desc}</p>}
             </div>
           </div>
           {right}

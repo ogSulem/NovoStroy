@@ -48,9 +48,11 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
       <span className="hidden items-center gap-1 sm:flex">
         <HardDrive size={11} /> {saved.length} проектов
       </span>
-      <span className="hidden items-center gap-1 md:flex">
-        <Undo2 size={11} /> история: {history.past.length}
-      </span>
+      {history.past.length > 0 && (
+        <span className="hidden items-center gap-1 md:flex">
+          <Undo2 size={11} /> {history.past.length} шагов назад
+        </span>
+      )}
       {items.map((i) => (
         <span key={i.v} className="hidden items-center gap-1 lg:flex tnum" title={i.title}>
           {i.icon}

@@ -29,7 +29,7 @@ export default function HousePanel({ c }: { c: Computed }) {
     <div className="space-y-3">
       <Card
         title="Габариты дома"
-        desc="Размеры по осям обвязки. Секции и шаг стоек считаются автоматически."
+        desc="По осям обвязки; секции и шаг считаются сами"
         icon={<Ruler size={15} />}
       >
         <div className="grid grid-cols-2 gap-2.5">
@@ -87,7 +87,7 @@ export default function HousePanel({ c }: { c: Computed }) {
         </div>
       </Card>
 
-      <Card title="Пресет конструкции" desc="Готовый набор: доска, шаг, высота стен и обвязка." icon={<Table2 size={15} />}>
+      <Card title="Готовый каркас" desc="Доска, шаг и сечение одним выбором" icon={<Table2 size={15} />}>
         <div className="grid gap-1.5">
           {PRESETS.map((p) => {
             const on = board.thickness === p.t && board.width === p.w;
@@ -130,7 +130,7 @@ export default function HousePanel({ c }: { c: Computed }) {
         </div>
       </Card>
 
-      <Card title="Сечение и шаг" desc="Шаг — расстояние между осями стоек. Размеры дома кратны шагу." icon={<Boxes size={15} />}>
+      <Card title="Сечение и шаг" desc="Шаг — между осями стоек; размеры дома кратны шагу" icon={<Boxes size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
           <NumField label="Толщина, мм" value={board.thickness} min={36} max={100} onNum={(v) => patch('board', { thickness: v })} />
           <NumField label="Ширина, мм" value={board.width} min={90} max={300} onNum={(v) => patch('board', { width: v })} />
