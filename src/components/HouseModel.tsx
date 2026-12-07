@@ -238,8 +238,10 @@ function Scene({
 
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
   const roofMembers = members.filter((m) => !m.wall);
+  const roofSkin = roofMembers.filter((m) => m.kind === 'roof');
+  const roofFrame = roofMembers.filter((m) => m.kind !== 'roof');
+  const wallSheets = roofSkin.filter((m) => m.kind === 'roof');
 
-  void showRoofSkin;
   const showRoof = view === 'house' || view === 'roof';
   const showWalls = view !== 'roof';
   const showSheets = wallSheathing.enabled && (view === 'house' || view === 'sheathing');
@@ -342,9 +344,35 @@ function Scene({
         {sheetPanels}
         {showRoof && (
           <group>
-            {roofMembers.map((m) => (
+            {roofFrame.map((m) => (
               <MemberMesh key={m.id} m={m} theme={theme} />
             ))}
+            {showRoofSkin &&
+              wallSheets.map((m) => (
+                <mesh
+                  key={`skin-${m.id}`}
+                  position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]}
+                  rotation={
+                    m.rot
+                      ? (new THREE.Euler().setFromQuaternion(
+                          new THREE.Quaternion().setFromAxisAngle(
+                            new THREE.Vector3(m.rot.axis[0], m.rot.axis[1], m.rot.axis[2]),
+                            m.rot.angle,
+                          ),
+                        ))
+                      : undefined
+                  }
+                  receiveShadow
+                >
+                  <boxGeometry args={[m.s[0] * S, m.s[1] * S, m.s[2] * S]} />
+                  <meshStandardMaterial
+                    color={theme === 'dark' ? '#3d3168' : '#a78bfa'}
+                    roughness={0.55}
+                    metalness={0.25}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+              ))}
           </group>
         )}
 
