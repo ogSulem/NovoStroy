@@ -109,10 +109,14 @@ export default function App() {
   const { openCloudId, user } = useStore();
   useEffect(() => {
     if (!openCloudId || !user) return;
-    const t = setTimeout(() => {
-      void useStore.getState().pushCurrent().catch(() => undefined);
-    }, 8000);
-    return () => clearTimeout(t);
+    // при закрытии вкладки не теряем правки
+    const flush = () => useStore.getState().saveToCloud(undefined, { silent: true }).catch(() => undefined);
+    const t = setTimeout(() => void flush(), 8000);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('pagehide', flush);
+    };
   }, [project, openCloudId, user]);
 
   // при смене раздела на телефоне возвращаемся к началу панели

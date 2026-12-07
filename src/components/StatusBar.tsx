@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudOff, HardDrive, Layers, Ruler, Timer, Weight } from 'lucide-react';
+import { Cloud, HardDrive, Layers, Ruler, Timer, Undo2, Weight } from 'lucide-react';
 import { useStore } from '../store';
 import type { Computed } from '../lib/calc';
 import { fmt } from '../lib/cut';
 
 /** Нижняя строка: всегда видно, что считается и всё ли сохранено. */
 export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
-  const { lastSavedAt, history, saved } = useStore();
+  const { lastSavedAt, history, saved, user, openCloudId, cloudRev, cloudBusy } = useStore();
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -29,6 +29,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
     { icon: <Ruler size={11} />, v: `${fmt(c.totals.volumeWithWaste, 2)} м³` },
     { icon: <Weight size={11} />, v: `${fmt(c.totals.weight / 1000, 2)} т` },
     { icon: <Timer size={11} />, v: `${ms} мс`, title: 'Время пересчёта' },
+    ...(openCloudId ? [{ icon: <Cloud size={11} />, v: `облако v${cloudRev}`, title: 'Версия проекта в облаке' }] : []),
   ];
 
   return (
@@ -36,14 +37,19 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
       className="no-print hidden h-7 shrink-0 items-center gap-3 overflow-hidden border-t px-3 text-[10px] font-semibold sm:flex"
       style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 90%, transparent)', color: 'var(--text-mute)' }}
     >
-      <span className="flex items-center gap-1" style={{ color: 'var(--good)' }}>
-        <Cloud size={11} /> автосохранение
+      <span className="flex items-center gap-1" style={{ color: openCloudId ? 'var(--accent)' : 'var(--good)' }}>
+        <Cloud size={11} /> {cloudBusy ? 'сохраняем…' : openCloudId ? 'облако' : 'локально'}
       </span>
+      {user && (
+        <span className="hidden items-center gap-1 sm:flex" title={`${user.name} · ${user.org?.name ?? ''}`}>
+          {user.name.split(' ')[0]}
+        </span>
+      )}
       <span className="hidden items-center gap-1 sm:flex">
         <HardDrive size={11} /> {saved.length} проектов
       </span>
       <span className="hidden items-center gap-1 md:flex">
-        <CloudOff size={11} /> история: {history.past.length}
+        <Undo2 size={11} /> история: {history.past.length}
       </span>
       {items.map((i) => (
         <span key={i.v} className="hidden items-center gap-1 lg:flex tnum" title={i.title}>

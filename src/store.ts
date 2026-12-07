@@ -61,7 +61,7 @@ interface State {
   login: (email: string, password: string) => Promise<boolean>;
   register: (p: { email: string; password: string; name: string; org: string }) => Promise<boolean>;
   logout: () => Promise<void>;
-  saveToCloud: (name?: string) => Promise<boolean>;
+  saveToCloud: (name?: string, opts?: { silent?: boolean }) => Promise<boolean>;
   pushCurrent: () => Promise<boolean>;
   openCloud: (id: string) => Promise<boolean>;
   newCloud: (name?: string) => Promise<boolean>;
@@ -233,7 +233,7 @@ export const useStore = create<State>()(
         set({ user: null, openCloudId: null, cloudRev: 0 });
         get().toast('Вы вышли из облака, проекты остаются в браузере', 'info');
       },
-      saveToCloud: async (name) => {
+      saveToCloud: async (name, opts) => {
         const { project, openCloudId } = get();
         const c = computeProject(project);
         const payload = { name: name ?? project.name, client: project.client, data: project, total: c.cost.total, area: c.totals.floorArea };
@@ -248,7 +248,7 @@ export const useStore = create<State>()(
             const found = listed.projects.find((x) => x.id === id);
             set({ openCloudId: id, cloudRev: found?.rev ?? 1, lastSavedAt: Date.now(), cloudBusy: false });
           }
-          get().toast('Сохранено в облако', 'ok');
+          if (!opts?.silent) get().toast('Сохранено в облако', 'ok');
           return true;
         } catch (e) {
           set({ cloudBusy: false });
