@@ -94,7 +94,7 @@ export default function MobileNav({ active, onChange }: { active: TabId; onChang
                 <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-mute)' }} />
                 <input
                   ref={inputRef}
-                  className="field pl-9"
+                  className="field field-with-icon"
                   placeholder="Найти раздел"
                   aria-label="Найти раздел"
                   value={q}
