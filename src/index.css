@@ -439,18 +439,20 @@ button {
     /* панель настроек — на светлом фоне-подложке, 3D живёт сверху */
     background: var(--bg);
   }
+  /* сцена — главный объект на телефоне: дом должен быть виден сразу и крупно */
   .app-stage {
     order: 1;
     position: relative;
-    height: 34dvh;
-    min-height: 200px;
-    max-height: 300px;
+    height: 42dvh;
+    min-height: 264px;
+    max-height: 380px;
     flex: none;
     transition: height 0.22s ease;
     --stage-radius: 0;
   }
   .app-stage[data-collapsed='true'] {
-    height: 124px;
+    height: 148px;
+    min-height: 148px;
   }
   .app-panel {
     order: 2;
@@ -463,7 +465,7 @@ button {
   }
   .app-panel-scroll {
     overflow: visible !important;
-    padding: 14px 14px calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 14px 14px calc(112px + env(safe-area-inset-bottom, 0px)) !important;
   }
   /* на телефоне карточки дышат шире, поля — крупнее */
   .card {
@@ -661,4 +663,23 @@ button {
     break-inside: avoid;
     box-shadow: none !important;
   }
+}
+
+/* числовые поля: свои шаг-кнопки не нужны — на телефоне они перекрывают цифры,
+   а на десктопе мешают аккуратному виду; значение меняется колесом и стрелками */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* аккуратный фокус для мыши: без «прыгающей» обводки, но доступный с клавиатуры */
+.btn:focus-visible,
+.field:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
 }

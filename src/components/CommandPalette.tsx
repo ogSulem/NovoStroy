@@ -1,26 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  Box,
-  Calculator,
   CornerDownLeft,
-  Grid2x2,
-  Layers,
-  PanelsTopLeft,
-  Scissors,
   Search,
-  Sparkles,
-  Thermometer,
   Undo2,
   Redo2,
-  Warehouse,
   SunMoon,
   FileText,
-  Boxes,
-  Activity,
-  ArrowDownToLine,
 } from 'lucide-react';
-import { useStore, type TabId } from '../store';
+import { useStore } from '../store';
+import { ALL_SECTIONS } from './sections';
 
 interface Cmd {
   id: string;
@@ -48,31 +37,22 @@ export default function CommandPalette({
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const nav = (t: TabId, label: string, icon: React.ReactNode): Cmd => ({
-    id: `nav-${t}`,
-    label,
+  // разделы берём из общего реестра: названия и подсказки совпадают с меню
+  const navCmds: Cmd[] = ALL_SECTIONS.map((s) => ({
+    id: `nav-${s.id}`,
+    label: s.label,
+    hint: s.hint,
     group: 'Разделы',
-    icon,
+    icon: s.icon,
     run: () => {
-      setTab(t);
+      setTab(s.id);
       onClose();
     },
-  });
+  }));
 
   const cmds = useMemo<Cmd[]>(
     () => [
-      nav('plan', 'План и чертёж', <Grid2x2 size={15} />),
-      nav('house', 'Дом — габариты и каркас', <Box size={15} />),
-      nav('walls', 'Стены и проёмы', <Layers size={15} />),
-      nav('sheathing', 'Обшивка снаружи', <PanelsTopLeft size={15} />),
-      nav('inner', 'Внутри: утепление', <Thermometer size={15} />),
-      nav('floor', 'Пол и фундамент', <ArrowDownToLine size={15} />),
-      nav('roof', 'Крыша', <Warehouse size={15} />),
-      nav('materials', 'Материалы', <Boxes size={15} />),
-      nav('cuts', 'Раскрой доски', <Scissors size={15} />),
-      nav('estimate', 'Смета', <Calculator size={15} />),
-      nav('tiers', 'Варианты: эконом / стандарт / премиум', <Sparkles size={15} />),
-      nav('physics', 'Теплотехника и нагрузки', <Activity size={15} />),
+      ...navCmds,
       { id: 'undo', label: 'Отменить изменение', group: 'Действия', icon: <Undo2 size={15} />, keys: '⌘Z', run: () => { undo(); onClose(); } },
       { id: 'redo', label: 'Повторить изменение', group: 'Действия', icon: <Redo2 size={15} />, keys: '⇧⌘Z', run: () => { redo(); onClose(); } },
       { id: 'theme', label: theme === 'dark' ? 'Светлая тема' : 'Тёмная тема', group: 'Действия', icon: <SunMoon size={15} />, run: () => { setTheme(theme === 'dark' ? 'light' : 'dark'); onClose(); } },
@@ -88,7 +68,7 @@ export default function CommandPalette({
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return cmds;
-    return cmds.filter((c) => `${c.label} ${c.group}`.toLowerCase().includes(s));
+    return cmds.filter((c) => `${c.label} ${c.hint ?? ''} ${c.group}`.toLowerCase().includes(s));
   }, [cmds, q]);
 
   useEffect(() => {
@@ -166,11 +146,18 @@ export default function CommandPalette({
                 <button
                   onMouseEnter={() => setIdx(i)}
                   onClick={c.run}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left"
+                  className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left"
                   style={{ background: i === idx ? 'var(--accent-soft)' : 'transparent' }}
                 >
                   <span style={{ color: i === idx ? 'var(--accent)' : 'var(--text-mute)' }}>{c.icon}</span>
-                  <span className="flex-1 text-[12.5px] font-semibold">{c.label}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12.5px] font-semibold">{c.label}</span>
+                    {c.hint && (
+                      <span className="block truncate text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
+                        {c.hint}
+                      </span>
+                    )}
+                  </span>
                   {c.keys && (
                     <span className="rounded px-1.5 py-0.5 text-[11px] font-bold" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>{c.keys}</span>
                   )}

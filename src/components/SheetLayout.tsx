@@ -1,6 +1,7 @@
 import type { Pack2DResult } from '../lib/types';
 
-const COLORS = ['#a880ff', '#8f52ff', '#7c2ef5', '#6a1dda', '#9d7ff0', '#b493f5'];
+// спокойная гамма одной палитры: листы не выглядят радугой
+const COLORS = ['#b39cff', '#9d84fb', '#8a6ff7', '#7a5cf0', '#6e4fe0', '#8f7bf4'];
 
 export default function SheetLayout({ data, short, long }: { data: Pack2DResult; short: number; long: number }) {
   return (
@@ -15,7 +16,10 @@ export default function SheetLayout({ data, short, long }: { data: Pack2DResult;
             border: '1px solid var(--border)',
           }}
         >
-          <div className="absolute left-1 top-1 z-10 rounded px-1 text-[11px] font-extrabold" style={{ background: 'var(--accent)', color: '#fff' }}>
+          <div
+            className="absolute left-1 top-1 z-10 rounded-[4px] px-1 text-[11px] font-bold"
+            style={{ background: 'color-mix(in oklab, var(--accent-2) 88%, black)', color: '#fff' }}
+          >
             #{sheet.index}
           </div>
           {sheet.pieces.map((p, i) => (
@@ -29,11 +33,10 @@ export default function SheetLayout({ data, short, long }: { data: Pack2DResult;
                 width: `${(p.w / short) * 100}%`,
                 height: `${(p.h / long) * 100}%`,
                 background: COLORS[i % COLORS.length],
-                border: '1px solid rgba(10,6,24,0.45)',
-                opacity: 0.85,
+                border: '1px solid rgba(10,6,24,0.35)',
               }}
             >
-              <span className="truncate px-0.5 text-[11px] font-bold text-white/95">
+              <span className="truncate px-0.5 text-[11px] font-bold" style={{ color: '#1a1230' }}>
                 {Math.round(p.w)}×{Math.round(p.h)}
               </span>
             </div>

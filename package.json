@@ -10,7 +10,8 @@
     "build:server": "node scripts/build-server.mjs",
     "start": "node server-dist/index.mjs",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node scripts/selftest.mjs && node scripts/check-version.mjs"
+    "test": "node scripts/selftest.mjs && node scripts/check-version.mjs && node scripts/uitest.mjs",
+    "test:ui": "node scripts/uitest.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

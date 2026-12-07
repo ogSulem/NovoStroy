@@ -512,7 +512,10 @@ export default function HouseModel({
   const diag = Math.max(project.house.lengthX, project.house.widthY) * 0.001;
   const gizmo = useGizmoMargin();
   const lite = useLite();
-  const cam: [number, number, number] = [diag * 1.15, diag * 0.82, diag * 1.3];
+  // на телефоне камера ближе и выше: дом крупный в кадре, крыша не срезана
+  const cam: [number, number, number] = lite
+    ? [diag * 0.98, diag * 0.78, diag * 1.08]
+    : [diag * 1.15, diag * 0.82, diag * 1.3];
   return (
     <div className={className} style={{ width: '100%', height: '100%' }}>
       <Canvas
@@ -521,7 +524,7 @@ export default function HouseModel({
         performance={{ min: 0.5 }}
         resize={{ debounce: { scroll: 50, resize: 120 } }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
-        camera={{ position: cam, fov: 38, near: 0.1, far: 200 }}
+        camera={{ position: cam, fov: lite ? 42 : 38, near: 0.1, far: 200 }}
       >
         <Suspense fallback={null}>
           <Scene

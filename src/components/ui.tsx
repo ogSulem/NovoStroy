@@ -40,7 +40,7 @@ export function Field({
         />
         {suffix && (
           <span
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold"
             style={{ color: 'var(--text-mute)' }}
           >
             {suffix}

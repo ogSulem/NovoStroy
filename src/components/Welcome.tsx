@@ -41,7 +41,13 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
         {/* верхняя строка продукта */}
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-[10px] text-white" style={{ background: 'var(--accent-2)', boxShadow: '0 8px 20px -14px var(--accent-2)' }}>
+            <span
+              className="grid h-9 w-9 place-items-center rounded-[10px] text-white"
+              style={{
+                background: 'linear-gradient(160deg, color-mix(in oklab, var(--accent-2) 82%, white 18%), var(--accent-2))',
+                boxShadow: '0 8px 18px -12px var(--accent-2), inset 0 1px 0 rgba(255,255,255,.28)',
+              }}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path d="M3.5 10.5 12 3.5l8.5 7" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
                 <path d="M5.8 9.6V20h12.4V9.6" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
@@ -49,7 +55,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
               </svg>
             </span>
             <div className="leading-none">
-              <div className="text-[14px] font-extrabold tracking-tight">NovoStroy</div>
+              <div className="text-[14.5px] font-extrabold tracking-[-0.02em]">NovoStroy</div>
               <div className="mt-1 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
                 Конструктор каркасного дома
               </div>
@@ -99,7 +105,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
             >
               <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
                 <span>Демо-проект · 8 × 8 с мансардой</span>
-                <span className="chip">{templates.length ? 'в работе' : ''}</span>
+                <span className="chip">шаблон</span>
               </div>
               <svg viewBox="0 0 320 190" className="mt-3 w-full" role="img" aria-label="Схема каркасного дома">
                 <defs>
