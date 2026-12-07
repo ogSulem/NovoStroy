@@ -14,6 +14,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
   Trash2,
   UserPlus,
@@ -32,7 +33,15 @@ type Tab = 'projects' | 'team' | 'history';
  * Облачные проекты, команда и история версий.
  * Если бэкенда нет (статическая сборка) — панель честно об этом говорит.
  */
-export default function CloudPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function CloudPanel({
+  open,
+  onClose,
+  onOrgSettings,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onOrgSettings?: () => void;
+}) {
   const { user, cloudBusy, login, register, logout, openCloud, newCloud, deleteCloud, duplicateCloud, openCloudId, pushCurrent, toast, project } =
     useStore();
   const [tab, setTab] = useState<Tab>('projects');
@@ -158,6 +167,11 @@ export default function CloudPanel({ open, onClose }: { open: boolean; onClose: 
             {user && (
               <button className="btn btn-ghost btn-sm !p-1.5" title="Выйти" onClick={() => void logout()} aria-label="Выйти">
                 <LogOut size={15} />
+              </button>
+            )}
+            {user && onOrgSettings && (
+              <button className="btn btn-ghost btn-sm !p-1.5" title="Настройки организации" onClick={onOrgSettings} aria-label="Настройки организации">
+                <Settings size={15} />
               </button>
             )}
             <button className="btn btn-ghost btn-sm !p-1.5" onClick={onClose} aria-label="Закрыть">

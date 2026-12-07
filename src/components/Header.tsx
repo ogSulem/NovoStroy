@@ -144,7 +144,7 @@ export function Header({
         </button>
 
         <button
-          className="btn btn-sm hidden sm:inline-flex"
+          className="btn btn-sm inline-flex !px-2 sm:!px-3"
           onClick={onCloud}
           title={user ? `Облако: ${user.org?.name ?? ''} · ${user.name}` : 'Облако и команда'}
           aria-label="Облако и команда"

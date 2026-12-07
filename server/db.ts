@@ -91,19 +91,30 @@ async function sqliteDb(file: string): Promise<Db> {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
+  db.exec('PRAGMA synchronous = NORMAL;');
+  // подготовленные запросы переиспользуем: в API их десятки на запрос
+  const cache = new Map<string, ReturnType<typeof db.prepare>>();
+  const stmt = (sql: string) => {
+    let s = cache.get(sql);
+    if (!s) {
+      s = db.prepare(sql);
+      if (cache.size < 200) cache.set(sql, s);
+    }
+    return s;
+  };
   const api: Db = {
     kind: 'sqlite',
     async exec(sql) {
       db.exec(sql);
     },
     async run(sql, params = []) {
-      db.prepare(sql).run(...(params as never[]));
+      stmt(sql).run(...(params as never[]));
     },
     async all<T>(sql: string, params: unknown[] = []) {
-      return db.prepare(sql).all(...(params as never[])) as T[];
+      return stmt(sql).all(...(params as never[])) as T[];
     },
     async get<T>(sql: string, params: unknown[] = []) {
-      const row = db.prepare(sql).get(...(params as never[]));
+      const row = stmt(sql).get(...(params as never[]));
       return (row as T) ?? null;
     },
     async close() {
@@ -121,10 +132,15 @@ function toPgSql(sql: string) {
 
 async function postgresDb(url: string): Promise<Db> {
   // pg — необязательная зависимость: нужна только при подключении Postgres.
+  // @ts-expect-error pg — необязательная зависимость, ставится в docker-образе
   const pg = await import('pg').catch(() => null);
   if (!pg) throw new Error('Postgres задан в DATABASE_URL, но пакет pg не установлен. Запустите docker-образ или npm i pg');
-  const Pool = (pg as unknown as { default: { Pool: new (o: object) => { query(s: string, p?: unknown[]): Promise<{ rows: Row[] }>; end(): Promise<void> } } }).default.Pool;
-  const pool = new Pool({ connectionString: url, max: 10, idleTimeoutMillis: 30000 });
+  const mod = (pg as unknown as { default: Record<string, unknown> }).default;
+  const Pool = mod.Pool as new (o: object) => { query(s: string, p?: unknown[]): Promise<{ rows: Row[] }>; end(): Promise<void> };
+  // pg отдаёт BIGINT (oid 20) строкой — приводим к числу, иначе даты превращаются в NaN
+  (mod.types as { setTypeParser(oid: number, fn: (v: string) => unknown): void })?.setTypeParser(20, (v) => Number(v));
+  const needsSsl = /sslmode=(require|verify-ca|verify-full)/.test(url);
+  const pool = new Pool({ connectionString: url, max: 10, idleTimeoutMillis: 30000, ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}) });
   const api: Db = {
     kind: 'postgres',
     async exec(sql) {
@@ -145,8 +161,7 @@ async function postgresDb(url: string): Promise<Db> {
       await pool.end();
     },
   };
-  // схема для Postgres: INTEGER → bigint не нужен, все типы совместимы
-  await api.exec(SCHEMA.replace(/BIGINT/g, 'BIGINT').replace(/DOUBLE PRECISION DEFAULT 0/g, 'DOUBLE PRECISION DEFAULT 0'));
+  await api.exec(SCHEMA);
   return api;
 }
 

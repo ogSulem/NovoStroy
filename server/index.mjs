@@ -191,7 +191,7 @@ async function handleApi(req, res, url) {
     res.setHeader('set-cookie', cookieHeader(token, isSecure(req)));
     const user = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
     const orgRow = await db.get('SELECT * FROM orgs WHERE id = ?', [orgId]);
-    return json(res, 201, { user: publicUser({ ...user, org: orgRow }), token });
+    return json(res, 201, { user: publicUser({ ...user, org: orgRow }) });
   }
 
   if (path === '/auth/login' && method === 'POST') {
@@ -204,7 +204,7 @@ async function handleApi(req, res, url) {
     const token = signSession(user.id);
     res.setHeader('set-cookie', cookieHeader(token, isSecure(req)));
     await log(user.org_id, user.id, 'login', null, { ip });
-    return json(res, 200, { user: publicUser({ ...user, org }), token });
+    return json(res, 200, { user: publicUser({ ...user, org }) });
   }
 
   if (path === '/auth/logout' && method === 'POST') {

@@ -19,6 +19,7 @@ import PlanPanel from './components/panels/PlanPanel';
 import CommandPalette from './components/CommandPalette';
 import ProjectGallery from './components/ProjectGallery';
 import CloudPanel from './components/CloudPanel';
+import OrgSettings from './components/OrgSettings';
 import Toasts from './components/Toasts';
 import Hints from './components/Hints';
 import StatusBar from './components/StatusBar';
@@ -61,6 +62,7 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [gallery, setGallery] = useState(false);
   const [cloudOpen, setCloudOpen] = useState(false);
+  const [orgOpen, setOrgOpen] = useState(false);
 
   const start = (p: Project | null) => {
     if (p) load(p);
@@ -345,7 +347,8 @@ export default function App() {
       <Hints />
       <CommandPalette open={palette} onClose={() => setPalette(false)} onPrint={print} onExport={() => setExportOpen(true)} />
       <ProjectGallery open={gallery} onClose={() => setGallery(false)} onCloud={() => { setGallery(false); setCloudOpen(true); }} />
-      <CloudPanel open={cloudOpen} onClose={() => setCloudOpen(false)} />
+      <CloudPanel open={cloudOpen} onClose={() => setCloudOpen(false)} onOrgSettings={() => setOrgOpen(true)} />
+      <OrgSettings open={orgOpen} onClose={() => setOrgOpen(false)} />
 
       {exportOpen && (
         <div
