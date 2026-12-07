@@ -12,3 +12,8 @@ server-dist
 data
 backups
 .env
+
+# временные скрипты проверок (скриншоты, диагностика)
+.shot*.mjs
+.spike*.mjs
+*.tmp.mjs
