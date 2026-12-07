@@ -14,19 +14,54 @@ import { roofGeometry } from '../lib/geometry';
 
 const S = 0.001; // mm -> m
 
-const WALL_COLORS: Record<WallId, string> = {
-  A: '#c8a97e',
-  B: '#bda076',
-  C: '#c8a97e',
-  D: '#bda076',
-};
-
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+
+/** Материалы создаём один раз: 300 деталей — это 300 мешей, а не 900 материалов. */
+const MAT = {
+  lumberA: new THREE.MeshStandardMaterial({ color: '#c8a97e', roughness: 0.82, metalness: 0.04 }),
+  lumberB: new THREE.MeshStandardMaterial({ color: '#bda076', roughness: 0.82, metalness: 0.04 }),
+  roofFrame: new THREE.MeshStandardMaterial({ color: '#b39670', roughness: 0.82, metalness: 0.04 }),
+  glass: new THREE.MeshPhysicalMaterial({
+    color: '#7c3aed',
+    transparent: true,
+    opacity: 0.3,
+    roughness: 0.08,
+    metalness: 0.1,
+    transmission: 0.7,
+    thickness: 0.4,
+    side: THREE.DoubleSide,
+  }),
+  roofDark: new THREE.MeshStandardMaterial({
+    color: '#3d3168',
+    roughness: 0.55,
+    metalness: 0.25,
+    side: THREE.DoubleSide,
+  }),
+  roofLight: new THREE.MeshStandardMaterial({
+    color: '#a78bfa',
+    roughness: 0.55,
+    metalness: 0.25,
+    side: THREE.DoubleSide,
+  }),
+  foundation: new THREE.MeshStandardMaterial({ color: '#b9b3d6', roughness: 0.9, metalness: 0.05 }),
+  foundationDark: new THREE.MeshStandardMaterial({ color: '#3a3560', roughness: 0.9, metalness: 0.05 }),
+};
 
 function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
   const isRoof = m.kind === 'roof';
   const isGlass = m.kind === 'glass';
-  const color = isGlass ? '#8f52ff' : m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar' ? '#b39670' : WALL_COLORS[(m.wall as WallId) ?? 'A'];
+  const frameKind = m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar';
+  const material = isGlass
+    ? MAT.glass
+    : isRoof
+      ? theme === 'dark'
+        ? MAT.roofDark
+        : MAT.roofLight
+      : frameKind
+        ? MAT.roofFrame
+        : (m.wall as WallId) === 'B' || (m.wall as WallId) === 'D'
+          ? MAT.lumberB
+          : MAT.lumberA;
 
   const rot = m.rot
     ? (new THREE.Euler().setFromQuaternion(
@@ -45,33 +80,8 @@ function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
       rotation={rot}
       castShadow={!isGlass && !isRoof}
       receiveShadow
-    >
-      {isGlass ? (
-        <meshPhysicalMaterial
-          color={m.kind === 'glass' ? '#7c3aed' : color}
-          transparent
-          opacity={m.opacity ?? 0.28}
-          roughness={0.08}
-          metalness={0.1}
-          transmission={0.75}
-          thickness={0.4}
-          side={THREE.DoubleSide}
-        />
-      ) : isRoof ? (
-        <meshStandardMaterial
-          color={theme === 'dark' ? '#3b2f63' : '#b9a8e8'}
-          emissive={theme === 'dark' ? '#5b3fa8' : '#a98ae8'}
-          emissiveIntensity={0.16}
-          transparent
-          opacity={m.opacity ?? 0.9}
-          roughness={0.6}
-          metalness={0.1}
-          side={THREE.DoubleSide}
-        />
-      ) : (
-        <meshStandardMaterial color={color} roughness={0.82} metalness={0.04} />
-      )}
-    </mesh>
+      material={material}
+    />
   );
 }
 
@@ -341,7 +351,7 @@ function Scene({
             {foundationMembers.map((m) => (
               <mesh key={m.id} position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]} receiveShadow>
                 <boxGeometry args={[m.s[0] * S, m.s[1] * S, m.s[2] * S]} />
-                <meshStandardMaterial color={isDark ? '#3a3560' : '#b9b3d6'} roughness={0.9} metalness={0.05} />
+                <primitive object={isDark ? MAT.foundationDark : MAT.foundation} attach="material" />
               </mesh>
             ))}
           </group>

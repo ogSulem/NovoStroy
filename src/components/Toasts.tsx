@@ -2,7 +2,8 @@ import { CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
 import { useStore } from '../store';
 
 export default function Toasts() {
-  const { toasts, dismissToast } = useStore();
+  const toasts = useStore((s) => s.toasts);
+  const dismissToast = useStore((s) => s.dismissToast);
   if (!toasts.length) return null;
   return (
     <div className="no-print pointer-events-none fixed bottom-4 left-1/2 z-[70] flex -translate-x-1/2 flex-col items-center gap-2">

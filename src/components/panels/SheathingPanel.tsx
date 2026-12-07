@@ -3,6 +3,7 @@ import { useStore } from '../../store';
 import { Card, Checkbox, Divider, NumField, Select, Stat, Toggle } from '../ui';
 import type { Computed } from '../../lib/calc';
 import SheetLayout from '../SheetLayout';
+import SheathingDiagram from '../SheathingDiagram';
 import { fmt } from '../../lib/cut';
 
 const SHEET_SIZE = [
@@ -94,6 +95,22 @@ export function SheathingCard({
           )}
         </div>
       </Card>
+
+      {cfg.enabled && (
+        <Card
+          title="Схема монтажа листов"
+          desc="Номера листов по стенам — как класть по порядку"
+          icon={<PanelsTopLeft size={15} />}
+        >
+          <div className="space-y-3">
+            {c.frames.map((f) => (
+              <div key={f.id} className="rounded-xl border p-2" style={{ borderColor: 'var(--border)' }}>
+                <SheathingDiagram frame={f} height={project.house.wallHeight} cfg={cfg} />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {cfg.enabled && mat && (
         <Card title="Раскладка по листам" desc={`${mat.count} листов ${cfg.short}×${cfg.long} · отход ${fmt(mat.wastePct, 1)}%`} icon={<Layers size={15} />}>

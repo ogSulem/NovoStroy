@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react';
+import { Cloud, CloudOff, HardDrive, Layers, Ruler, Timer, Weight } from 'lucide-react';
+import { useStore } from '../store';
+import type { Computed } from '../lib/calc';
+import { fmt } from '../lib/cut';
+
+/** Нижняя строка: всегда видно, что считается и всё ли сохранено. */
+export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
+  const { lastSavedAt, history, saved } = useStore();
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  const ago = (() => {
+    if (!lastSavedAt) return 'не сохранён';
+    const s = Math.round((now - lastSavedAt) / 1000);
+    if (s < 10) return 'только что';
+    if (s < 60) return `${s} с назад`;
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m} мин назад`;
+    return `${Math.round(m / 60)} ч назад`;
+  })();
+
+  const items = [
+    { icon: <Layers size={11} />, v: `${c.totals.lumber} досок · ${c.totals.sheets} листов` },
+    { icon: <Ruler size={11} />, v: `${fmt(c.totals.volumeWithWaste, 2)} м³` },
+    { icon: <Weight size={11} />, v: `${fmt(c.totals.weight / 1000, 2)} т` },
+    { icon: <Timer size={11} />, v: `${ms} мс`, title: 'Время пересчёта' },
+  ];
+
+  return (
+    <footer
+      className="no-print flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t px-3 text-[10px] font-semibold"
+      style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 90%, transparent)', color: 'var(--text-mute)' }}
+    >
+      <span className="flex items-center gap-1" style={{ color: 'var(--good)' }}>
+        <Cloud size={11} /> автосохранение
+      </span>
+      <span className="hidden items-center gap-1 sm:flex">
+        <HardDrive size={11} /> {saved.length} проектов
+      </span>
+      <span className="hidden items-center gap-1 md:flex">
+        <CloudOff size={11} /> история: {history.past.length}
+      </span>
+      {items.map((i) => (
+        <span key={i.v} className="hidden items-center gap-1 lg:flex tnum" title={i.title}>
+          {i.icon}
+          {i.v}
+        </span>
+      ))}
+      <span className="ml-auto flex items-center gap-2">
+        <span className="hidden sm:inline">изменено {ago}</span>
+        <span className="chip" style={{ padding: '0 6px', fontSize: 9 }}>{fmt(c.cost.perM2)} ₽/м²</span>
+      </span>
+    </footer>
+  );
+}

@@ -1,11 +1,11 @@
-import { Clock, Copy, FolderOpen, Plus, Trash2, X, Search } from 'lucide-react';
+import { Clock, Copy, FolderOpen, Plus, Trash2, X, Search, FileJson, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { DEFAULT_PROJECT, computeProject } from '../lib/calc';
 import { money } from '../lib/cut';
 
 export default function ProjectGallery({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { saved, openSaved, deleteSaved, duplicateSaved, load, setTab, toast } = useStore();
+  const { saved, openSaved, deleteSaved, duplicateSaved, load, setTab, toast, pasteJson } = useStore();
   const [q, setQ] = useState('');
 
   const list = useMemo(() => {
@@ -44,6 +44,21 @@ export default function ProjectGallery({ open, onClose }: { open: boolean; onClo
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <label className="btn btn-sm" title="Импорт JSON">
+              <Upload size={14} /> <span className="hidden sm:inline">Импорт</span>
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="sr-only"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const ok = pasteJson(await f.text());
+                  if (ok) onClose();
+                  e.currentTarget.value = '';
+                }}
+              />
+            </label>
             <button className="btn btn-primary btn-sm" onClick={openDemo}>
               <Plus size={14} /> Новый
             </button>
@@ -70,6 +85,9 @@ export default function ProjectGallery({ open, onClose }: { open: boolean; onClo
               <p className="mt-2 text-[13px] font-bold">Пока пусто</p>
               <p className="mt-0.5 max-w-[280px] text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
                 Нажмите «Сохранить» в шапке — проект появится здесь и его можно будет открыть за секунду.
+              </p>
+              <p className="mt-2 flex items-center gap-1.5 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                <FileJson size={11} /> Или импортируйте JSON проекта через кнопку «Импорт».
               </p>
             </div>
           )}

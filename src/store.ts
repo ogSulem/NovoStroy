@@ -53,6 +53,7 @@ interface State {
   set: (p: Partial<State>) => void;
   reset: () => void;
   load: (p: Project) => void;
+  pasteJson: (text: string) => boolean;
   undo: () => void;
   redo: () => void;
   toast: (text: string, tone?: Toast['tone']) => void;
@@ -118,6 +119,20 @@ export const useStore = create<State>()(
           project: normalizeProject(structuredClone(project)),
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
         })),
+
+      pasteJson: (text) => {
+        try {
+          const parsed = JSON.parse(text);
+          const proj: Project | undefined = parsed?.project ?? parsed;
+          if (!proj?.house) return false;
+          get().load(proj);
+          get().toast('Проект загружен из JSON', 'ok');
+          return true;
+        } catch {
+          get().toast('Не удалось прочитать JSON', 'warn');
+          return false;
+        }
+      },
 
       undo: () =>
         set((state) => {

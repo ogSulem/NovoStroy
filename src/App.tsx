@@ -20,6 +20,7 @@ import CommandPalette from './components/CommandPalette';
 import ProjectGallery from './components/ProjectGallery';
 import Toasts from './components/Toasts';
 import Hints from './components/Hints';
+import StatusBar from './components/StatusBar';
 import { buildReportHtml, downloadBlob, toCsv, toJson } from './lib/report';
 import { exportGlb } from './lib/glb';
 import AuditPanel from './components/AuditPanel';
@@ -125,7 +126,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setTab, undo, redo]);
 
-  const c = useMemo(() => computeProject(project), [project]);
+  const { c, ms } = useMemo(() => {
+    const t0 = performance.now();
+    const out = computeProject(project);
+    return { c: out, ms: Math.max(1, Math.round(performance.now() - t0)) };
+  }, [project]);
 
   const print = () => {
     const w = window.open('', '_blank');
@@ -250,6 +255,7 @@ export default function App() {
         </section>
       </div>
 
+      <StatusBar c={c} ms={ms} />
       <Toasts />
       <Hints />
       <CommandPalette open={palette} onClose={() => setPalette(false)} onPrint={print} onExport={() => setExportOpen(true)} />

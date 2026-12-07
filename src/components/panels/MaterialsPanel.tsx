@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Boxes, Layers, Ruler, Wind, Triangle, Wrench, AlertCircle } from 'lucide-react';
+import { Boxes, Layers, Ruler, Wind, Triangle, Wrench, AlertCircle, ShoppingCart, Printer } from 'lucide-react';
 import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
@@ -20,6 +20,16 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
   const groups = Object.keys(GROUP_META) as MaterialRow['group'][];
   const overM = project.prices.budget > 0 && c.cost.total > project.prices.budget;
 
+  const copyForSupplier = async () => {
+    const lines = c.materials.map((m) => `${m.label} ${m.size} — ${m.qty} ${m.unit}`);
+    try {
+      await navigator.clipboard.writeText(`Заявка на материалы · ${project.name}\n\n${lines.join('\n')}\n\nИтого позиций: ${c.materials.length}`);
+      useStore.getState().toast('Заявка для поставщика скопирована', 'ok');
+    } catch {
+      useStore.getState().toast('Браузер не дал доступ к буферу', 'warn');
+    }
+  };
+
   return (
     <div className="space-y-3">
       <Card title="Что купить" desc="Спецификация с учётом раскроя и запаса на брак" icon={<Boxes size={15} />}>
@@ -27,6 +37,15 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
           <Stat label="Объём" value={fmt(c.totals.volumeWithWaste, 2)} unit="м³" tone="accent" />
           <Stat label="Досок" value={String(c.totals.lumber)} unit="шт" />
           <Stat label="Листов" value={String(c.totals.sheets)} unit="лист" />
+        </div>
+
+        <div className="mt-2.5 flex gap-1.5">
+          <button className="btn btn-sm flex-1" onClick={copyForSupplier}>
+            <ShoppingCart size={14} /> Заявка поставщику
+          </button>
+          <button className="btn btn-sm" onClick={() => window.print()} title="Печать спецификации">
+            <Printer size={14} />
+          </button>
         </div>
 
         {overM && (
@@ -58,9 +77,12 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
                 <Fragment key={g}>
                   <tr style={{ background: 'var(--accent-soft)' }}>
                     <td colSpan={4} className="px-3 py-1.5">
-                      <span className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
-                        {GROUP_META[g].icon}
-                        {GROUP_META[g].label}
+                      <span className="flex items-center justify-between text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                        <span className="flex items-center gap-1.5">
+                          {GROUP_META[g].icon}
+                          {GROUP_META[g].label}
+                        </span>
+                        <span className="tnum">{money(rows.reduce((s, m) => s + m.sum, 0))}</span>
                       </span>
                     </td>
                   </tr>
@@ -88,6 +110,16 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
               );
             })}
           </tbody>
+          <tfoot>
+            <tr className="border-t" style={{ borderColor: 'var(--border-strong)' }}>
+              <td className="px-3 py-2 text-[12px] font-extrabold">Материалы</td>
+              <td />
+              <td />
+              <td className="tnum px-3 py-2 text-right text-[13px] font-extrabold" style={{ color: 'var(--accent)' }}>
+                {money(c.materials.reduce((s, m) => s + m.sum, 0))}
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
