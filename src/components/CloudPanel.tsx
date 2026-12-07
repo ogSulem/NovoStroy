@@ -44,6 +44,7 @@ export default function CloudPanel({
 }) {
   const { user, cloudBusy, login, register, logout, openCloud, newCloud, deleteCloud, duplicateCloud, openCloudId, pushCurrent, toast, project } =
     useStore();
+  const set = useStore.setState;
   const [tab, setTab] = useState<Tab>('projects');
   const [hasCloud, setHasCloud] = useState<boolean | null>(null);
   const [list, setList] = useState<CloudProject[]>([]);
@@ -72,6 +73,9 @@ export default function CloudPanel({
       try {
         const { projects } = await cloud.list();
         setList(projects ?? []);
+        // текущий проект мог быть изменён в другом окне — обновляем и версию
+        const current = (projects ?? []).find((x) => x.id === useStore.getState().openCloudId);
+        if (current && current.rev !== useStore.getState().cloudRev) set({ cloudRev: current.rev });
         if (tab === 'team') setTeam((await cloud.team()).team ?? []);
       } catch {
         /* тост уже покажет стор */
