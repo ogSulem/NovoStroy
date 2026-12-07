@@ -161,7 +161,7 @@ export default function CommandPalette({
             return (
               <div key={c.id}>
                 {showGroup && (
-                  <div className="lbl px-2.5 pb-1 pt-2" style={{ fontSize: 10.5 }}>{c.group}</div>
+                  <div className="lbl px-2.5 pb-1 pt-2" style={{ fontSize: 11 }}>{c.group}</div>
                 )}
                 <button
                   onMouseEnter={() => setIdx(i)}

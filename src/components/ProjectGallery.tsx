@@ -120,7 +120,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-[12.5px] font-extrabold">{t.name}</span>
-                      <span className="chip shrink-0" style={{ fontSize: 10.5 }}>{t.size}</span>
+                      <span className="chip shrink-0" style={{ fontSize: 11 }}>{t.size}</span>
                     </div>
                     <div className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
                     <div className="mt-1 flex items-center justify-between text-[11px]">

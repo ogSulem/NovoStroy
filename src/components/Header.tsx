@@ -95,7 +95,7 @@ export function Header({
       <div className="hidden leading-none lg:block">
         <div className="flex items-center gap-1.5">
           <span className="text-[14px] font-extrabold tracking-tight">NovoStroy</span>
-          <span className="chip" style={{ padding: '1px 6px', fontSize: 10.5 }}>PRO</span>
+          <span className="chip" style={{ padding: '1px 6px', fontSize: 11 }}>PRO</span>
         </div>
         <div className="mt-0.5 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>Каркасный конструктор</div>
       </div>

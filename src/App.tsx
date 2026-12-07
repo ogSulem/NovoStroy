@@ -362,7 +362,7 @@ export default function App() {
                 {findSection(tab)?.hint}
               </p>
             </div>
-            <span className="lbl shrink-0" style={{ fontSize: 10.5 }}>
+            <span className="lbl shrink-0" style={{ fontSize: 11 }}>
               {findGroupOf(tab)?.label}
             </span>
           </div>

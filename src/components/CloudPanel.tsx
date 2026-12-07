@@ -374,7 +374,7 @@ export default function CloudPanel({
                               <Clock size={10} />
                               {new Date(x.updated_at).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                               {x.client ? <span>· {x.client}</span> : null}
-                              <span className="chip" style={{ padding: '0 5px', fontSize: 10.5 }}>v{x.rev}</span>
+                              <span className="chip" style={{ padding: '0 5px', fontSize: 11 }}>v{x.rev}</span>
                             </div>
                           </button>
                           <div className="flex gap-0.5">
@@ -456,7 +456,7 @@ export default function CloudPanel({
                             {m.email}
                           </div>
                         </div>
-                        <span className="chip" style={{ fontSize: 10.5 }}>
+                        <span className="chip" style={{ fontSize: 11 }}>
                           {m.role === 'owner' ? 'владелец' : 'участник'}
                         </span>
                       </div>

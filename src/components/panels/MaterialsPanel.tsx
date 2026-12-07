@@ -63,10 +63,10 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
         <table className="w-full text-[11.5px]">
           <thead>
             <tr style={{ color: 'var(--text-mute)' }}>
-              <th className="px-3 py-2 text-left font-bold uppercase tracking-wider" style={{ fontSize: 10.5 }}>Материал</th>
-              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 10.5 }}>Купить</th>
-              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 10.5 }}>Деталей</th>
-              <th className="px-3 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 10.5 }}>Сумма</th>
+              <th className="px-3 py-2 text-left font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Материал</th>
+              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Купить</th>
+              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Деталей</th>
+              <th className="px-3 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 11 }}>Сумма</th>
             </tr>
           </thead>
           <tbody>
