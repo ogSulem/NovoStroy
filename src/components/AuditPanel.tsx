@@ -9,9 +9,22 @@ import type { Computed } from '../lib/calc';
  * «проверки пройдены» или «N замечаний». Подробности раскрываются по клику,
  * «проверено» сворачивается в короткий список, чтобы не засорять панель.
  */
-export default function AuditPanel({ project, c }: { project: Project; c: Computed }) {
+export default function AuditPanel({
+  project,
+  c,
+  open: openProp,
+  onOpenChange,
+}: {
+  project: Project;
+  c: Computed;
+  /** раскрытие можно держать снаружи (например, кнопкой в меню) */
+  open?: boolean;
+  onOpenChange?: (v: boolean) => void;
+}) {
   const issues = useMemo(() => audit(project, c), [project, c]);
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = openProp ?? openState;
+  const toggle = () => (onOpenChange ? onOpenChange(!open) : setOpen(!open));
   const problems = issues.filter((i) => i.level === 'error' || i.level === 'warn');
   const passed = issues.filter((i) => i.level === 'ok');
   const notes = issues.filter((i) => i.level === 'info');
@@ -20,10 +33,14 @@ export default function AuditPanel({ project, c }: { project: Project; c: Comput
   const tone = bad ? 'var(--warn)' : 'var(--good)';
 
   return (
-    <div className="overflow-hidden rounded-[14px] border" style={{ borderColor: bad ? 'color-mix(in oklab, var(--warn) 32%, var(--border))' : 'var(--border)' }}>
+    <div
+      id="audit-panel"
+      className="overflow-hidden rounded-[14px] border"
+      style={{ borderColor: bad ? 'color-mix(in oklab, var(--warn) 32%, var(--border))' : 'var(--border)' }}
+    >
       <button
         className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left"
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
         aria-expanded={open}
         aria-label="Инженерный аудит"
       >

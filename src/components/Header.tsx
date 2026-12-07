@@ -8,6 +8,7 @@ import {
   MoreVertical,
   Printer,
   Redo2,
+  Pencil,
   RotateCcw,
   Save,
   Search,
@@ -72,42 +73,37 @@ export function Header({
 
   return (
     <header
-      className="no-print relative z-20 flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:px-3.5"
-      style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 78%, transparent)', backdropFilter: 'blur(20px)' }}
+      className="no-print relative z-20 flex h-14 shrink-0 items-center gap-2 border-b px-2.5 sm:px-4"
+      style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 88%, transparent)', backdropFilter: 'blur(18px)' }}
     >
+      {/* на телефоне лого не нужно — там нижняя навигация; оставляем только название проекта */}
       <button
         onClick={onHome}
-        title="К проектам"
-        aria-label="К проектам — на главный экран"
-        className="relative grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white transition-transform hover:scale-[1.04]"
-        style={{
-          background: 'linear-gradient(140deg,#a880ff,#7c2ef5 55%,#48168f)',
-          boxShadow: '0 8px 22px -10px #7c2ef5, inset 0 1px 0 rgba(255,255,255,.35)',
-        }}
+        title="На главный экран"
+        aria-label="На главный экран"
+        className="hidden h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-opacity hover:opacity-90 md:grid"
+        style={{ background: 'var(--accent-2)' }}
       >
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
-          <path d="M3 10.5 12 3l9 7.5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M5.5 9.5V21h13V9.5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity=".9" />
-          <path d="M9.5 21v-6h5v6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+          <path d="M3.5 10.5 12 3.5l8.5 7" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M5.8 9.6V20h12.4V9.6" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
+          <path d="M9.8 20v-5.6h4.4V20" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
-      <div className="hidden leading-none lg:block">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[14px] font-extrabold tracking-tight">NovoStroy</span>
-          <span className="chip" style={{ padding: '1px 6px', fontSize: 11 }}>PRO</span>
-        </div>
-        <div className="mt-0.5 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>Каркасный конструктор</div>
-      </div>
+      <div className="hidden h-6 w-px md:block" style={{ background: 'var(--border)' }} />
 
-      <div className="mx-0.5 hidden h-6 w-px lg:block" style={{ background: 'var(--border)' }} />
-
-      <input
-        className="hidden min-w-0 max-w-[300px] flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13px] font-bold outline-none transition-colors focus:border-[var(--border-strong)] focus:bg-[var(--panel-2)] sm:block"
-        value={project.name}
-        onChange={(e) => setProject((p) => void (p.name = e.target.value))}
-        aria-label="Название проекта"
-      />
+      {/* название проекта — редактируется прямо здесь */}
+      <label className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-1 transition-colors hover:bg-[var(--panel-2)] focus-within:bg-[var(--panel-2)] md:max-w-[340px] md:flex-none">
+        <span className="sr-only">Название проекта</span>
+        <input
+          className="min-w-0 flex-1 truncate border-0 bg-transparent px-1.5 py-1 text-[13.5px] font-extrabold tracking-tight outline-none"
+          value={project.name}
+          onChange={(e) => setProject((p) => void (p.name = e.target.value))}
+          aria-label="Название проекта"
+        />
+        <Pencil size={12} className="mr-1 opacity-0 transition-opacity group-hover:opacity-60" />
+      </label>
 
       <div className="ml-auto flex items-center gap-1">
         <button
@@ -123,7 +119,16 @@ export function Header({
           </span>
         </button>
 
-        <div className="hidden items-center gap-0.5 rounded-xl border p-0.5 sm:flex" style={{ borderColor: 'var(--border)' }}>
+        <button
+          className="btn btn-ghost btn-sm !p-2 md:hidden"
+          onClick={onPalette}
+          title="Найти и выполнить"
+          aria-label="Найти и выполнить команду"
+        >
+          <Search size={17} />
+        </button>
+
+        <div className="hidden items-center gap-0.5 rounded-[11px] border p-0.5 md:flex" style={{ borderColor: 'var(--border)' }}>
           <button className="btn btn-ghost btn-sm !px-1.5 !py-1" onClick={undo} disabled={!canUndo} title={`Отменить ${mac ? '⌘Z' : 'Ctrl+Z'}`} aria-label="Отменить" style={{ opacity: canUndo ? 1 : 0.35 }}>
             <Undo2 size={14} />
           </button>

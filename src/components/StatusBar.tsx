@@ -15,7 +15,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
   }, []);
 
   const ago = (() => {
-    if (!lastSavedAt) return 'не сохранён';
+    if (!lastSavedAt) return '—';
     const s = Math.round((now - lastSavedAt) / 1000);
     if (s < 10) return 'только что';
     if (s < 60) return `${s} с назад`;
@@ -38,7 +38,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
       style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 90%, transparent)', color: 'var(--text-mute)' }}
     >
       <span className="flex items-center gap-1" style={{ color: openCloudId ? 'var(--accent)' : 'var(--good)' }}>
-        <Cloud size={11} /> {cloudBusy ? 'сохраняем…' : openCloudId ? 'облако' : 'локально'}
+        <Cloud size={11} /> {cloudBusy ? 'Сохраняем…' : openCloudId ? 'В облаке' : 'Сохранено в браузере'}
       </span>
       {user && (
         <span className="hidden items-center gap-1 sm:flex" title={`${user.name} · ${user.org?.name ?? ''}`}>
@@ -46,7 +46,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
         </span>
       )}
       <span className="hidden items-center gap-1 sm:flex">
-        <HardDrive size={11} /> {saved.length} проектов
+        <HardDrive size={11} /> {saved.length} {saved.length === 1 ? 'проект' : 'проектов'}
       </span>
       {history.past.length > 0 && (
         <span className="hidden items-center gap-1 md:flex">
@@ -60,7 +60,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
         </span>
       ))}
       <span className="ml-auto flex items-center gap-2">
-        <span className="hidden sm:inline">изменено {ago}</span>
+        <span className="hidden sm:inline">Сохранено {ago}</span>
         <span className="chip" style={{ padding: '0 6px', fontSize: 11 }}>{fmt(c.cost.perM2)} ₽/м²</span>
       </span>
     </footer>

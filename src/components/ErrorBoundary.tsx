@@ -6,7 +6,7 @@ interface State {
 }
 
 /** Keeps the builder usable when WebGL is unavailable or a scene fails. */
-export default class ErrorBoundary extends React.Component<{ children: React.ReactNode; label?: string; fullPage?: boolean }, State> {
+export default class ErrorBoundary extends React.Component<{ children: React.ReactNode; label?: string; fullPage?: boolean; fallback?: React.ReactNode }, State> {
   state: State = { error: null };
 
   static getDerivedStateFromError(error: Error): State {
@@ -19,6 +19,7 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
 
   render() {
     if (this.state.error) {
+      if (this.props.fallback) return this.props.fallback;
       return (
         <div
           className={this.props.fullPage ? 'fixed inset-0 z-[100] grid place-items-center p-6' : 'grid h-full w-full place-items-center p-6'}
