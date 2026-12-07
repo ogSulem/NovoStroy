@@ -24,7 +24,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
 
   return (
     <div className="space-y-3">
-      <Card title="Смета проекта" desc="Материалы + работы + наценка" icon={<Wallet size={15} />}>
+      <Card title="Итого" icon={<Wallet size={15} />}>
         <div className="rounded-2xl p-4 text-white" style={{ background: 'linear-gradient(140deg,#a880ff,#7c2ef5 48%,#48168f)', boxShadow: '0 20px 40px -24px #7c2ef5' }}>
           <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] opacity-80">Итого по проекту</div>
           <div className="tnum mt-1 text-[30px] font-extrabold leading-none tracking-tight">{money(c.cost.total)}</div>
@@ -97,7 +97,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
         </div>
       </Card>
 
-      <Card title="Цены и нормы" desc="Меняются — смета пересчитывается сразу" icon={<Calculator size={15} />}>
+      <Card title="Цены и нормы" desc="Смета пересчитывается сразу" icon={<Calculator size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
           <NumField label="Пиломатериал, ₽/м³" value={p.lumberM3} min={0} max={200000} step={500} onNum={(v) => set({ lumberM3: v })} />
           <NumField label="OSB 15 мм, ₽/лист" value={p.sheet15} min={0} max={20000} step={10} onNum={(v) => set({ sheet15: v })} />
@@ -114,7 +114,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
         </div>
       </Card>
 
-      <Card title="Реквизиты в отчёте" desc="Попадут в PDF/печать и коммерческое предложение" icon={<Percent size={15} />}>
+      <Card title="Реквизиты в документах" icon={<Percent size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
           <label className="col-span-2 block">
             <div className="lbl mb-1.5">Компания</div>
