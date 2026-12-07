@@ -14,7 +14,14 @@ const base = () => structuredClone(DEFAULT_PROJECT);
 
 /** Утеплитель не толще стойки — иначе аудит честно ругается. */
 const fitInsulation = (p: Project, thick?: number, density?: number) => {
-  p.insulation = { ...p.insulation, thickness: Math.min(thick ?? p.insulation.thickness, p.board.width - 20), density: density ?? p.insulation.density };
+  // утеплитель кровли всегда заполняет стропило целиком: незаполненный зазор
+  // в кровле — это мостик холода и роса на подшивке
+  p.insulation = {
+    ...p.insulation,
+    thickness: Math.min(thick ?? p.insulation.thickness, p.board.width - 20),
+    roofThickness: Math.max(50, Math.min(p.roof.rafterHeight - 20, 400)),
+    density: density ?? p.insulation.density,
+  };
   return p;
 };
 

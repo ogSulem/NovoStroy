@@ -10,6 +10,16 @@ export interface Issue {
 }
 
 /** Engineering checks a foreman would actually run before cutting. */
+/** Русское склонение после числа: 1 лист, 2 листа, 5 листов. */
+function plural(n: number, one: string, few: string, many: string): string {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b > 1 && b < 5) return few;
+  if (b === 1) return one;
+  return many;
+}
+
 export function audit(p: Project, c: Computed): Issue[] {
   const out: Issue[] = [];
   const t = p.board.thickness;
@@ -18,19 +28,29 @@ export function audit(p: Project, c: Computed): Issue[] {
   const hx = p.house.lengthX / p.house.sectionsX;
   const hy = p.house.widthY / p.house.sectionsY;
 
-  // spacing consistency
-  if (Math.abs(hx - hy) > 1) {
+  // Шаг стоек: важно не «одинаково по осям», а не реже проектного.
+  // Разный шаг по стенам — норма (стены считаются отдельно), а вот стойки
+  // реже расчётного шага — потеря несущей способности.
+  const nominal = Math.max(200, p.board.spacing);
+  const worst = Math.max(hx, hy);
+  if (worst > nominal * 1.05 + 1) {
     out.push({
       level: 'warn',
-      title: 'Шаг стоек по X и Y не совпадает',
-      detail: `По X — ${hx.toFixed(1)} мм, по Y — ${hy.toFixed(1)} мм. На углах и в местах примыканий шаг разойдётся.`,
-      fix: 'Выровняйте секции, чтобы шаг был одинаковым по обеим осям.',
+      title: 'Стойки стоят реже проектного шага',
+      detail: `По X — ${Math.round(hx)} мм, по Y — ${Math.round(hy)} мм при шаге ${Math.round(nominal)} мм: обшивка и утеплитель лягут с зазорами.`,
+      fix: 'Добавьте секции по этой оси или увеличьте шаг в сечении каркаса — цифры должны совпасть.',
+    });
+  } else if (Math.abs(hx - hy) <= 1) {
+    out.push({
+      level: 'ok',
+      title: 'Сетка кратна шагу стоек',
+      detail: `Шаг ${Math.round(hx)} мм по обеим осям — проёмы и перемычки встают без подрезки.`,
     });
   } else {
     out.push({
       level: 'ok',
-      title: 'Сетка кратна шагу стоек',
-      detail: `Шаг ${hx.toFixed(0)} мм по обеим осям — проёмы и перемычки встают без подрезки.`,
+      title: 'Стойки встают по проектной сетке',
+      detail: `По X — ${Math.round(hx)} мм, по Y — ${Math.round(hy)} мм при проектном шаге ${Math.round(nominal)} мм. Разный шаг по стенам допустим.`,
     });
   }
 
@@ -165,19 +185,26 @@ export function audit(p: Project, c: Computed): Issue[] {
     out.push({
       level: 'info',
       title: 'Длина стены не кратна листу',
-      detail: `При листе ${p.wallSheathing.short} мм на стену уйдёт ${Math.ceil(modX)} листов с подрезкой — заложите запас 5–8%.`,
+      detail: `При листе ${p.wallSheathing.short} мм на стену уйдёт ${Math.ceil(modX)} ${plural(Math.ceil(modX), 'лист', 'листа', 'листов')} с подрезкой — заложите запас 5–8%.`,
     });
   }
 
   // stock length
   const maxStock = Math.max(...p.stockLengths);
-  const maxPiece = Math.max(...c.members.filter((m) => m.lumber).map((m) => m.lumber!.length));
+  const longest = c.members.filter((m) => m.lumber);
+  const maxPiece = longest.length ? Math.max(...longest.map((m) => m.lumber!.length)) : 0;
   if (maxPiece > maxStock) {
-    const longOnes = c.cuts.reduce((s, g) => s + g.overlong.reduce((x, o) => x + o.count, 0), 0);
+    // считать надо именно сращиваемые детали (они уже нарезаны на сегменты),
+    // иначе в тексте выходило «0 дет. длиннее 6000 мм» — цифра, которая пугает
+    // и противоречит сама себе
+    const longOnes = c.cuts.reduce(
+      (s, g) => s + (g.spliced ?? []).reduce((x, o) => x + o.count, 0),
+      0,
+    );
     out.push({
       level: 'warn',
       title: 'Есть длинномеры — нужно сращивание',
-      detail: `${longOnes} дет. длиннее ${maxStock} мм (максимум ${Math.round(maxPiece)} мм): обвязка и прогон идут составными по стойкам.`,
+      detail: `${longOnes} ${plural(longOnes, 'деталь', 'детали', 'деталей')} длиннее ${maxStock} мм (самая длинная — ${Math.round(maxPiece)} мм): обвязка и прогон идут составными по стойкам.`,
       fix: 'Это норма для длинных стен: стык ставьте над стойкой, добавляйте накладки 600–1000 мм.',
     });
   }
@@ -196,6 +223,24 @@ export function audit(p: Project, c: Computed): Issue[] {
       title: 'Теплотехника стены в норме',
       detail: `R = ${c.thermal.rWall.toFixed(2)} м²·К/Вт при норме ${c.thermal.req.wall} для ${p.thermal.region}.`,
     });
+  }
+
+  // теплотехника кровли: утеплённая кровля — половина теплопотерь дома
+  if (p.roof.enabled && p.insulation.enabled) {
+    if (c.thermal.rRoof < c.thermal.req.roof) {
+      out.push({
+        level: 'warn',
+        title: 'Кровля не дотягивает до норматива по теплу',
+        detail: `R = ${c.thermal.rRoof.toFixed(2)} против ${c.thermal.req.roof} для ${p.thermal.region}: тёплый воздух уходит через скат, на подшивке выпадает конденсат.`,
+        fix: 'Увеличьте высоту стропила и заполните его утеплителем целиком — на 12×8 это +30–50 тыс. ₽ к смете и заметная экономия на отоплении.',
+      });
+    } else {
+      out.push({
+        level: 'ok',
+        title: 'Теплотехника кровли в норме',
+        detail: `R = ${c.thermal.rRoof.toFixed(2)} м²·К/Вт при норме ${c.thermal.req.roof} для ${p.thermal.region}.`,
+      });
+    }
   }
 
   // прочность

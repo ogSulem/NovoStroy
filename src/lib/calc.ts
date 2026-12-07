@@ -93,12 +93,13 @@ export const DEFAULT_PROJECT: Project = {
     stagger: false,
     orientation: 'vertical',
   },
-  insulation: { enabled: true, thickness: 150, density: 38 },
+  insulation: { enabled: true, thickness: 150, roofThickness: 200, density: 38 },
   roof: {
     enabled: true,
     slope: 35,
     rafterThickness: 60,
-    rafterHeight: 160,
+    // 220 мм — чтобы в стропило влез утеплитель 200 мм и кровля проходила по теплу
+    rafterHeight: 220,
     joistThickness: 60,
     joistHeight: 160,
     eaveOverhang: 500,
@@ -287,6 +288,7 @@ export function normalizeProject(input: Project): Project {
   p.roof.rafterHeight = Math.round(num(p.roof.rafterHeight, base.roof.rafterHeight, 100, 400));
   p.roof.spacing = Math.round(num(p.roof.spacing, base.roof.spacing, 300, 1200));
   p.insulation.thickness = Math.round(num(p.insulation.thickness, base.insulation.thickness, 50, 400));
+  p.insulation.roofThickness = Math.round(num(p.insulation.roofThickness, p.insulation.thickness, 50, 400));
   p.thermal.lambda = num(p.thermal.lambda, base.thermal.lambda, 0.025, 0.06);
   if (!REGIONS.some((r) => r.name === p.thermal.region)) p.thermal.region = base.thermal.region;
   p.loads.snowRegion = Math.round(num(p.loads.snowRegion, base.loads.snowRegion, 1, 8));
@@ -586,6 +588,21 @@ export function computeProject(input: Project): Computed {
       sum: Math.ceil(insulationQty * 1.05) * p.prices.insulationM2,
       group: 'insulation',
     });
+    if (p.roof.enabled) {
+      const roofArea = rg.area / 1e6;
+      materials.push({
+        key: 'ins-roof',
+        label: 'Утеплитель кровли',
+        size: `${p.insulation.roofThickness} мм, ${p.insulation.density} кг/м³`,
+        unit: 'м²',
+        qty: Math.ceil(roofArea * 1.05),
+        pieces: 0,
+        area: roofArea,
+        price: p.prices.insulationM2,
+        sum: Math.ceil(roofArea * 1.05) * p.prices.insulationM2,
+        group: 'insulation',
+      });
+    }
     materials.push({
       key: 'mem',
       label: 'Мембрана / парозащита',
@@ -739,10 +756,12 @@ export function computeProject(input: Project): Computed {
   const wSheets =
     sheetThk * DENSITY.osb +
     (p.floor.enabled && p.floor.deck !== 'none' ? floorArea * 0.018 * DENSITY.osb18 : 0);
+  const roofInsArea = p.insulation.enabled && p.roof.enabled ? rg.area / 1e6 : 0;
   const wIns =
     (insulationQty + (p.floor.insulation ? floorArea : 0)) *
     (p.insulation.thickness / 1000) *
-    DENSITY.insulation;
+    DENSITY.insulation +
+    roofInsArea * (p.insulation.roofThickness / 1000) * DENSITY.insulation;
   const roofKgM2 = p.coating.type === 'shingle' ? 42 : p.coating.type === 'none' ? 0 : 12;
   const wRoof = p.roof.enabled ? (rg.area / 1e6) * (roofKgM2 + 8) : 0;
   const wFloor = p.floor.enabled ? floorArea * 0.018 * DENSITY.osb18 : 0;
@@ -775,7 +794,7 @@ export function computeProject(input: Project): Computed {
 
   const rRoof =
     rInner +
-    (p.insulation.thickness / 1000 / p.thermal.lambda) * 0.85 +
+    (p.insulation.roofThickness / 1000 / p.thermal.lambda) * 0.85 +
     (p.roof.rafterHeight / 1000 / 0.15) * 0.12 +
     0.1;
   const rFloor =

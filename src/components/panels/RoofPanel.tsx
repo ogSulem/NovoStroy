@@ -5,7 +5,7 @@ import type { Computed } from '../../lib/calc';
 import { fmt } from '../../lib/cut';
 
 export default function RoofPanel({ c }: { c: Computed }) {
-  const { project, patch } = useStore();
+  const { project, patch, setProject } = useStore();
   const r = project.roof;
   const set = (v: Partial<typeof r>) => patch('roof', v);
   const angle = (r.slope * Math.PI) / 180;
@@ -37,8 +37,8 @@ export default function RoofPanel({ c }: { c: Computed }) {
               value={r.ridge}
               onChange={(v) => set({ ridge: v as 'X' | 'Y' })}
               options={[
-                { value: 'X', label: 'Вдоль длинных стен' },
-                { value: 'Y', label: 'Вдоль коротких стен' },
+                { value: 'X', label: 'Вдоль длины' },
+                { value: 'Y', label: 'Вдоль ширины' },
               ]}
             />
             <Select
@@ -46,7 +46,7 @@ export default function RoofPanel({ c }: { c: Computed }) {
               value={r.collars}
               onChange={(v) => set({ collars: v as 'auto' | 'none' | 'always' })}
               options={[
-                { value: 'auto', label: 'Авто: если > 4,5 м' },
+                { value: 'auto', label: 'Авто > 4,5 м' },
                 { value: 'none', label: 'Не ставить' },
                 { value: 'always', label: 'Всегда' },
               ]}
@@ -60,6 +60,15 @@ export default function RoofPanel({ c }: { c: Computed }) {
             <NumField label="Свес по карнизу, мм" value={r.eaveOverhang} min={0} max={1500} step={50} onNum={(v) => set({ eaveOverhang: v })} />
             <NumField label="Свес по фронтону, мм" value={r.gableOverhang} min={0} max={1500} step={50} onNum={(v) => set({ gableOverhang: v })} />
             <NumField label="Шаг стропил, мм" value={r.spacing} min={300} max={1200} step={25} onNum={(v) => set({ spacing: v })} />
+            {/* утеплитель кровли лежит между стропилами: своя толщина, своя цена */}
+            <NumField
+              label="Утеплитель кровли, мм"
+              value={project.insulation.roofThickness}
+              min={50}
+              max={Math.max(50, r.rafterHeight - 20)}
+              step={10}
+              onNum={(v) => setProject((p) => void (p.insulation.roofThickness = v))}
+            />
             <div className="flex items-end pb-0.5">
               <Checkbox label="Обрешётка" checked={r.sheathing} onChange={(v) => set({ sheathing: v })} />
             </div>

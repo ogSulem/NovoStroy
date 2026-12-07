@@ -29,7 +29,7 @@ export function buildTiers(base: Project): TierVariant[] {
     p.roof = { ...p.roof, rafterThickness: 50, rafterHeight: 150, joistThickness: 50, joistHeight: 150, spacing: 600 };
     p.wallSheathing = { ...p.wallSheathing, thickness: 12, short: 1250, long: 2500 };
     p.innerSheathing = { ...p.innerSheathing, enabled: false };
-    p.insulation = { ...p.insulation, thickness: 150, density: 30 };
+    p.insulation = { ...p.insulation, thickness: 150, roofThickness: 150, density: 30 };
     p.floor = { ...p.floor, joistThickness: 50, joistHeight: 200, insulationThickness: 150, deck: 'osb18' };
     p.foundation = { ...p.foundation, type: 'piles' };
     p.coating = { ...p.coating, type: 'metal', priceM2: 620 };
@@ -43,7 +43,7 @@ export function buildTiers(base: Project): TierVariant[] {
     p.roof = { ...p.roof, rafterThickness: 60, rafterHeight: 200, joistThickness: 60, joistHeight: 200, spacing: 600, slope: 30 };
     p.wallSheathing = { ...p.wallSheathing, thickness: 18, short: 1250, long: 2800 };
     p.innerSheathing = { ...p.innerSheathing, enabled: true, thickness: 12 };
-    p.insulation = { ...p.insulation, thickness: 200, density: 45 };
+    p.insulation = { ...p.insulation, thickness: 200, roofThickness: 200, density: 45 };
     p.floor = { ...p.floor, joistThickness: 60, joistHeight: 240, insulationThickness: 200, deck: 'osb22' };
     p.foundation = { ...p.foundation, type: 'usp' };
     p.coating = { ...p.coating, type: 'seam', priceM2: 1150 };

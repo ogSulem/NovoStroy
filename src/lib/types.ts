@@ -173,7 +173,14 @@ export interface Project {
   openings: Opening[];
   wallSheathing: SheathingConfig;
   innerSheathing: SheathingConfig;
-  insulation: { enabled: boolean; thickness: number; density: number };
+  insulation: {
+    enabled: boolean;
+    /** толщина утеплителя стен, мм */
+    thickness: number;
+    /** толщина утеплителя кровли, мм */
+    roofThickness: number;
+    density: number;
+  };
   roof: RoofConfig;
   prices: PriceConfig;
   floor: FloorConfig;
