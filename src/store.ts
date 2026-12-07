@@ -142,10 +142,14 @@ export const useStore = create<State>()(
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
         })),
 
+      // смена открытого документа: облачная привязка сбрасывается, иначе автосейв
+      // запишет локальный/чужой проект поверх облачного
       load: (project) =>
         set((state) => ({
           project: normalizeProject(structuredClone(project)),
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
+          openCloudId: null,
+          cloudRev: 0,
         })),
 
       pasteJson: (text) => {
@@ -267,7 +271,7 @@ export const useStore = create<State>()(
           const { project } = await cloud.get(id);
           if (!project.data) throw new Error('В проекте нет данных');
           get().load(project.data);
-          set({ openCloudId: id, cloudRev: project.rev, cloudBusy: false });
+          set({ openCloudId: get().user ? id : null, cloudRev: project.rev, cloudBusy: false });
           get().toast(`Открыт «${project.name}» из облака`, 'ok');
           return true;
         } catch (e) {
