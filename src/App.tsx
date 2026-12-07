@@ -76,6 +76,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // при смене раздела на телефоне возвращаемся к началу панели
+  useEffect(() => {
+    const shell = document.querySelector<HTMLElement>('.app-shell');
+    if (!shell || window.innerWidth > 767) return;
+    const stage = document.querySelector<HTMLElement>('.app-stage');
+    shell.scrollTo({ top: stage ? stage.offsetHeight - 8 : 0, behavior: 'smooth' });
+  }, [tab]);
+
   // офлайн-режим и установка на телефон
   useEffect(() => {
     if (!('serviceWorker' in navigator) || location.protocol === 'about:') return;

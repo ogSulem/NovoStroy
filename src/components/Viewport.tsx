@@ -163,15 +163,14 @@ export default function Viewport({ c }: { c: Computed }) {
         </div>
       </div>
 
-      {/* bottom stats */}
-      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2">
+      {/* bottom stats: на телефоне не мешаем модели — цифры есть в панели */}
+      <div className={clsx('pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2', isTouch && 'hidden')}>
         {[
           { k: 'Стоек', v: String(c.totals.studs) },
           { k: 'Деталей', v: String(c.totals.pieces) },
           { k: 'Доска', v: `${fmt(c.totals.volumeWithWaste, 2)} м³` },
           { k: 'Площадь', v: `${fmt(c.totals.floorArea, 1)} м²` },
         ]
-          .slice(0, isTouch ? 2 : 4)
           .map((s) => (
           <div key={s.k} className="glass rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5" style={{ borderColor: 'var(--border)' }}>
             <div className="lbl" style={{ fontSize: 8.5 }}>{s.k}</div>
