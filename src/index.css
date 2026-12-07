@@ -757,3 +757,10 @@ input.field:focus-visible {
 .field-with-icon {
   padding-left: 38px;
 }
+
+/* цены не переносятся по слогам: «293 259 ₽» всегда одной строкой,
+   даже если ширина карточки на телефоне меньше суммы */
+.tnum,
+.money {
+  white-space: nowrap;
+}
