@@ -192,6 +192,7 @@ export interface Computed {
     snow: number;
     snowGround: number;
     wind: number;
+    windPressure: number;
     rafterLoad: number;
     rafterStress: number;
     rafterAllow: number;
@@ -233,23 +234,99 @@ export interface Computed {
  * Fills in fields missing from older saved projects / shared links,
  * so the app never breaks on a partial config.
  */
-export function normalizeProject(p: Project) {
+export function normalizeProject(input: Project): Project {
   const base = DEFAULT_PROJECT;
-  if (!p.floor) p.floor = structuredClone(base.floor);
-  if (!p.foundation) p.foundation = structuredClone(base.foundation);
-  if (!p.thermal) p.thermal = structuredClone(base.thermal);
-  if (!p.loads) p.loads = structuredClone(base.loads);
-  if (!p.coating) p.coating = structuredClone(base.coating);
-  if (!p.branding) p.branding = structuredClone(base.branding);
+  const p: any = input && typeof input === 'object' ? input : {};
+  const num = (v: unknown, fallback: number, min: number, max: number) => {
+    const n = typeof v === 'number' ? v : Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+  for (const key of ['prices', 'floor', 'foundation', 'thermal', 'loads', 'coating', 'branding', 'house', 'board', 'roof', 'insulation', 'wallSheathing', 'innerSheathing'] as const) {
+    p[key] = { ...(base as any)[key], ...(p[key] && typeof p[key] === 'object' ? p[key] : {}) };
+  }
+  if (!Array.isArray(p.openings)) p.openings = structuredClone(base.openings);
   if (!Array.isArray(p.stockLengths) || !p.stockLengths.length) p.stockLengths = structuredClone(base.stockLengths);
-  p.prices = { ...base.prices, ...p.prices };
-  p.floor = { ...base.floor, ...p.floor };
-  p.foundation = { ...base.foundation, ...p.foundation };
-  p.thermal = { ...base.thermal, ...p.thermal };
-  p.loads = { ...base.loads, ...p.loads };
-  p.coating = { ...base.coating, ...p.coating };
-  p.branding = { ...base.branding, ...p.branding };
-  return p;
+  p.stockLengths = p.stockLengths
+    .map((v: unknown) => Math.round(num(v, 6000, 1200, 12000)))
+    .filter((v: number, i: number, a: number[]) => a.indexOf(v) === i)
+    .sort((a: number, b: number) => a - b);
+  if (!p.stockLengths.length) p.stockLengths = [6000];
+
+  const h = p.house;
+  h.lengthX = Math.round(num(h.lengthX, base.house.lengthX, 2000, 40000));
+  h.widthY = Math.round(num(h.widthY, base.house.widthY, 2000, 40000));
+  h.wallHeight = Math.round(num(h.wallHeight, base.house.wallHeight, 2000, 6000));
+  h.sectionsX = Math.round(num(h.sectionsX, base.house.sectionsX, 1, 200));
+  h.sectionsY = Math.round(num(h.sectionsY, base.house.sectionsY, 1, 200));
+
+  const b = p.board;
+  b.thickness = Math.round(num(b.thickness, base.board.thickness, 20, 100));
+  b.width = Math.round(num(b.width, base.board.width, 60, 400));
+  b.spacing = Math.round(num(b.spacing, base.board.spacing, 200, 1200));
+  b.stockLength = Math.round(num(b.stockLength, base.board.stockLength, 1200, 12000));
+  b.stagger = Boolean(b.stagger);
+  b.autoSpacing = Boolean(b.autoSpacing);
+
+  p.roof.slope = num(p.roof.slope, base.roof.slope, 0, 55);
+  p.roof.eaveOverhang = Math.round(num(p.roof.eaveOverhang, base.roof.eaveOverhang, 0, 1500));
+  p.roof.gableOverhang = Math.round(num(p.roof.gableOverhang, base.roof.gableOverhang, 0, 1500));
+  p.roof.rafterThickness = Math.round(num(p.roof.rafterThickness, base.roof.rafterThickness, 25, 100));
+  p.roof.joistThickness = Math.round(num(p.roof.joistThickness, base.roof.joistThickness, 25, 100));
+  p.roof.joistHeight = Math.round(num(p.roof.joistHeight, base.roof.joistHeight, 100, 400));
+  if (!['X', 'Y'].includes(p.roof.ridge)) p.roof.ridge = base.roof.ridge;
+  if (!['none', 'auto', 'always'].includes(p.roof.collars)) p.roof.collars = base.roof.collars;
+  p.roof.rafterHeight = Math.round(num(p.roof.rafterHeight, base.roof.rafterHeight, 100, 400));
+  p.roof.spacing = Math.round(num(p.roof.spacing, base.roof.spacing, 300, 1200));
+  p.insulation.thickness = Math.round(num(p.insulation.thickness, base.insulation.thickness, 50, 400));
+  p.thermal.lambda = num(p.thermal.lambda, base.thermal.lambda, 0.025, 0.06);
+  if (!REGIONS.some((r) => r.name === p.thermal.region)) p.thermal.region = base.thermal.region;
+  p.loads.snowRegion = Math.round(num(p.loads.snowRegion, base.loads.snowRegion, 1, 8));
+  p.loads.windRegion = Math.round(num(p.loads.windRegion, base.loads.windRegion, 1, 7));
+  for (const k of ['wallSheathing', 'innerSheathing'] as const) {
+    p[k].short = Math.round(num(p[k].short, base[k].short, 600, 3000));
+    p[k].long = Math.round(num(p[k].long, base[k].long, 600, 3000));
+    p[k].thickness = Math.round(num(p[k].thickness, base[k].thickness, 6, 40));
+    p[k].minPiece = Math.round(num(p[k].minPiece, base[k].minPiece, 100, 1500));
+    p[k].enabled = Boolean(p[k].enabled);
+    if (p[k].orientation !== 'horizontal') p[k].orientation = 'vertical';
+  }
+  // проёмы: валидная сетка (линия/секции) + размеры в пределах стены и высоты
+  const WALLS = ['A', 'B', 'C', 'D'];
+  p.openings = p.openings
+    .filter((o: any) => o && typeof o === 'object')
+    .map((o: any, i: number) => {
+      const wall = WALLS.includes(o.wall) ? o.wall : 'A';
+      const wallLen = wall === 'A' || wall === 'C' ? h.lengthX : h.widthY;
+      const sections = wall === 'A' || wall === 'C' ? h.sectionsX : h.sectionsY;
+      const spacing = wallLen / Math.max(1, sections);
+      const kind = ['window', 'door', 'gate'].includes(o.kind) ? o.kind : 'window';
+      let bays = Math.round(num(o.bays, 1, 1, Math.max(1, sections)));
+      let line = Math.round(num(o.line, 0, 0, Math.max(0, sections - bays)));
+      let width = Math.round(num(o.width, Math.min(1200, wallLen), 300, wallLen));
+      // если проём шире, чем занимает по сетке — расширяем число секций
+      if (width > bays * spacing + 1) bays = Math.max(1, Math.min(sections, Math.ceil(width / spacing)));
+      line = Math.min(line, Math.max(0, sections - bays));
+      width = Math.min(width, Math.round(bays * spacing));
+      const bottomRaw = kind === 'window' ? num(o.bottom, 900, 0, h.wallHeight - 400) : num(o.bottom, 0, 0, h.wallHeight - 600);
+      const topRaw = num(o.top, kind === 'window' ? 2200 : 2100, bottomRaw + 300, h.wallHeight - 100);
+      const bottom = Math.round(bottomRaw);
+      const top = Math.round(Math.max(bottom + 300, Math.min(topRaw, h.wallHeight - 100)));
+      return {
+        id: typeof o.id === 'string' && o.id ? o.id : `o${i + 1}-${Math.random().toString(36).slice(2, 7)}`,
+        wall,
+        kind,
+        line,
+        bays,
+        width,
+        bottom,
+        top,
+        header: Math.round(num(o.header, 0, 0, 400)),
+        supports: Math.round(num(o.supports, 1, 0, 3)),
+      };
+    });
+  if (p.coating && !['metal', 'seam', 'shingle', 'ondulin', 'none'].includes(p.coating.type)) p.coating.type = 'metal';
+  return p as Project;
 }
 
 export function computeProject(input: Project): Computed {
@@ -302,8 +379,9 @@ export function computeProject(input: Project): Computed {
     if (!cfg.enabled) return;
     const big = Math.max(cfg.short, cfg.long);
     const pieces: PackedPiece[] = [];
+    let runOffset = 0; // накопленный сдвиг стыков по периметру — перевязка на углах
     for (const f of frames) {
-      const raw = sheathingPieces(f, p.house.wallHeight, cfg);
+      const raw = sheathingPieces(f, p.house.wallHeight, cfg, { stagger: cfg.stagger, xOffset: runOffset });
       raw.forEach((r, i) => {
         const w = Math.min(Math.round(r.w), big);
         const h = Math.min(Math.round(r.h), big);
@@ -318,6 +396,7 @@ export function computeProject(input: Project): Computed {
           label: `${inner ? 'вн.' : 'нар.'} ${f.id}`,
         });
       });
+      runOffset += f.length;
     }
     const layout = pack2D(pieces, cfg.short, cfg.long);
     const area = (layout.sheets.length * cfg.short * cfg.long) / 1e6;
@@ -586,23 +665,25 @@ export function computeProject(input: Project): Computed {
     total: weightTotal,
   };
 
-  // ---------------- теплотехника (СП 50.13330)
+  // ---------------- теплотехника (СП 50.13330, табл. 3)
   const region = REGIONS.find((r) => r.name === p.thermal.region) ?? REGIONS[1];
-  const rWall =
-    p.wallSheathing.enabled ? p.wallSheathing.thickness / 1000 / 0.13 : 0.02 +
-    p.board.width / 1000 / 0.038 * 0.85 +
-    (p.innerSheathing.enabled ? p.innerSheathing.thickness / 1000 / 0.13 : 0) +
-    0.04 +
-    0.13;
-  const rw =
-    0.04 + // внутренняя поверхность
-    (p.innerSheathing.enabled ? p.innerSheathing.thickness / 1000 / 0.13 : 0) +
-    (p.insulation.thickness / 1000 / p.thermal.lambda) * 0.85 + // мостики холода
-    (p.board.width / 1000 / 0.15) * 0.1 + // доля стоек
-    (p.wallSheathing.enabled ? p.wallSheathing.thickness / 1000 / 0.13 : 0) +
-    0.13; // наружная поверхность
+  const gsop = region.gsop;
+  // R_req = a·ГСОП + b (жилые здания)
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const reqWall = r2(0.00035 * gsop + 1.4);
+  const reqRoof = r2(0.0005 * gsop + 2.2);
+  const reqFloor = r2(0.00045 * gsop + 1.9);
+
+  const rInner = 0.13; // внутренняя поверхность
+  const rOuter = 0.04; // наружная поверхность
+  const rInnerSheet = p.innerSheathing.enabled ? p.innerSheathing.thickness / 1000 / 0.13 : 0;
+  const rOuterSheet = p.wallSheathing.enabled ? p.wallSheathing.thickness / 1000 / 0.13 : 0;
+  const rIns = (p.insulation.thickness / 1000 / p.thermal.lambda) * 0.85; // мостики холода
+  const rStudsWall = (p.board.width / 1000 / 0.15) * 0.1;
+  const rWall = rInner + rInnerSheet + rIns + rStudsWall + rOuterSheet + rOuter;
+
   const rRoof =
-    0.04 +
+    rInner +
     (p.insulation.thickness / 1000 / p.thermal.lambda) * 0.85 +
     (p.roof.rafterHeight / 1000 / 0.15) * 0.12 +
     0.1;
@@ -611,31 +692,32 @@ export function computeProject(input: Project): Computed {
     (p.floor.insulationThickness / 1000 / p.thermal.lambda) +
     (p.floor.joistHeight / 1000 / 0.15) * 0.12 +
     0.1;
-  const reqWall = 3.08; // норматив для ГСОП 4800 (Москва/СПб)
-  const reqRoof = 4.95;
-  const reqFloor = 4.15;
+
   const thermal = {
-    wall: rw,
+    wall: rWall,
     roof: rRoof,
     floor: rFloor,
-    gsop: region.gsop,
-    dewpointMargin: rw - reqWall,
+    gsop,
+    dewpointMargin: rWall - reqWall,
     req: { wall: reqWall, roof: reqRoof, floor: reqFloor },
   };
-  void rWall;
 
   // ---------------- снег / ветер / прогибы
-  const snowPerRegion = [0.5, 0.8, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7];
-  const windPerRegion = [0.17, 0.23, 0.3, 0.38, 0.48, 0.6, 0.73];
+  // Sg по снеговым районам I…VIII, кПа (СП 20.13330.2016, табл. 10.1)
+  const snowPerRegion = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0];
+  // w0 по ветровым районам I…VII, кПа (табл. 11.1)
+  const windPerRegion = [0.23, 0.3, 0.38, 0.48, 0.6, 0.73, 0.85];
   const snowGround = snowPerRegion[Math.min(7, Math.max(0, p.loads.snowRegion - 1))] * 100; // кг/м²
   const roofAngleRad = (p.roof.slope * Math.PI) / 180;
-  const mu = p.roof.slope <= 25 ? 1 : p.roof.slope <= 60 ? (60 - p.roof.slope) / 35 : 0;
-  // снеговой мешок у перепада высот / у парапета: +30% для двускатной с ригелями
+  const mu = p.roof.slope <= 30 ? 1 : p.roof.slope <= 60 ? (60 - p.roof.slope) / 30 : 0;
+  // снеговой мешок у ендовы/перепада — поправка для пологих крыш
   const driftCoeff = p.roof.slope < 25 ? 1.25 : 1;
   const snowRoof = snowGround * mu * driftCoeff;
   const roofOwn = weights.roof / Math.max(1, rg.area / 1e6);
   const roofWeight = roofOwn + snowRoof;
-  const wind = windPerRegion[Math.min(6, Math.max(0, p.loads.windRegion - 1))] * 100;
+  const windPressure = windPerRegion[Math.min(6, Math.max(0, p.loads.windRegion - 1))] * 100; // кг/м²
+  // ветровое давление на фасад с аэродинамическим коэффициентом ~0.8
+  const wind = windPressure * 0.8;
 
   // стропило: равномерная нагрузка на погонный метр
   // Проектировочный пролёт стропила — от обвязки до конька без свеса
@@ -672,6 +754,7 @@ export function computeProject(input: Project): Computed {
     snowRoof,
     roofWeight,
     wind,
+    windPressure,
     rafterLoad,
     rafterStress,
     rafterAllow,
@@ -750,6 +833,7 @@ export function computeProject(input: Project): Computed {
       joistAllow: loads.joistAllow,
       joistDeflection: loads.joistDeflection,
       joistLimit: loads.joistLimit,
+      windPressure: loads.windPressure,
       raftersOk: loads.rafterStress <= loads.rafterAllow && loads.deflection <= loads.deflectionLimit,
       joistsOk: loads.joistStress <= loads.joistAllow && loads.joistDeflection <= loads.joistLimit,
     },
@@ -791,9 +875,15 @@ function roleLabel(kind: string, s: { thickness: number; width: number }) {
     case 'rafter':
       return 'стропило';
     case 'joist':
-      return 'балка';
+      return 'балка / лага';
     case 'ridge':
       return 'конёк';
+    case 'rim':
+      return 'обвязка пола';
+    case 'beam':
+      return 'прогон';
+    case 'block':
+      return 'блок';
     case 'collar':
       return 'ригель';
     default:

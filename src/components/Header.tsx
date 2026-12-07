@@ -8,6 +8,7 @@ import {
   Moon,
   Printer,
   Redo2,
+  MoreVertical,
   RotateCcw,
   Save,
   Search,
@@ -15,6 +16,7 @@ import {
   Sparkles,
   Sun,
   Undo2,
+  X,
 } from 'lucide-react';
 import { useStore } from '../store';
 import type { Project } from '../lib/types';
@@ -39,6 +41,7 @@ export function Header({
   const [copied, setCopied] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [mac, setMac] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   useEffect(() => {
     setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
@@ -68,7 +71,7 @@ export function Header({
 
   return (
     <header
-      className="no-print relative z-20 flex h-14 shrink-0 items-center gap-2 border-b px-2.5 sm:px-3.5"
+      className="no-print relative z-20 flex h-14 shrink-0 items-center gap-2 border-b px-2 sm:px-3.5"
       style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 78%, transparent)', backdropFilter: 'blur(20px)' }}
     >
       <button
@@ -98,7 +101,7 @@ export function Header({
       <div className="mx-0.5 hidden h-6 w-px lg:block" style={{ background: 'var(--border)' }} />
 
       <input
-        className="min-w-0 max-w-[300px] flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13px] font-bold outline-none transition-colors focus:border-[var(--border-strong)] focus:bg-[var(--panel-2)]"
+        className="hidden min-w-0 max-w-[300px] flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13px] font-bold outline-none transition-colors focus:border-[var(--border-strong)] focus:bg-[var(--panel-2)] sm:block"
         value={project.name}
         onChange={(e) => setProject((p) => void (p.name = e.target.value))}
         aria-label="Название проекта"
@@ -109,6 +112,12 @@ export function Header({
           <Sparkles size={13} style={{ color: 'var(--accent)' }} />
           <span className="lbl" style={{ fontSize: 9 }}>Смета</span>
           <span className="tnum text-[12.5px] font-extrabold">{money(computedTotal)}</span>
+        </div>
+
+        {/* compact смета для телефона */}
+        <div className="mr-0.5 flex items-center gap-1.5 rounded-xl border px-2 py-1 xl:hidden" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
+          <Sparkles size={12} style={{ color: 'var(--accent)' }} />
+          <span className="tnum text-[11.5px] font-extrabold">{money(computedTotal)}</span>
         </div>
 
         <div className="hidden items-center gap-0.5 rounded-xl border p-0.5 sm:flex" style={{ borderColor: 'var(--border)' }}>
@@ -136,12 +145,13 @@ export function Header({
         </button>
 
         <button
-          className="btn btn-sm"
+          className="btn btn-sm hidden sm:inline-flex"
           onClick={() => {
             saveCurrent();
             setSavedFlash(true);
           }}
           title={`Сохранить (${mac ? '⌘S' : 'Ctrl+S'})`}
+          aria-label="Сохранить проект"
         >
           {savedFlash ? <Check size={15} /> : <Save size={15} />}
           <span className="hidden md:inline">{savedFlash ? 'Сохранено' : 'Сохранить'}</span>
@@ -155,7 +165,7 @@ export function Header({
           <Printer size={15} />
         </button>
 
-        <button className="btn btn-primary btn-sm" onClick={onExport}>
+        <button className="btn btn-primary btn-sm" onClick={onExport} aria-label="Экспорт проекта">
           <Download size={15} />
           <span className="hidden sm:inline">Экспорт</span>
         </button>
@@ -164,11 +174,82 @@ export function Header({
           className="btn btn-sm"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           title="Сменить тему"
+          aria-label="Сменить тему"
           style={{ paddingInline: 9 }}
         >
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
         </button>
+
+        {/* на телефоне всё «редкое» прячем в меню */}
+        <button
+          className="btn btn-sm sm:hidden"
+          onClick={() => setMenu(true)}
+          title="Ещё"
+          aria-label="Дополнительные действия"
+          style={{ paddingInline: 9 }}
+        >
+          <MoreVertical size={16} />
+        </button>
       </div>
+
+      {menu && (
+        <div
+          className="fixed inset-0 z-[70] sm:hidden"
+          style={{ background: 'rgba(8,6,16,.6)', backdropFilter: 'blur(4px)' }}
+          onClick={() => setMenu(false)}
+          role="dialog"
+          aria-label="Действия с проектом"
+        >
+          <div
+            className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t p-4 pb-[calc(18px+env(safe-area-inset-bottom,0px))]"
+            style={{ background: 'var(--bg-soft)', borderColor: 'var(--border)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="min-w-0">
+                <h2 className="truncate text-[15px] font-extrabold tracking-tight">{project.name || 'Без названия'}</h2>
+                <p className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
+                  {project.client || 'Заказчик не указан'}
+                </p>
+              </div>
+              <button className="btn btn-ghost btn-sm !p-2" onClick={() => setMenu(false)} aria-label="Закрыть">
+                <X size={16} />
+              </button>
+            </div>
+            <input
+              className="field mb-2"
+              value={project.name}
+              onChange={(e) => setProject((p) => void (p.name = e.target.value))}
+              aria-label="Название проекта"
+              placeholder="Название проекта"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { icon: <Save size={15} />, label: savedFlash ? 'Сохранено' : 'Сохранить', run: () => { saveCurrent(); setSavedFlash(true); } },
+                { icon: <FolderOpen size={15} />, label: 'Мои проекты', run: onGallery },
+                { icon: <Search size={15} />, label: 'Команды', run: onPalette },
+                { icon: <Share2 size={15} />, label: copied ? 'Ссылка ок' : 'Ссылка', run: () => void copyLink() },
+                { icon: <Printer size={15} />, label: 'Печать / PDF', run: onPrint },
+                { icon: <Undo2 size={15} />, label: 'Отменить', run: undo },
+                { icon: <Redo2 size={15} />, label: 'Повторить', run: redo },
+                { icon: <RotateCcw size={15} />, label: 'Сбросить', run: reset },
+              ].map((a) => (
+                <button
+                  key={a.label}
+                  className="btn justify-start"
+                  onClick={() => {
+                    setMenu(false);
+                    a.run();
+                  }}
+                >
+                  {a.icon}
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

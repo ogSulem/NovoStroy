@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import {
   OrbitControls,
@@ -13,6 +13,19 @@ import type { Member, Project, WallId } from '../lib/types';
 import { roofGeometry } from '../lib/geometry';
 
 const S = 0.001; // mm -> m
+
+/** Отступ осей: на телефоне компактнее, чтобы не перекрывать модель. */
+function useGizmoMargin() {
+  const [gizmo, setGizmo] = useState(76);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const apply = () => setGizmo(mq.matches ? 26 : 76);
+    apply();
+    mq.addEventListener?.('change', apply);
+    return () => mq.removeEventListener?.('change', apply);
+  }, []);
+  return gizmo;
+}
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
@@ -234,6 +247,7 @@ function Scene({
   showRoofSkin,
   showDimensions,
   autoRotate,
+  gizmo,
 }: {
   project: Project;
   members: Member[];
@@ -243,6 +257,7 @@ function Scene({
   showRoofSkin: boolean;
   showDimensions: boolean;
   autoRotate: boolean;
+  gizmo: number;
 }) {
   const { house, roof, wallSheathing } = project;
   const isDark = theme === 'dark';
@@ -443,10 +458,11 @@ function Scene({
         autoRotate={autoRotate}
         autoRotateSpeed={0.9}
         target={[0, 1.2, 0]}
+        touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         enableDamping
         dampingFactor={0.08}
       />
-      <GizmoHelper alignment="bottom-right" margin={[76, 76]}>
+      <GizmoHelper alignment="bottom-right" margin={[gizmo, gizmo]}>
         <GizmoViewport
           axisColors={['#ff6b9d', '#4ade9b', '#8f52ff']}
           labelColor={theme === 'dark' ? '#e9e3ff' : '#2a1b4d'}
@@ -479,12 +495,14 @@ export default function HouseModel({
   className?: string;
 }) {
   const diag = Math.max(project.house.lengthX, project.house.widthY) * 0.001;
+  const gizmo = useGizmoMargin();
   const cam: [number, number, number] = [diag * 1.15, diag * 0.82, diag * 1.3];
   return (
     <div className={className} style={{ width: '100%', height: '100%' }}>
       <Canvas
         shadows
         dpr={[1, 2]}
+        resize={{ debounce: { scroll: 50, resize: 120 } }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         camera={{ position: cam, fov: 38, near: 0.1, far: 200 }}
       >
@@ -498,6 +516,7 @@ export default function HouseModel({
             showRoofSkin={showRoofSkin}
             showDimensions={showDimensions}
             autoRotate={autoRotate}
+            gizmo={gizmo}
           />
         </Suspense>
       </Canvas>

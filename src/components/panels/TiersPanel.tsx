@@ -2,48 +2,14 @@ import { useMemo } from 'react';
 import { ArrowRight, Check, Layers, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { useStore } from '../../store';
 import { Card } from '../ui';
-import { computeProject, type Computed } from '../../lib/calc';
-import type { Project, TierVariant } from '../../lib/types';
+import type { Computed } from '../../lib/calc';
+import type { Project } from '../../lib/types';
+import { buildTiers } from '../../lib/tiers';
 import { fmt, money } from '../../lib/cut';
 
-/** Три готовых сценария: эконом, стандарт, премиум — в один клик. */
-export function buildTiers(base: Project): TierVariant[] {
-  const make = (mut: (p: Project) => void, id: string, name: string, note: string) => {
-    const p = structuredClone(base);
-    mut(p);
-    const c = computeProject(p);
-    return { id, name, note, total: c.cost.total, perM2: c.cost.perM2, volume: c.totals.volumeWithWaste, sheets: c.totals.sheets, delta: 0, config: p };
-  };
+export { buildTiers };
 
-  const econ = make((p) => {
-    p.board = { ...p.board, thickness: 50, width: 150, spacing: 600, autoSpacing: false };
-    p.roof = { ...p.roof, rafterThickness: 50, rafterHeight: 150, joistThickness: 50, joistHeight: 150, spacing: 600 };
-    p.wallSheathing = { ...p.wallSheathing, thickness: 12, short: 1250, long: 2500 };
-    p.innerSheathing = { ...p.innerSheathing, enabled: false };
-    p.insulation = { ...p.insulation, thickness: 150, density: 30 };
-    p.floor = { ...p.floor, joistThickness: 50, joistHeight: 200, insulationThickness: 150, deck: 'osb18' };
-    p.foundation = { ...p.foundation, type: 'piles' };
-    p.coating = { ...p.coating, type: 'metal', priceM2: 620 };
-    p.prices = { ...p.prices, laborM2: 3400, marginPct: 10 };
-  }, 'econ', 'Эконом', 'Тоньше каркас, без внутренней обшивки, простая кровля');
-
-  const std = make(() => {}, 'std', 'Стандарт', 'Текущая конфигурация проекта');
-
-  const prem = make((p) => {
-    p.board = { ...p.board, thickness: 60, width: 200, spacing: 600, autoSpacing: false };
-    p.roof = { ...p.roof, rafterThickness: 60, rafterHeight: 200, joistThickness: 60, joistHeight: 200, spacing: 600, slope: 30 };
-    p.wallSheathing = { ...p.wallSheathing, thickness: 18, short: 1250, long: 2800 };
-    p.innerSheathing = { ...p.innerSheathing, enabled: true, thickness: 12 };
-    p.insulation = { ...p.insulation, thickness: 200, density: 45 };
-    p.floor = { ...p.floor, joistThickness: 60, joistHeight: 240, insulationThickness: 200, deck: 'osb22' };
-    p.foundation = { ...p.foundation, type: 'usp' };
-    p.coating = { ...p.coating, type: 'seam', priceM2: 1150 };
-    p.prices = { ...p.prices, laborM2: 5200, marginPct: 14 };
-  }, 'prem', 'Премиум', 'Тёплый каркас 200 мм, УШП, фальцевая кровля');
-
-  return [econ, std, prem].map((v) => ({ ...v, delta: v.total - std.total }));
-}
-
+/** Сравнение трёх сценариев: цена, тепло и прочность рядом. */
 export default function TiersPanel({ c }: { c: Computed }) {
   const { project, load, toast } = useStore();
   const tiers = useMemo(() => buildTiers(project), [project]);
@@ -78,6 +44,19 @@ export default function TiersPanel({ c }: { c: Computed }) {
                     <div className="text-[10px]" style={{ color: 'var(--text-mute)' }}>{money(t.perM2)} / м²</div>
                   </div>
                 </div>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  {[
+                    { k: 'R стены', v: fmt(t.rWall, 2), bad: t.rWall < c.thermal.req.wall, hint: 'норма ' + fmt(c.thermal.req.wall, 2) },
+                    { k: 'Прогиб лаг', v: `${fmt(t.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)}`, bad: !t.ok },
+                    { k: 'Стоек', v: String(t.studs), bad: false },
+                  ].map((x) => (
+                    <div key={x.k} className="rounded-lg px-2 py-1" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)' }}>
+                      <div className="lbl" style={{ fontSize: 8.5 }}>{x.k}</div>
+                      <div className="tnum text-[11px] font-extrabold" style={{ color: x.bad ? 'var(--warn)' : 'var(--text)' }}>{x.v}</div>
+                      {x.hint && <div className="text-[8.5px]" style={{ color: 'var(--text-mute)' }}>{x.hint}</div>}
+                    </div>
+                  ))}
+                </div>
                 <div className="mt-2 flex items-center justify-between">
                   <div className="flex items-center gap-2 text-[10px] font-semibold" style={{ color: 'var(--text-dim)' }}>
                     <span>{fmt(t.volume, 2)} м³</span>
@@ -108,6 +87,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
       </Card>
 
       <Card title="Что меняется" icon={<Layers size={15} />}>
+        <div className="table-scroll">
         <table className="w-full text-[11px]">
           <thead>
             <tr style={{ color: 'var(--text-mute)' }}>
@@ -125,7 +105,11 @@ export default function TiersPanel({ c }: { c: Computed }) {
               ['Обшивка', (p: Project) => `${p.wallSheathing.thickness} мм`],
               ['Стропило', (p: Project) => `${p.roof.rafterThickness}×${p.roof.rafterHeight}`],
               ['Пол', (p: Project) => `${p.floor.joistThickness}×${p.floor.joistHeight}`],
-              ['Кровля', (p: Project) => (p.coating.type === 'seam' ? 'фальц' : p.coating.type === 'metal' ? 'металл' : 'прочее')],
+              ['Кровля', (p: Project) => (p.coating.type === 'seam' ? 'фальц' : p.coating.type === 'metal' ? 'металл' : p.coating.type === 'shingle' ? 'черепица' : 'нет')],
+              ['Шаг стропил', (p: Project) => `${p.roof.spacing} мм`],
+              ['Уклон', (p: Project) => `${p.roof.slope}°`],
+              ['Фундамент', (p: Project) => ({ usp: 'УШП', strip: 'лента', piles: 'сваи', screw: 'винтовые', none: 'нет' }[p.foundation.type as string] ?? p.foundation.type)],
+              ['Наценка', (p: Project) => `${p.prices.marginPct}%`],
             ].map(([label, fn]) => (
               <tr key={label as string} className="border-t" style={{ borderColor: 'var(--border)' }}>
                 <td className="py-1 font-semibold" style={{ color: 'var(--text-dim)' }}>{label as string}</td>
@@ -136,6 +120,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
             ))}
           </tbody>
         </table>
+        </div>
       </Card>
     </div>
   );

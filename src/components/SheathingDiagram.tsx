@@ -1,40 +1,36 @@
+import { sheathingPieces } from '../lib/geometry';
 import type { WallFrame } from '../lib/geometry';
 import type { SheathingConfig } from '../lib/types';
 
 const COLORS = ['#a880ff', '#8f52ff', '#7c2ef5', '#6a1dda', '#9d7ff0'];
 
-/** Схема раскладки листов по одной стене — то, что видит монтажник. */
+/**
+ * Схема раскладки листов по одной стене — то, что видит монтажник.
+ * Куски берутся из того же расчёта, что и раскрой, поэтому цифры совпадают со сметой.
+ */
 export default function SheathingDiagram({
   frame,
   height,
   cfg,
+  xOffset = 0,
 }: {
   frame: WallFrame;
   height: number;
   cfg: SheathingConfig;
+  xOffset?: number;
 }) {
-  const vertical = cfg.orientation === 'vertical';
-  const colW = Math.min(vertical ? cfg.short : cfg.long, frame.length);
-  const rowH = Math.min(vertical ? cfg.long : cfg.short, height);
-  const cols = Math.max(1, Math.ceil(frame.length / colW - 1e-6));
-  const rows = Math.max(1, Math.ceil(height / rowH - 1e-6));
   const pad = 300;
-  const fs = frame.length / 14;
-
-  const cuts = new Set<number>();
-  for (let c = 1; c < cols; c++) cuts.add(c * colW);
-  for (const o of frame.openRects) {
-    cuts.add(o.x);
-    cuts.add(o.x + o.w);
-  }
-
-  let n = 0;
+  const fs = frame.length / 16;
+  const pieces = sheathingPieces(frame, height, cfg, { stagger: cfg.stagger, xOffset });
+  const whole = pieces.filter((p) => !p.split).length;
 
   return (
     <svg
-      viewBox={`${-pad} ${-pad} ${frame.length + pad * 2} ${height + pad * 2 + 220}`}
+      viewBox={`${-pad} ${-pad} ${frame.length + pad * 2} ${height + pad * 2 + 260}`}
       className="w-full"
       preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label={`Раскладка обшивки, стена ${frame.id}: ${pieces.length} кусков`}
     >
       <defs>
         <clipPath id={`wc-${frame.id}`}>
@@ -44,46 +40,36 @@ export default function SheathingDiagram({
 
       <g clipPath={`url(#wc-${frame.id})`}>
         <rect x={0} y={0} width={frame.length} height={height} fill="var(--panel-2)" />
-        {Array.from({ length: rows }, (_, r) =>
-          Array.from({ length: cols }, (_, col) => {
-            const x = col * colW;
-            const y = r * rowH;
-            const w = Math.min(colW, frame.length - x);
-            const h = Math.min(rowH, height - y);
-            n++;
-            return (
-              <g key={`s${col}-${r}`}>
-                <rect
-                  x={x + 3}
-                  y={y + 3}
-                  width={w - 6}
-                  height={h - 6}
-                  fill={COLORS[(col + r) % COLORS.length]}
-                  opacity={0.3}
-                  stroke={COLORS[(col + r) % COLORS.length]}
-                  strokeWidth={4}
-                />
-                <text
-                  x={x + w / 2}
-                  y={y + h / 2}
-                  textAnchor="middle"
-                  fontSize={Math.min(fs * 0.55, w / 4, h / 4)}
-                  fontWeight={800}
-                  fill="var(--text)"
-                  opacity={0.75}
-                >
-                  {n}
-                </text>
-              </g>
-            );
-          }),
-        )}
 
-        {[...cuts].map((x, i) => (
-          <line key={`v${i}`} x1={x} y1={0} x2={x} y2={height} stroke="var(--accent)" strokeWidth={5} opacity={0.8} />
-        ))}
-
-        {[]}
+        {pieces.map((p, i) => {
+          const color = COLORS[i % COLORS.length];
+          return (
+            <g key={`p${i}`}>
+              <rect
+                x={p.x + 3}
+                y={height - p.z - p.h + 3}
+                width={Math.max(4, p.w - 6)}
+                height={Math.max(4, p.h - 6)}
+                fill={color}
+                opacity={0.26}
+                stroke={color}
+                strokeWidth={4}
+              />
+              <text
+                x={p.x + p.w / 2}
+                y={height - p.z - p.h / 2}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontSize={Math.min(fs * 0.6, p.w / 4, p.h / 4)}
+                fontWeight={800}
+                fill="var(--text)"
+                opacity={0.78}
+              >
+                {i + 1}
+              </text>
+            </g>
+          );
+        })}
 
         {frame.openRects.map((o, i) => (
           <g key={`o${i}`}>
@@ -101,7 +87,7 @@ export default function SheathingDiagram({
           </g>
         ))}
 
-        {Array.from({ length: Math.min(48, frame.sections + 1) }, (_, i) => (
+        {Array.from({ length: Math.min(60, frame.sections + 1) }, (_, i) => (
           <line
             key={`g${i}`}
             x1={(i * frame.length) / frame.sections}
@@ -116,25 +102,12 @@ export default function SheathingDiagram({
         ))}
       </g>
 
-      <text
-        x={frame.length / 2}
-        y={height + fs * 1.5}
-        textAnchor="middle"
-        fontSize={fs * 0.8}
-        fontWeight={800}
-        fill="var(--accent)"
-      >
-        Стена {frame.id} · {cols} × {rows} = {cols * rows} листов
+      <text x={frame.length / 2} y={height + fs * 1.6} textAnchor="middle" fontSize={fs * 0.8} fontWeight={800} fill="var(--accent)">
+        Стена {frame.id} · {pieces.length} кусков, из них целых {whole}
       </text>
-      <text
-        x={frame.length / 2}
-        y={height + fs * 2.4}
-        textAnchor="middle"
-        fontSize={fs * 0.55}
-        fontWeight={600}
-        fill="var(--text-mute)"
-      >
+      <text x={frame.length / 2} y={height + fs * 2.5} textAnchor="middle" fontSize={fs * 0.55} fontWeight={600} fill="var(--text-mute)">
         {frame.length} мм · лист {cfg.short}×{cfg.long} {cfg.orientation === 'vertical' ? 'вертикально' : 'горизонтально'}
+        {cfg.stagger ? ' · вразбежку' : ''}
       </text>
     </svg>
   );

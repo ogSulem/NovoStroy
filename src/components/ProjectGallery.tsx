@@ -27,13 +27,19 @@ export default function ProjectGallery({ open, onClose }: { open: boolean; onClo
 
   return (
     <div
-      className="no-print fixed inset-0 z-[55] grid place-items-center p-4"
+      className="no-print fixed inset-0 z-[55] flex items-end justify-center p-0 sm:grid sm:place-items-center sm:p-4"
       style={{ background: 'rgba(8,6,16,.6)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
     >
       <div
-        className="flex max-h-[82vh] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl"
-        style={{ background: 'var(--panel-solid)', border: '1px solid var(--border-strong)', boxShadow: '0 40px 90px -30px rgba(0,0,0,.8)' }}
+        className="flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"
+        style={{
+          background: 'var(--panel-solid)',
+          border: '1px solid var(--border-strong)',
+          boxShadow: '0 40px 90px -30px rgba(0,0,0,.8)',
+          maxHeight: '88dvh',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b px-4 py-3.5" style={{ borderColor: 'var(--border)' }}>

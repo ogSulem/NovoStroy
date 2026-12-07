@@ -14,7 +14,12 @@ export default function AuditPanel({ project, c }: { project: Project; c: Comput
 
   return (
     <div className="card overflow-hidden">
-      <button className="flex w-full items-center gap-3 px-3.5 py-3 text-left" onClick={() => setOpen(!open)}>
+      <button
+        className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label="Инженерный аудит"
+      >
         <span
           className="grid h-9 w-9 place-items-center rounded-xl"
           style={{ background: warn ? 'color-mix(in oklab, var(--warn) 16%, transparent)' : 'color-mix(in oklab, var(--good) 16%, transparent)', color: tone }}

@@ -2,6 +2,8 @@ import type { Computed } from './calc';
 import type { Project } from './types';
 import { fmt, money } from './cut';
 import { roofGeometry, autoHeader, openingRect } from './geometry';
+import { audit } from './audit';
+import { buildTiers } from './tiers';
 
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string));
 
@@ -52,24 +54,44 @@ export function buildReportHtml(p: Project, c: Computed): string {
     .join('');
 
   const B = p.branding;
+  const issues = audit(p, c);
+  const warnCount = issues.filter((i) => i.level === 'error' || i.level === 'warn').length;
+  const checks = issues
+    .map(
+      (i) =>
+        `<tr><td style="white-space:nowrap"><b style="color:${
+          i.level === 'error' ? '#d63a58' : i.level === 'warn' ? '#c47a10' : i.level === 'info' ? '#5f5580' : '#12a06b'
+        }">${
+          i.level === 'error' ? 'ОШИБКА' : i.level === 'warn' ? 'ВНИМАНИЕ' : i.level === 'info' ? 'СОВЕТ' : 'ОК'
+        }</b></td><td><b>${esc(i.title)}</b><span class="dim">${esc(i.detail)}</span>${
+          i.fix ? `<span class="dim" style="color:#6a1dda">Что делать: ${esc(i.fix)}</span>` : ''
+        }</td></tr>`,
+    )
+    .join('');
+  const budgetLine =
+    p.prices.budget > 0
+      ? `<div class="kpi"><span>Бюджет заказчика</span><b>${money(p.prices.budget)}</b><span class="dim">${
+          c.cost.total > p.prices.budget
+            ? `перерасход ${Math.round(((c.cost.total - p.prices.budget) / p.prices.budget) * 100)}%`
+            : `запас ${Math.round(((p.prices.budget - c.cost.total) / p.prices.budget) * 100)}%`
+        }</span></div>`
+      : '';
   const physRows = `
     <div class="kpis">
       <div class="kpi"><span>Стена R</span><b>${fmt(c.thermal.rWall, 2)} м²·К/Вт</b></div>
       <div class="kpi"><span>Кровля R</span><b>${fmt(c.thermal.rRoof, 2)}</b></div>
       <div class="kpi"><span>Пол R</span><b>${fmt(c.thermal.rFloor, 2)}</b></div>
+      <div class="kpi"><span>Норма стены (${esc(p.thermal.region)})</span><b>${fmt(c.thermal.req.wall, 2)}</b></div>
       <div class="kpi"><span>Вес</span><b>${fmt(c.totals.weight / 1000, 2)} т</b></div>
     </div>
     <p class="dim" style="margin-top:6px">
-      Снег на кровле ${fmt(c.loads.snow, 0)} кг/м² · ветер ${fmt(c.loads.wind, 0)} кг/м² ·
+      Снег на кровле ${fmt(c.loads.snow, 0)} кг/м² (на земле ${fmt(c.loads.snowGround, 0)}) ·
+      ветер ${fmt(c.loads.wind, 0)} кг/м² (давление ${fmt(c.loads.windPressure, 0)}) ·
       стропило: ${fmt(c.loads.rafterStress, 1)} МПа при допускаемых ${c.loads.rafterAllow} МПа,
       прогиб ${fmt(c.loads.deflection, 1)} / ${fmt(c.loads.deflectionLimit, 1)} мм ·
       лага: ${fmt(c.loads.joistStress, 1)} МПа, прогиб ${fmt(c.loads.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)} мм.
     </p>`;
-  const tiers = [
-    ['Эконом', c.cost.total * 0.86],
-    ['Стандарт', c.cost.total],
-    ['Премиум', c.cost.total * 1.24],
-  ];
+  const tiers = buildTiers(p).map((t) => [t.name, t.total, t.rWall] as const);
 
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
@@ -128,10 +150,14 @@ export function buildReportHtml(p: Project, c: Computed): string {
   <div class="kpi"><span>Листов</span><b>${c.totals.sheets} шт</b></div>
   <div class="kpi"><span>Кровля</span><b>${fmt(c.totals.roofArea, 1)} м²</b></div>
 </div>
+${budgetLine ? `<div class="kpis">${budgetLine}</div>` : ''}
 
 <h2>Проёмы</h2>
 <table><thead><tr><th>Стена</th><th>Тип</th><th class="r">Линии</th><th class="r">Размер</th><th class="r">Низ</th><th class="r">Перемычка</th></tr></thead>
 <tbody>${openings}</tbody></table>
+
+<h2>Проверки инженера ${warnCount ? `— ${warnCount} замечаний` : '— всё сходится'}</h2>
+<table><tbody>${checks}</tbody></table>
 
 <h2>Спецификация материалов</h2>
 <table><thead><tr><th>Материал</th><th class="r">Купить</th><th class="r">Деталей</th><th class="r">Сумма</th></tr></thead>
@@ -142,11 +168,11 @@ export function buildReportHtml(p: Project, c: Computed): string {
 ${cuts}
 
 <h2>Три варианта бюджета</h2>
-<table><thead><tr><th>Вариант</th><th class="r">Итого</th><th class="r">За м²</th></tr></thead><tbody>
+<table><thead><tr><th>Вариант</th><th class="r">Итого</th><th class="r">За м²</th><th class="r">R стены</th><th class="r">Норма</th></tr></thead><tbody>
 ${tiers
   .map(
-    ([name, val]) =>
-      `<tr><td>${name}</td><td class="r">${money(val as number)}</td><td class="r">${money((val as number) / Math.max(1, c.totals.floorArea))}</td></tr>`,
+    ([name, val, rw]) =>
+      `<tr><td>${esc(name)}</td><td class="r">${money(val)}</td><td class="r">${money(val / Math.max(1, c.totals.floorArea))}</td><td class="r">${fmt(rw, 2)}</td><td class="r" style="color:${rw < c.thermal.req.wall ? '#d63a58' : '#12a06b'}">${fmt(c.thermal.req.wall, 2)}</td></tr>`,
   )
   .join('')}
 </tbody></table>
@@ -188,6 +214,21 @@ export function toCsv(p: Project, c: Computed) {
   for (const m of c.materials) {
     lines.push(`${m.label};${m.size};${m.qty};${m.unit};${m.pieces};${Math.round(m.sum)}`);
   }
+  lines.push('');
+  lines.push('Проёмы;Стена;Тип;Линии;Ширина;Высота;Низ;Перемычка');
+  for (const o of p.openings) {
+  const f = c.frames.find((x) => x.id === o.wall);
+  if (!f) continue;
+  const r = openingRect(o, f);
+  const header = o.header > 0 ? o.header : autoHeader(r.w);
+  lines.push(`;${o.wall};${o.kind};${o.line}-${o.line + o.bays};${Math.round(r.w)};${Math.round(r.h)};${Math.round(r.z)};${header}`);
+  }
+  lines.push('');
+  lines.push('Проверка;Уровень;Описание');
+  for (const i of audit(p, c)) lines.push(`${i.title};${i.level};${i.detail.replace(/;/g, ',')}`);
+  lines.push('');
+  lines.push(`Пиломатериал, м³;${c.totals.volumeWithWaste.toFixed(2)}`);
+  lines.push(`Вес, т;${(c.totals.weight / 1000).toFixed(2)}`);
   lines.push('');
   lines.push(`Итого;${Math.round(c.cost.total)}`);
   return '\uFEFF' + lines.join('\n');

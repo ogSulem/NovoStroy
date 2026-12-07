@@ -3,7 +3,7 @@ import { Download, FileJson, FileSpreadsheet, FileText, X, Box } from 'lucide-re
 import { useStore, type TabId } from './store';
 import { computeProject } from './lib/calc';
 import { Header } from './components/Header';
-import Tabs from './components/Tabs';
+import Tabs, { TABS } from './components/Tabs';
 import Viewport from './components/Viewport';
 import HousePanel from './components/panels/HousePanel';
 import WallsPanel from './components/panels/WallsPanel';
@@ -21,8 +21,9 @@ import ProjectGallery from './components/ProjectGallery';
 import Toasts from './components/Toasts';
 import Hints from './components/Hints';
 import StatusBar from './components/StatusBar';
+import MobileNav from './components/MobileNav';
 import { buildReportHtml, downloadBlob, toCsv, toJson } from './lib/report';
-import { exportGlb } from './lib/glb';
+import type { exportGlb as ExportGlbFn } from './lib/glb';
 import AuditPanel from './components/AuditPanel';
 import type { Project } from './lib/types';
 import Welcome from './components/Welcome';
@@ -41,7 +42,7 @@ function loadFromHash(): Project | null {
 export default function App() {
   const { project, theme, tab, setTab, load, undo, redo } = useStore();
   const [exportOpen, setExportOpen] = useState(false);
-  const [mobile, setMobile] = useState(false);
+  const [stageCollapsed, setStageCollapsed] = useState(false);
   const [started, setStarted] = useState(false);
   const [palette, setPalette] = useState(false);
   const [gallery, setGallery] = useState(false);
@@ -73,6 +74,15 @@ export default function App() {
     }
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // офлайн-режим и установка на телефон
+  useEffect(() => {
+    if (!('serviceWorker' in navigator) || location.protocol === 'about:') return;
+    const t = setTimeout(() => {
+      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
+    }, 2500);
+    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
@@ -170,14 +180,14 @@ export default function App() {
 
   if (!started) {
     return (
-      <div className="relative h-full">
+      <div className="relative h-full" style={{ height: '100dvh' }}>
         <Welcome onStart={start} />
       </div>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col" style={{ height: '100dvh' }}>
       <Header
         computedTotal={c.cost.total}
         onExport={() => setExportOpen(true)}
@@ -236,8 +246,20 @@ export default function App() {
         </aside>
 
         {/* 3D stage */}
-        <main className="app-stage relative min-w-0 flex-1">
+        <main className="app-stage relative min-w-0 flex-1" data-collapsed={stageCollapsed}>
           <Viewport c={c} />
+          <button
+            className="stage-handle no-print absolute bottom-1 left-1/2 z-20 -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold"
+            style={{ background: 'var(--panel-2)', border: '1px solid var(--border)', color: 'var(--text-dim)' }}
+            onClick={() => setStageCollapsed((v) => !v)}
+            aria-label={stageCollapsed ? 'Развернуть 3D' : 'Свернуть 3D'}
+          >
+            <span
+              className="block h-[3px] w-8 rounded-full"
+              style={{ background: 'var(--text-mute)' }}
+            />
+            {stageCollapsed ? 'развернуть' : 'свернуть'}
+          </button>
         </main>
 
         {/* Right panel */}
@@ -246,7 +268,23 @@ export default function App() {
           style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 88%, transparent)', backdropFilter: 'blur(18px)' }}
         >
           <Tabs active={tab} onChange={setTab} />
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {/* на телефоне вместо сетки вкладок — заголовок раздела */}
+          <div
+            className="flex shrink-0 items-center justify-between border-b px-3 py-2 md:hidden"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            <div className="flex items-center gap-2">
+              <span style={{ color: 'var(--accent)' }}>{TABS.find((t) => t.id === tab)?.icon}</span>
+              <h2 className="text-[13.5px] font-extrabold tracking-tight">{TABS.find((t) => t.id === tab)?.label}</h2>
+              <span className="chip" style={{ padding: '1px 6px', fontSize: 9 }}>
+                {TABS.find((t) => t.id === tab)?.num}
+              </span>
+            </div>
+            <button className="btn btn-ghost btn-sm !py-1" onClick={() => setTab('plan')} aria-label="К плану">
+              План
+            </button>
+          </div>
+          <div className="app-panel-scroll min-h-0 flex-1 overflow-y-auto p-3">
             <div className="space-y-3">
               <AuditPanel project={project} c={c} />
               {Panel()}
@@ -256,29 +294,32 @@ export default function App() {
       </div>
 
       <StatusBar c={c} ms={ms} />
+      <MobileNav active={tab} onChange={setTab} />
       <Toasts />
       <Hints />
       <CommandPalette open={palette} onClose={() => setPalette(false)} onPrint={print} onExport={() => setExportOpen(true)} />
       <ProjectGallery open={gallery} onClose={() => setGallery(false)} />
 
-      {/* mobile sheet */}
-      {mobile && (
-        <div className="fixed inset-0 z-40 no-print" style={{ background: 'rgba(0,0,0,.5)' }} onClick={() => setMobile(false)}>
-          <div className="absolute inset-x-0 bottom-0 max-h-[85%] overflow-y-auto rounded-t-3xl p-4" style={{ background: 'var(--bg-soft)' }} onClick={(e) => e.stopPropagation()}>
-            <Panel />
-          </div>
-        </div>
-      )}
-
       {exportOpen && (
-        <div className="fixed inset-0 z-50 grid place-items-center p-4 no-print" style={{ background: 'rgba(8,6,16,.62)', backdropFilter: 'blur(6px)' }} onClick={() => setExportOpen(false)}>
-          <div className="card w-full max-w-[440px] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center p-0 no-print sm:grid sm:place-items-center sm:p-4"
+          style={{ background: 'rgba(8,6,16,.62)', backdropFilter: 'blur(6px)' }}
+          onClick={() => setExportOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Экспорт проекта"
+        >
+          <div
+            className="card w-full max-w-[440px] overflow-hidden rounded-b-none sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxHeight: '88vh', overflowY: 'auto', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+          >
             <div className="flex items-center justify-between border-b px-4 py-3.5" style={{ borderColor: 'var(--border)' }}>
               <div>
                 <h2 className="text-[15px] font-extrabold tracking-tight">Экспорт проекта</h2>
                 <p className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>Спецификация, смета и карта раскроя</p>
               </div>
-              <button className="btn btn-ghost btn-sm !p-1.5" onClick={() => setExportOpen(false)}>
+              <button className="btn btn-ghost btn-sm !p-1.5" onClick={() => setExportOpen(false)} aria-label="Закрыть">
                 <X size={16} />
               </button>
             </div>
@@ -315,9 +356,14 @@ export default function App() {
                   icon: <Box size={16} />,
                   title: '3D-модель GLB',
                   desc: 'Для SketchUp, Blender, Revit',
-                  run: () => {
-                    exportGlb(project, c.members, `${project.name}.glb`);
+                  run: async () => {
                     setExportOpen(false);
+                    try {
+                      const { exportGlb } = await import('./lib/glb');
+                      (exportGlb as typeof ExportGlbFn)(project, c.members, `${project.name}.glb`);
+                    } catch {
+                      useStore.getState().toast('Не удалось собрать GLB — попробуйте на компьютере', 'warn');
+                    }
                   },
                 },
                 {

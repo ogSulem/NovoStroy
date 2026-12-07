@@ -315,6 +315,13 @@ export interface TierVariant {
   id: string;
   name: string;
   note: string;
+  /** R стены, м²·К/Вт — видно, чем платите за экономию */
+  rWall: number;
+  /** прогиб лаг, мм */
+  joistDeflection: number;
+  studs: number;
+  lumber: number;
+  ok: boolean;
   total: number;
   perM2: number;
   volume: number;

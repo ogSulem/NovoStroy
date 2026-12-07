@@ -54,12 +54,17 @@ export function wallFrames(h: HouseConfig): WallFrame[] {
 }
 
 export function openingRect(op: Opening, frame: WallFrame): Rect {
-  const maxW = frame.spacing * Math.max(1, op.bays);
-  const w = clamp(op.width, 200, Math.min(maxW, frame.length));
-  const center = (op.line * frame.spacing + op.bays * frame.spacing) / 2;
-  const x = clamp(center - w / 2, 0, Math.max(0, frame.length - w));
-  const h = Math.max(100, op.top - op.bottom);
-  return { x, z: op.bottom, w, h };
+  const bays = Number.isFinite(op.bays) && op.bays > 0 ? op.bays : 1;
+  const line = Number.isFinite(op.line) ? Math.max(0, op.line) : 0;
+  const maxW = frame.spacing * bays;
+  const w = clamp(Number.isFinite(op.width) ? op.width : maxW, 200, Math.min(maxW, frame.length));
+  const bayW = frame.length / Math.max(1, frame.sections);
+  // проём начинается на линии сетки: линия 3 = третья стойка от левого угла
+  const x = clamp(line * bayW, 0, Math.max(0, frame.length - w));
+  const bottom = Math.max(0, Number.isFinite(op.bottom) ? op.bottom : 0);
+  const top = Number.isFinite(op.top) ? op.top : bottom + 1200;
+  const h = Math.max(100, top - bottom);
+  return { x, z: bottom, w, h };
 }
 
 /** Automatic lintel height by clear span (mm). */
@@ -371,40 +376,58 @@ function subtract(rect: Rect, op: Rect): Rect[] {
   return out;
 }
 
-/** Sheathing pieces per wall in wall coordinates, already split to sheet size. */
+/**
+ * Раскладка обшивки по стене: листы режутся под высоту, стыки вразбежку.
+ * Возвращает куски в координатах стены (x — вдоль стены, z — от пола).
+ */
 export function sheathingPieces(
   frame: WallFrame,
   H: number,
   cfg: { short: number; long: number; minPiece: number; orientation: 'vertical' | 'horizontal' },
-  xOffset = 0,
+  opts: { stagger?: boolean; xOffset?: number } = {},
 ): RectPiece[] {
   const vertical = cfg.orientation === 'vertical';
-  const colW = Math.min(vertical ? cfg.short : cfg.long, frame.length);
-  const rowH = Math.min(vertical ? cfg.long : cfg.short, H);
-  const cols = Math.ceil(frame.length / colW - 1e-6);
-  const rows = Math.ceil(H / rowH - 1e-6);
+  // лист «поперёк» стены и «вверх»
+  const across = vertical ? cfg.short : cfg.long;
+  const up = vertical ? cfg.long : cfg.short;
+  if (across <= 0 || up <= 0) return [];
+  const stagger = Boolean(opts.stagger);
+  const xOff = across > 0 ? (((opts.xOffset ?? 0) % across) + across) % across : 0;
+
+  const L = frame.length;
+  const rows = Math.max(1, Math.ceil(H / up - 1e-6));
   const pieces: RectPiece[] = [];
 
-  for (let c = 0; c < cols; c++) {
-    const x0 = c * colW;
-    const w = Math.min(colW, frame.length - x0);
-    for (let r = 0; r < rows; r++) {
-      const z0 = Math.max(0, r * rowH - (cfg.orientation === 'horizontal' && r % 2 === 1 ? rowH / 2 : 0));
-      const h = Math.min(rowH, H - z0);
-      if (h < 60) continue;
+  for (let r = 0; r < rows; r++) {
+    const z0 = r * up;
+    const h = Math.min(up, H - z0);
+    if (h < 80) continue;
+    // вразбежку: каждый второй ряд (гориз.) / столбец (верт.) сдвинут на пол-листа
+    const rowShift = stagger && !vertical && r % 2 === 1 ? across / 2 : 0;
+    // начало раскладки с учётом смещения относительно угла дома
+    const firstX = -xOff + rowShift - (rowShift > 0 ? across : 0);
+    const cols = Math.max(1, Math.ceil((L - firstX) / across - 1e-6));
+
+    for (let c = 0; c < cols; c++) {
+      const cellX = firstX + c * across;
+      const x0 = Math.max(0, cellX);
+      const x1 = Math.min(L, cellX + across);
+      const w = x1 - x0;
+      if (w < 80) continue;
+
       let cells: Rect[] = [{ x: x0, z: z0, w, h }];
-      void xOffset;
-      for (const op of frame.openRects) {
-        cells = cells.flatMap((cell) => subtract(cell, op));
-      }
-      const split = r > 0;
+      for (const op of frame.openRects) cells = cells.flatMap((cell) => subtract(cell, op));
+
       for (const cell of cells) {
-        if (cell.w < 70 || cell.h < 70) continue;
+        if (cell.w < 80 || cell.h < 80) continue;
+        // кусок «резаный», если он не целый лист или начинается/кончается не на стыке модуля
+        const split =
+          cell.w < across - 1 || cell.h < up - 1 || Math.abs(cell.x - x0) > 1 || Math.abs(cell.z - z0) > 1;
         pieces.push({ w: cell.w, h: cell.h, x: cell.x, z: cell.z, wall: frame.id, split });
       }
     }
   }
-  return pieces.filter((p) => Math.min(p.w, p.h) >= Math.min(cfg.minPiece, 120) || Math.min(p.w, p.h) > 200);
+  return pieces;
 }
 
 export interface ExtraBuilder {

@@ -13,6 +13,7 @@ import {
   Sparkles,
   Activity,
 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { TabId } from '../store';
 
 export const TABS: { id: TabId; num: string; label: string; icon: React.ReactNode; hot?: boolean }[] = [
@@ -31,13 +32,28 @@ export const TABS: { id: TabId; num: string; label: string; icon: React.ReactNod
 ];
 
 export default function Tabs({ active, onChange }: { active: TabId; onChange: (t: TabId) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current?.querySelector<HTMLElement>('[data-on="true"]');
+    el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [active]);
   return (
-    <div className="grid shrink-0 grid-cols-4 gap-1.5 border-b px-2.5 py-2.5" style={{ borderColor: 'var(--border)' }}>
+    <div
+      ref={ref}
+      className="tab-chips grid shrink-0 grid-cols-4 gap-1.5 border-b px-2.5 py-2.5"
+      style={{ borderColor: 'var(--border)' }}
+      role="tablist"
+      aria-label="Разделы конструктора"
+    >
       {TABS.map((t) => {
         const on = active === t.id;
         return (
           <button
             key={t.id}
+            role="tab"
+            aria-selected={on}
+            aria-label={t.label}
+            data-on={on}
             onClick={() => onChange(t.id)}
             className={clsx('relative flex flex-col items-start gap-1 rounded-xl px-2 py-1.5 text-left transition-all')}
             style={{

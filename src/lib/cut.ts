@@ -176,7 +176,6 @@ export function cutGroups(
 ): CutGroup[] {
   const stocks = Array.isArray(stock) ? stock : [stock];
   const maxStock = Math.max(...stocks);
-  const splicedAll = new Map<number, { len: number; role: string; count: number }>();
   const groups = new Map<string, PieceReq[]>();
   for (const p of pieces) {
     const key = `${p.section.thickness}x${p.section.width}`;
@@ -185,13 +184,11 @@ export function cutGroups(
     else groups.set(key, [p]);
   }
   const out: CutGroup[] = [];
+  const groupSpliced = new Map<string, { len: number; role: string; count: number }[]>();
   for (const [key, rawList] of groups) {
     const { list, spliced } = spliceOverlong(rawList, maxStock);
-    for (const s of spliced) {
-      const cur = splicedAll.get(s.len);
-      if (cur) cur.count += s.count;
-      else splicedAll.set(s.len, { ...s });
-    }
+    // стыки относятся только к своей группе сечения
+    groupSpliced.set(key, spliced);
     const section = list[0].section;
     const longest = Math.max(...list.map((p) => p.len));
     let stockLen = 0;
@@ -214,7 +211,7 @@ export function cutGroups(
         wastePct: cap ? ((cap - placedLength) / cap) * 100 : 0,
         cost,
         overlong,
-        spliced: [...splicedAll.values()],
+        spliced,
       });
       continue;
     }
@@ -233,7 +230,7 @@ export function cutGroups(
       wastePct: usedBoardLen ? ((usedBoardLen - totalLength) / usedBoardLen) * 100 : 0,
       cost: boards.reduce((s, b) => s + (prices?.[b.stock] ?? b.stock), 0),
       overlong,
-      spliced: [...splicedAll.values()],
+      spliced: groupSpliced.get(key) ?? [],
     });
   }
   return out.sort((a, b) => b.volume - a.volume);

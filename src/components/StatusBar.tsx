@@ -33,7 +33,7 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
 
   return (
     <footer
-      className="no-print flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t px-3 text-[10px] font-semibold"
+      className="no-print hidden h-7 shrink-0 items-center gap-3 overflow-hidden border-t px-3 text-[10px] font-semibold sm:flex"
       style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 90%, transparent)', color: 'var(--text-mute)' }}
     >
       <span className="flex items-center gap-1" style={{ color: 'var(--good)' }}>

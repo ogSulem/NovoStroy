@@ -364,20 +364,184 @@ button {
 }
 
 /* ---- mobile app shell ---- */
+.safe-b { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.safe-t { padding-top: env(safe-area-inset-top, 0px); }
+
 @media (max-width: 767px) {
+  .app-shell {
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
   .app-stage {
     order: 1;
-    height: 46vh;
-    min-height: 300px;
+    position: relative;
+    height: 40vh;
+    min-height: 210px;
+    max-height: 340px;
+    flex: none;
+    transition: height 0.22s ease;
+  }
+  .app-stage[data-collapsed='true'] {
+    height: 132px;
   }
   .app-panel {
     order: 2;
     width: 100% !important;
+    flex: 1 1 auto;
     border-left: none !important;
     border-top: 1px solid var(--border);
+    background: var(--bg) !important;
+    backdrop-filter: none !important;
   }
-  .app-shell {
-    flex-direction: column;
-    overflow-y: auto;
+  .app-panel-scroll {
+    overflow: visible !important;
+    padding: 10px 10px calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  /* на телефоне навигация внизу — дублирующую сетку вкладок прячем */
+  .tab-chips {
+    display: none !important;
+  }
+
+  /* пальцем водить проще, если все кнопки не меньше 42 px */
+  .btn-sm {
+    padding: 10px 12px;
+    font-size: 12.5px;
+    min-height: 42px;
+  }
+  .btn {
+    min-height: 44px;
+  }
+  .btn-ghost {
+    min-height: 40px;
+  }
+  .seg > button {
+    min-height: 38px;
+    padding: 8px 12px;
+  }
+  .field {
+    padding: 11px 13px;
+    font-size: 16px; /* iOS не зумит при фокусе */
+  }
+  select.field {
+    font-size: 15px;
+  }
+  .switch {
+    width: 48px;
+    height: 28px;
+  }
+  .switch::after {
+    width: 22px;
+    height: 22px;
+  }
+  .switch[data-on='true']::after {
+    transform: translateX(20px);
+  }
+  input[type='range'] {
+    height: 26px;
+  }
+  .card {
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 420px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* горизонтально прокручиваемые таблицы на телефоне */
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 767px) {
+  .table-scroll table {
+    min-width: 520px;
+  }
+  .table-scroll th,
+  .table-scroll td {
+    white-space: nowrap;
+  }
+}
+
+/* нижняя навигация */
+.mobile-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  display: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--bg-soft) 92%, transparent);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+@media (max-width: 767px) {
+  .mobile-nav {
+    display: grid;
+  }
+}
+.mobile-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-mute);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.mobile-nav button[data-on='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* accessibility */
+:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--accent) 78%, transparent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 3D: подсказка для тач-устройств и ручка сворачивания */
+.stage-handle {
+  display: none;
+}
+@media (max-width: 767px) {
+  .stage-handle {
+    display: flex;
   }
 }

@@ -18,7 +18,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
         desc={`Склад: ${project.stockLengths.join(' / ')} мм · пропил 4 мм · оптимизация best-fit`}
         icon={<Scissors size={15} />}
       >
-        <div className="grid grid-cols-3 gap-2">
+        <div className="stat-grid grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat label="Досок" value={String(c.totals.lumber)} unit="шт" tone="accent" icon={<Boxes size={11} />} />
           <Stat label="Деталей" value={String(c.totals.pieces)} unit="шт" tone="muted" />
           <Stat label="Отход" value={fmt(c.totals.wastePct, 1)} unit="%" tone={c.totals.wastePct > 18 ? 'warn' : 'good'} />
@@ -32,6 +32,8 @@ export default function CutsPanel({ c }: { c: Computed }) {
             <button
               className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
               onClick={() => setOpen(isOpen ? null : g.key)}
+              aria-expanded={isOpen}
+              aria-label={`Раскрой ${g.section.thickness} на ${g.section.width}`}
             >
               <span
                 className="grid h-9 w-9 place-items-center rounded-xl text-[10px] font-extrabold leading-none text-white"
@@ -67,7 +69,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
                   <span>Доска по складу</span>
                   <span>остаток</span>
                 </div>
-                <div className="max-h-[340px] space-y-1 overflow-y-auto pr-1">
+                <div className="max-h-[420px] space-y-1 overflow-y-auto pr-1">
                   {g.boards.map((b) => (
                     <CutBoard key={b.index} board={b} />
                   ))}

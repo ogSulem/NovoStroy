@@ -60,7 +60,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
   const { saved } = useStore();
 
   return (
-    <div className="relative z-10 min-h-full overflow-y-auto px-5 py-8 sm:px-10">
+    <div className="relative z-10 min-h-full overflow-y-auto px-4 py-6 sm:px-10 sm:py-8">
       <div className="mx-auto max-w-[1120px]">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -91,9 +91,9 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
           </div>
         </div>
 
-        <div className="mt-8 grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
+        <div className="mt-6 grid gap-5 sm:mt-8 lg:grid-cols-[1.05fr_.95fr]">
           <div>
-            <h2 className="text-[34px] font-extrabold leading-[1.08] tracking-[-0.03em] sm:text-[42px]">
+            <h2 className="text-[30px] font-extrabold leading-[1.08] tracking-[-0.03em] sm:text-[42px]">
               Дом считается
               <br />
               <span style={{ background: 'linear-gradient(100deg,#a880ff,#7c2ef5 60%,#48168f)', WebkitBackgroundClip: 'text', color: 'transparent' }}>
@@ -105,12 +105,12 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
               и смету. Всё пересчитывается на лету, без таблиц и калькулятора.
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-2">
-              <button className="btn btn-primary" onClick={() => onStart(null)} style={{ padding: '11px 18px' }}>
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <button className="btn btn-primary w-full sm:w-auto" onClick={() => onStart(null)} style={{ padding: '11px 18px' }}>
                 <Zap size={16} /> Открыть демо-проект
                 <ArrowRight size={15} />
               </button>
-              <button className="btn" onClick={() => onStart(null)} style={{ padding: '11px 16px' }}>
+              <button className="btn w-full sm:w-auto" onClick={() => onStart(null)} style={{ padding: '11px 16px' }}>
                 <Box size={16} /> Новый проект с нуля
               </button>
             </div>

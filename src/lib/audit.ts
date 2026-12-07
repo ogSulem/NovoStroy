@@ -66,7 +66,7 @@ export function audit(p: Project, c: Computed): Issue[] {
     const f = c.frames.find((x) => x.id === o.wall);
     if (!f) continue;
     const r = openingRect(o, f);
-    if (r.x < t * 2) {
+    if (r.x < Math.max(2 * t, 100)) {
       out.push({
         level: 'warn',
         title: `Проём впритык к углу — стена ${o.wall}`,
@@ -81,7 +81,7 @@ export function audit(p: Project, c: Computed): Issue[] {
         detail: 'Правый край проёма ближе двух толщин доски к углу.',
       });
     }
-    if (r.w > t * 40) {
+    if (r.w > 2400) {
       out.push({
         level: 'warn',
         title: `Широкий проём ${Math.round(r.w)} мм`,
@@ -95,6 +95,41 @@ export function audit(p: Project, c: Computed): Issue[] {
         detail: `Дверь/ворота на стене ${o.wall} поднята над полом — учтите пандус или порог.`,
       });
     }
+  }
+
+  // проёмы на одной стене не должны пересекаться
+  for (const wall of ['A', 'B', 'C', 'D'] as const) {
+    const f = c.frames.find((x) => x.id === wall);
+    if (!f) continue;
+    const rects = p.openings
+      .filter((o) => o.wall === wall)
+      .map((o) => ({ id: o.id, kind: o.kind, r: openingRect(o, f) }));
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i].r;
+        const b = rects[j].r;
+        const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        const overlapZ = Math.min(a.z + a.h, b.z + b.h) - Math.max(a.z, b.z);
+        if (overlapX > 20 && overlapZ > 20) {
+          out.push({
+            level: 'error',
+            title: `Проёмы накладываются — стена ${wall}`,
+            detail: `Два проёма перекрываются на ${Math.round(overlapX)} × ${Math.round(overlapZ)} мм. Каркас в этом месте не собрать.`,
+            fix: 'Разведите проёмы по линиям сетки или уменьшите ширину.',
+          });
+        }
+      }
+    }
+  }
+
+  // бюджет
+  if (p.prices.budget > 0 && c.cost.total > p.prices.budget) {
+    out.push({
+      level: 'warn',
+      title: 'Смета выходит за бюджет',
+      detail: `Итог ${Math.round(c.cost.total).toLocaleString('ru-RU')} ₽ против бюджета ${p.prices.budget.toLocaleString('ru-RU')} ₽ (+${Math.round(((c.cost.total - p.prices.budget) / p.prices.budget) * 100)}%).`,
+      fix: 'Откройте «Варианты» — там экономный набор с меньшим шагом стоек и тонкой обшивкой.',
+    });
   }
 
   // roof checks

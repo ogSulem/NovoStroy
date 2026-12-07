@@ -72,10 +72,10 @@ export function SheathingCard({
           </div>
           <div className="mt-1.5">
             <Checkbox
-              label="Распорки под горизонтальными стыками"
+              label="Перевязка стыков вразбежку"
               checked={cfg.stagger}
               onChange={(v) => set({ stagger: v })}
-              hint="Ряды сдвинуты как кирпичи: обшивка держит стену жёстче"
+              hint="Каждый второй ряд сдвинут на пол-листа — шов не идёт крестом, стена жёстче"
             />
           </div>
 
@@ -103,9 +103,14 @@ export function SheathingCard({
           icon={<PanelsTopLeft size={15} />}
         >
           <div className="space-y-3">
-            {c.frames.map((f) => (
-              <div key={f.id} className="rounded-xl border p-2" style={{ borderColor: 'var(--border)' }}>
-                <SheathingDiagram frame={f} height={project.house.wallHeight} cfg={cfg} />
+            {c.frames.map((f, i, arr) => (
+              <div key={f.id} className="overflow-hidden rounded-xl border p-1.5" style={{ borderColor: 'var(--border)' }}>
+                <SheathingDiagram
+                  frame={f}
+                  height={project.house.wallHeight}
+                  cfg={cfg}
+                  xOffset={arr.slice(0, i).reduce((s2, x) => s2 + x.length, 0)}
+                />
               </div>
             ))}
           </div>

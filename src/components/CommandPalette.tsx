@@ -125,13 +125,13 @@ export default function CommandPalette({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[60] flex items-start justify-center p-4 pt-[12vh]"
+      className="no-print fixed inset-0 z-[60] flex items-start justify-center p-2 pt-[8vh] sm:p-4 sm:pt-[12vh]"
       style={{ background: 'rgba(8,6,16,.55)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
     >
       <div
         className="w-full max-w-[560px] overflow-hidden rounded-2xl"
-        style={{ background: 'var(--panel-solid)', border: '1px solid var(--border-strong)', boxShadow: '0 40px 90px -30px rgba(0,0,0,.8)' }}
+        style={{ background: 'var(--panel-solid)', border: '1px solid var(--border-strong)', boxShadow: '0 40px 90px -30px rgba(0,0,0,.8)', maxHeight: '84dvh', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 border-b px-4 py-3" style={{ borderColor: 'var(--border)' }}>
@@ -143,12 +143,12 @@ export default function CommandPalette({
               setQ(e.target.value);
               setIdx(0);
             }}
-            placeholder="Что сделать? Перейти, отменить, экспортировать…"
+            placeholder="Перейти, отменить, экспортировать…" aria-label="Команда или запрос"
             className="w-full bg-transparent text-[13.5px] font-medium outline-none"
           />
           <span className="rounded-md px-1.5 py-0.5 text-[10px] font-bold" style={{ background: 'var(--panel-2)', color: 'var(--text-mute)' }}>esc</span>
         </div>
-        <div className="max-h-[52vh] overflow-y-auto p-1.5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {filtered.length === 0 && (
             <div className="px-3 py-6 text-center text-[12px]" style={{ color: 'var(--text-mute)' }}>Ничего не нашлось</div>
           )}

@@ -80,7 +80,7 @@ export default function HousePanel({ c }: { c: Computed }) {
           />
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="stat-grid mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat label="Снаружи" value={fmt(outer, 2)} unit="м²" tone="accent" icon={<SquareDashed size={11} />} />
           <Stat label="Внутри" value={fmt(inner, 2)} unit="м²" tone="muted" />
           <Stat label="Периметр" value={fmt(perimeter / 1000, 1)} unit="м" tone="muted" />

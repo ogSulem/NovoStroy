@@ -75,7 +75,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
           <div className="mb-1 flex justify-between text-[11px] font-semibold">
             <span style={{ color: 'var(--text-dim)' }}>Освоено</span>
             <span className="tnum font-bold" style={{ color: budgetPct > 100 ? 'var(--bad)' : 'var(--good)' }}>
-              {fmt(budgetPct, 1)}%
+              {p.budget > 0 ? `${fmt(budgetPct, 1)}%` : '—'}
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
@@ -88,9 +88,11 @@ export default function EstimatePanel({ c }: { c: Computed }) {
             />
           </div>
           <div className="mt-1.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
-            {c.cost.total > p.budget
-              ? `Перерасход ${money(c.cost.total - p.budget)}`
-              : `Остаток ${money(p.budget - c.cost.total)}`}
+            {p.budget <= 0
+              ? 'Введите бюджет — покажем запас или перерасход'
+              : c.cost.total > p.budget
+                ? `Перерасход ${money(c.cost.total - p.budget)}`
+                : `Остаток ${money(p.budget - c.cost.total)}`}
           </div>
         </div>
       </Card>

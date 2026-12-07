@@ -33,7 +33,7 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
   return (
     <div className="space-y-3">
       <Card title="Что купить" desc="Спецификация с учётом раскроя и запаса на брак" icon={<Boxes size={15} />}>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="stat-grid grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat label="Объём" value={fmt(c.totals.volumeWithWaste, 2)} unit="м³" tone="accent" />
           <Stat label="Досок" value={String(c.totals.lumber)} unit="шт" />
           <Stat label="Листов" value={String(c.totals.sheets)} unit="лист" />
@@ -59,7 +59,7 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
         )}
       </Card>
 
-      <div className="card overflow-hidden">
+      <div className="card table-scroll overflow-hidden">
         <table className="w-full text-[11.5px]">
           <thead>
             <tr style={{ color: 'var(--text-mute)' }}>

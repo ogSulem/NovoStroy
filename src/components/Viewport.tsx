@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Box,
   Layers,
@@ -11,7 +11,8 @@ import {
   Camera,
   Grid3x3,
 } from 'lucide-react';
-import HouseModel from './HouseModel';
+// 3D-движок грузим отдельным чанком: на телефоне интерфейс открывается сразу
+const HouseModel = lazy(() => import('./HouseModel'));
 import ErrorBoundary from './ErrorBoundary';
 import type { Computed } from '../lib/calc';
 import { useStore } from '../store';
@@ -25,6 +26,15 @@ export default function Viewport({ c }: { c: Computed }) {
   const [mode, setMode] = useState<ViewMode>('house');
   const [full, setFull] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
+  const [isTouch, setIsTouch] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px), (pointer: coarse)');
+    const apply = () => setIsTouch(mq.matches);
+    apply();
+    mq.addEventListener?.('change', apply);
+    return () => mq.removeEventListener?.('change', apply);
+  }, []);
 
   const modes: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
     { id: 'house', label: 'Дом', icon: <Box size={13} /> },
@@ -45,7 +55,7 @@ export default function Viewport({ c }: { c: Computed }) {
 
   return (
     <div
-      className={clsx('relative overflow-hidden', full && 'fixed inset-3 z-50 rounded-2xl')}
+      className={clsx('relative overflow-hidden', full && 'fixed inset-0 z-[70] rounded-none sm:inset-3 sm:rounded-2xl')}
       style={{
         background: theme === 'dark' ? '#0b0913' : '#f4f1fd',
         border: full ? '1px solid var(--border-strong)' : 'none',
@@ -53,6 +63,18 @@ export default function Viewport({ c }: { c: Computed }) {
       }}
     >
       <ErrorBoundary label="Не удалось отрисовать 3D">
+        <Suspense
+          fallback={
+            <div className="absolute inset-0 grid place-items-center">
+              <div className="flex flex-col items-center gap-2">
+                <div className="skeleton h-16 w-16 rounded-2xl" />
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
+                  Загружаем 3D…
+                </span>
+              </div>
+            </div>
+          }
+        >
         <HouseModel
           project={project}
           members={c.members}
@@ -64,6 +86,7 @@ export default function Viewport({ c }: { c: Computed }) {
           autoRotate={autoRotate}
           className="absolute inset-0"
         />
+        </Suspense>
       </ErrorBoundary>
 
       {/* top-left stage switcher */}
@@ -76,7 +99,9 @@ export default function Viewport({ c }: { c: Computed }) {
             <button
               key={m.id}
               onClick={() => setMode(m.id)}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold transition-all"
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold transition-all sm:px-2.5"
+              aria-label={m.label}
+              aria-pressed={mode === m.id}
               style={{
                 background: mode === m.id ? 'linear-gradient(180deg, var(--accent), var(--accent-2))' : 'transparent',
                 color: mode === m.id ? '#fff' : 'var(--text-dim)',
@@ -89,7 +114,7 @@ export default function Viewport({ c }: { c: Computed }) {
           ))}
         </div>
 
-        <div className="glass flex w-fit items-center gap-2 rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold" style={{ borderColor: 'var(--border)' }}>
+        <div className="glass hidden w-fit items-center gap-2 rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold sm:flex" style={{ borderColor: 'var(--border)' }}>
           <Grid3x3 size={12} style={{ color: 'var(--accent)' }} />
           <span className="tnum">
             {project.house.lengthX} × {project.house.widthY} × {project.house.wallHeight}
@@ -101,7 +126,7 @@ export default function Viewport({ c }: { c: Computed }) {
       <div className="absolute right-3 top-3 flex flex-col gap-2">
         <div className="glass flex flex-col overflow-hidden rounded-xl" style={{ borderColor: 'var(--border-strong)' }}>
           <button
-            className="grid h-9 w-9 place-items-center transition-colors hover:bg-[var(--accent-soft)]"
+            className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={showLabels ? 'Скрыть подписи' : 'Показать подписи'}
             onClick={() => set({ showLabels: !showLabels })}
             style={{ color: showLabels ? 'var(--accent)' : 'var(--text-dim)' }}
@@ -110,7 +135,7 @@ export default function Viewport({ c }: { c: Computed }) {
           </button>
           <div className="h-px w-full" style={{ background: 'var(--border)' }} />
           <button
-            className="grid h-9 w-9 place-items-center transition-colors hover:bg-[var(--accent-soft)]"
+            className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title="Снимок 3D"
             onClick={takeShot}
             style={{ color: 'var(--text-dim)' }}
@@ -119,7 +144,7 @@ export default function Viewport({ c }: { c: Computed }) {
           </button>
           <div className="h-px w-full" style={{ background: 'var(--border)' }} />
           <button
-            className="grid h-9 w-9 place-items-center transition-colors hover:bg-[var(--accent-soft)]"
+            className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={autoRotate ? 'Остановить вращение' : 'Автоповорот'}
             onClick={() => setAutoRotate(!autoRotate)}
             style={{ color: autoRotate ? 'var(--accent)' : 'var(--text-dim)' }}
@@ -128,7 +153,7 @@ export default function Viewport({ c }: { c: Computed }) {
           </button>
           <div className="h-px w-full" style={{ background: 'var(--border)' }} />
           <button
-            className="grid h-9 w-9 place-items-center transition-colors hover:bg-[var(--accent-soft)]"
+            className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={full ? 'Свернуть' : 'На весь экран'}
             onClick={() => setFull(!full)}
             style={{ color: 'var(--text-dim)' }}
@@ -145,17 +170,30 @@ export default function Viewport({ c }: { c: Computed }) {
           { k: 'Деталей', v: String(c.totals.pieces) },
           { k: 'Доска', v: `${fmt(c.totals.volumeWithWaste, 2)} м³` },
           { k: 'Площадь', v: `${fmt(c.totals.floorArea, 1)} м²` },
-        ].map((s) => (
-          <div key={s.k} className="glass rounded-lg px-2.5 py-1.5" style={{ borderColor: 'var(--border)' }}>
+        ]
+          .slice(0, isTouch ? 2 : 4)
+          .map((s) => (
+          <div key={s.k} className="glass rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5" style={{ borderColor: 'var(--border)' }}>
             <div className="lbl" style={{ fontSize: 8.5 }}>{s.k}</div>
             <div className="tnum text-[12px] font-extrabold leading-tight">{s.v}</div>
           </div>
         ))}
       </div>
 
-      <div className="pointer-events-none absolute bottom-3 right-[92px] hidden text-[10px] font-semibold sm:block" style={{ color: 'var(--text-mute)' }}>
+      <div
+        className="pointer-events-none absolute bottom-3 right-[92px] hidden text-[10px] font-semibold sm:block"
+        style={{ color: 'var(--text-mute)' }}
+      >
         ЛКМ — вращение · колесо — зум · ПКМ — панорама
       </div>
+      {isTouch && (
+        <div
+          className="pointer-events-none absolute bottom-2 right-2 rounded-lg px-2 py-1 text-[9px] font-bold"
+          style={{ color: 'var(--text-mute)', background: 'color-mix(in oklab, var(--bg) 60%, transparent)' }}
+        >
+          один палец — вращать · два — зум
+        </div>
+      )}
 
       {full && (
         <button

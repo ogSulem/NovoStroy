@@ -61,7 +61,7 @@ export default function WallsPanel({ c }: { c: Computed }) {
           </button>
         }
       >
-        <div className="seg mb-3 w-full">
+        <div className="seg mb-3 w-full" role="group" aria-label="Стена">
           {(['A', 'B', 'C', 'D'] as WallId[]).map((w) => (
             <button key={w} data-on={wall === w} className="flex-1" onClick={() => setWall(w)}>
               {w}
@@ -76,7 +76,7 @@ export default function WallsPanel({ c }: { c: Computed }) {
           className="relative overflow-hidden rounded-xl"
           style={{ background: 'color-mix(in oklab, var(--panel-2) 50%, transparent)', border: '1px solid var(--border)', padding: '18px 10px 6px' }}
         >
-          <div className="h-[196px] w-full">
+          <div className="h-[160px] w-full sm:h-[196px]">
             <WallElevation
               frame={frame}
               openings={project.openings}
@@ -88,7 +88,7 @@ export default function WallsPanel({ c }: { c: Computed }) {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="stat-grid mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat label="Длина" value={fmt(frame.length)} unit="мм" />
           <Stat label="Секций" value={String(frame.sections)} unit="шт" tone="muted" />
           <Stat label="Шаг" value={fmt(frame.spacing, 0)} unit="мм" tone="muted" />
@@ -109,6 +109,7 @@ export default function WallsPanel({ c }: { c: Computed }) {
               <button
                 key={o.id}
                 onClick={() => set({ selectedOpening: on ? null : o.id })}
+                aria-pressed={on}
                 className="flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-all"
                 style={{
                   borderColor: on ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',

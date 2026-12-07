@@ -21,17 +21,25 @@ export default function Hints() {
 
   if (!open) return null;
 
-  const items = [
-    { icon: <ArrowDown size={14} />, t: 'Меняйте параметры справа', s: '3D, раскрой и смета пересчитываются мгновенно — без кнопки «Рассчитать».' },
-    { icon: <Grid2x2 size={14} />, t: 'Смотрите режимы 3D', s: 'Дом / Каркас / Обшивка / Крыша — каждая деталь видна отдельно.' },
-    { icon: <Undo2 size={14} />, t: 'Ошиблись — отмените', s: '⌘Z / Ctrl+Z на любое изменение, ⇧⌘Z вернёт обратно.' },
-    { icon: <Command size={14} />, t: 'Команды по ⌘K', s: 'Перейти в раздел, сохранить, распечатать, экспортировать — без мышки.' },
-    { icon: <Keyboard size={14} />, t: 'Цифры 1…9', s: 'Быстрое переключение между разделами.' },
-  ];
+  const touch = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+  const items = touch
+    ? [
+        { icon: <ArrowDown size={14} />, t: 'Разделы — внизу', s: 'План, Стены, Раскрой и Смета под рукой; «Ещё» — остальные.' },
+        { icon: <Grid2x2 size={14} />, t: '3D сворачивается', s: 'Потяните за ручку под моделью — освободите место под панель.' },
+        { icon: <Undo2 size={14} />, t: 'Свайпы и зум', s: 'Один палец — вращать дом, два — приблизить и подвинуть.' },
+        { icon: <Command size={14} />, t: 'Меню «⋮»', s: 'Сохранить, проекты, ссылка, печать и сброс — в шапке справа.' },
+      ]
+    : [
+        { icon: <ArrowDown size={14} />, t: 'Меняйте параметры справа', s: '3D, раскрой и смета пересчитываются мгновенно — без кнопки «Рассчитать».' },
+        { icon: <Grid2x2 size={14} />, t: 'Смотрите режимы 3D', s: 'Дом / Каркас / Обшивка / Крыша — каждая деталь видна отдельно.' },
+        { icon: <Undo2 size={14} />, t: 'Ошиблись — отмените', s: '⌘Z / Ctrl+Z на любое изменение, ⇧⌘Z вернёт обратно.' },
+        { icon: <Command size={14} />, t: 'Команды по ⌘K', s: 'Перейти в раздел, сохранить, распечатать, экспортировать — без мышки.' },
+        { icon: <Keyboard size={14} />, t: 'Цифры 1…9', s: 'Быстрое переключение между разделами.' },
+      ];
 
   return (
-    <div className="no-print fixed inset-0 z-[65] grid place-items-center p-4" style={{ background: 'rgba(8,6,16,.55)', backdropFilter: 'blur(7px)' }} onClick={close}>
-      <div className="card w-full max-w-[420px] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+    <div className="no-print fixed inset-0 z-[65] flex items-end justify-center p-0 sm:grid sm:place-items-center sm:p-4" style={{ background: 'rgba(8,6,16,.55)', backdropFilter: 'blur(7px)' }} onClick={close} role="dialog" aria-label="Подсказки">
+      <div className="card w-full max-w-[420px] overflow-hidden rounded-b-none sm:rounded-3xl" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between px-4 pb-1 pt-4">
           <div>
             <div className="flex items-center gap-1.5">
@@ -40,7 +48,7 @@ export default function Hints() {
             </div>
             <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>30 секунд — и вы уже профи</p>
           </div>
-          <button className="btn btn-ghost btn-sm !p-1" onClick={close}>
+          <button className="btn btn-ghost btn-sm !p-1" onClick={close} aria-label="Закрыть подсказки">
             <X size={15} />
           </button>
         </div>
