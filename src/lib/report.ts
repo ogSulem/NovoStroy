@@ -111,18 +111,18 @@ export function buildReportHtml(p: Project, c: Computed): string {
   .kpi b { display: block; font-size: 15px; }
   .kpi span { color: #746a95; font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #746a95; padding: 5px 4px; border-bottom: 1px solid #e6dffa; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #746a95; padding: 5px 4px; border-bottom: 1px solid #e6dffa; }
   td { padding: 5px 4px; border-bottom: 1px solid #f1ecfc; vertical-align: top; }
   .r { text-align: right; font-variant-numeric: tabular-nums; }
   .dim { display: block; color: #8b82a3; font-size: 9.5px; }
   .cut-group { margin-bottom: 10px; page-break-inside: avoid; }
   .board { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
-  .bnum { width: 16px; color: #8b82a3; font-size: 9px; text-align: right; }
+  .bnum { width: 16px; color: #8b82a3; font-size: 11px; text-align: right; }
   .bar { flex: 1; height: 13px; background: #f1ecfc; border-radius: 3px; overflow: hidden; display: flex; }
   .seg { background: #8f52ff; color: #fff; font-size: 7.5px; display: flex; align-items: center; justify-content: center; border-right: 1px solid #fff; }
-  .rest { width: 54px; color: #8b82a3; font-size: 9px; }
+  .rest { width: 54px; color: #8b82a3; font-size: 11px; }
   .total { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; margin-top: 10px; padding-top: 8px; border-top: 2px solid #6a1dda; }
-  .foot { margin-top: 18px; color: #8b82a3; font-size: 9px; text-align: center; }
+  .foot { margin-top: 18px; color: #8b82a3; font-size: 11px; text-align: center; }
 </style></head><body>
 <div class="hero" style="background:linear-gradient(135deg,${B.accent ?? '#7c2ef5'},#2b0a5e)">
   <div style="display:flex;justify-content:space-between;align-items:flex-start">

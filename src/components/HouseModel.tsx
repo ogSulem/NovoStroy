@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import {
   OrbitControls,
   ContactShadows,
@@ -41,6 +41,37 @@ function useLite() {
 }
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+
+/**
+ * Ставим камеру так, чтобы дом целиком попадал в кадр на любом экране:
+ * считаем радиус описанной сферы и подбираем дистанцию под вертикальный
+ * и горизонтальный угол обзора. Раньше дистанция была «на глаз» — на телефоне
+ * дом не влезал в кадр.
+ */
+function FitCamera({ radius, center, onDistance }: { radius: number; center: [number, number, number]; onDistance: (d: number) => void }) {
+  const { camera, size, controls } = useThree();
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const fov = (cam.fov * Math.PI) / 180;
+    const aspect = Math.max(0.35, size.width / Math.max(1, size.height));
+    const vDist = radius / Math.tan(fov / 2);
+    const hDist = radius / Math.tan(fov / 2) / aspect;
+    const dist = Math.max(vDist, hDist) * 1.04;
+    const dir = new THREE.Vector3(0.72, 0.62, 0.94).normalize();
+    cam.position.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(...center));
+    cam.near = Math.max(0.1, dist * 0.02);
+    cam.far = dist * 14;
+    cam.updateProjectionMatrix();
+    // цель орбиты — центр модели, иначе после подгона кадра дом «уезжает»
+    const orbit = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
+    if (orbit?.target) {
+      orbit.target.set(...center);
+      orbit.update?.();
+    }
+    onDistance(dist);
+  }, [camera, controls, radius, center, size.width, size.height, onDistance]);
+  return null;
+}
 
 /** Материалы создаём один раз: 300 деталей — это 300 мешей, а не 900 материалов. */
 const MAT = {
@@ -112,37 +143,57 @@ function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
 }
 
 export function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) {
-  void theme;
   const rg = roofGeometry(p.house, p.board, p.roof);
-  const L = p.house.lengthX;
   const slope = (p.roof.slope * Math.PI) / 180;
-  const eave = p.roof.eaveOverhang;
-  const gable = p.roof.gableOverhang;
-  const mat = (
-    <meshStandardMaterial
-      color={theme === 'dark' ? '#4b3a86' : '#a78bfa'}
-      roughness={0.42}
-      metalness={0.42}
-      side={THREE.DoubleSide}
-      envMapIntensity={0.8}
-    />
+  const thin = 0.03;
+  // половина длины скатa по горизонтали — от конька до края свеса
+  const S = 0.001; // мм -> м
+  const runOut = Math.cos(slope) * rg.rafterLen * S;
+  // поднимаем плоскость ската над стропилами: иначе доски торчат сквозь кровлю
+  const lift = (p.roof.rafterHeight / 2 + 40) * S;
+  const yMid = (rg.topOfWall + rg.rise) * S - (Math.sin(slope) * rg.rafterLen * S) / 2 + lift;
+  const isDark = theme === 'dark';
+
+  // скат: длина по коньку, толщина листа и длина по уклону; поворот вокруг
+  // горизонтальной оси наклоняет его ровно по геометрии крыши
+  const flap = (side: 1 | -1) => (
+    <mesh
+      key={side}
+      position={[0, yMid, (side * runOut) / 2]}
+      rotation={[side * slope, 0, 0]}
+      castShadow
+      receiveShadow
+    >
+      <boxGeometry args={[rg.ridgeLen * S, thin, rg.rafterLen * S]} />
+      <meshStandardMaterial
+        color={isDark ? '#5b4a99' : '#a78bfa'}
+        roughness={0.42}
+        metalness={0.3}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
   );
-  return (
+
+  // конёк прикрывает стык скатов — крыша выглядит кровлей, а не двумя досками
+  const cap = (
+    <mesh position={[0, (rg.topOfWall + rg.rise) * S + 0.02, 0]} castShadow>
+      <boxGeometry args={[rg.ridgeLen * S, 0.07, 0.36]} />
+      <meshStandardMaterial color={isDark ? '#7a66c4' : '#8b5cf6'} roughness={0.4} metalness={0.35} />
+    </mesh>
+  );
+
+  const body = (
     <group>
-      {[-1, 1].map((side) => (
-        <mesh
-          key={side}
-          position={[0, (rg.topOfWall + rg.rise / 2) * S, (side * (rg.run + eave)) / 2 * S]}
-          rotation={[side * slope, 0, 0]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[(L + gable * 2) * S, 0.035, (rg.rafterLen + 40) * S]} />
-          {mat}
-        </mesh>
-      ))}
+      {[-1, 1].map((side) => flap(side as 1 | -1))}
+      {cap}
     </group>
   );
+
+  // конёк вдоль короткой стены: поворачиваем узел на 90° и меняем длину ската
+  if (p.roof.ridge === 'Y') {
+    return <group rotation={[0, Math.PI / 2, 0]}>{body}</group>;
+  }
+  return body;
 }
 
 function Outlines({ members, color }: { members: Member[]; color: string }) {
@@ -176,20 +227,22 @@ function Outlines({ members, color }: { members: Member[]; color: string }) {
 }
 
 function Label({ position, text, tone = 'violet' }: { position: [number, number, number]; text: string; tone?: string }) {
+  // размер в пикселях постоянный: подпись читается и вблизи, и издалека,
+  // но никогда не раздувается на пол-экрана
   return (
-    <Html position={position} center distanceFactor={14} zIndexRange={[0, 1]}>
+    <Html position={position} center zIndexRange={[0, 1]} style={{ pointerEvents: 'none' }}>
       <div
         style={{
-          padding: '3px 8px',
-          borderRadius: 8,
-          fontSize: 12,
-          fontWeight: 800,
+          padding: '1px 6px',
+          borderRadius: 5,
+          fontSize: 11,
+          fontWeight: 700,
           letterSpacing: '0.04em',
-          color: 'white',
-          background: tone === 'violet' ? 'rgba(124,46,245,0.9)' : 'rgba(20,16,36,0.82)',
-          border: '1px solid rgba(200,175,255,0.35)',
-          boxShadow: '0 8px 20px -10px rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(6px)',
+          lineHeight: 1.4,
+          color: tone === 'violet' ? '#f4efff' : 'rgba(15,12,24,0.92)',
+          background: tone === 'violet' ? 'rgba(90,58,200,0.82)' : 'rgba(238,233,250,0.92)',
+          border: '1px solid rgba(190,175,235,0.5)',
+          boxShadow: '0 2px 8px -4px rgba(0,0,0,0.6)',
           whiteSpace: 'nowrap',
           userSelect: 'none',
         }}
@@ -230,16 +283,17 @@ function DimensionLine({
         <sphereGeometry args={[0.035, 8, 8]} />
         <meshBasicMaterial color={color} />
       </mesh>
-      <Html position={mid} center distanceFactor={18} zIndexRange={[0, 1]}>
+      <Html position={mid} center zIndexRange={[0, 1]} style={{ pointerEvents: 'none' }}>
         <div
           style={{
-            padding: '2px 7px',
-            borderRadius: 6,
+            padding: '1px 6px',
+            borderRadius: 5,
             fontSize: 11,
             fontWeight: 700,
+            lineHeight: 1.4,
             color,
-            background: 'rgba(10,8,20,0.65)',
-            border: `1px solid ${color}55`,
+            background: 'rgba(12,10,22,0.72)',
+            border: `1px solid ${color}66`,
             whiteSpace: 'nowrap',
             fontVariantNumeric: 'tabular-nums',
           }}
@@ -281,9 +335,7 @@ function Scene({
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
   const roofMembers = members.filter((m) => !m.wall && m.kind !== 'pile' && m.kind !== 'foundation');
   const foundationMembers = members.filter((m) => m.kind === 'pile' || m.kind === 'foundation');
-  const roofSkin = roofMembers.filter((m) => m.kind === 'roof');
   const roofFrame = roofMembers.filter((m) => m.kind !== 'roof');
-  const wallSheets = roofSkin.filter((m) => m.kind === 'roof');
 
   const showRoof = view === 'house' || view === 'roof';
   const showWalls = view !== 'roof';
@@ -400,37 +452,12 @@ function Scene({
             {roofFrame.map((m) => (
               <MemberMesh key={m.id} m={m} theme={theme} />
             ))}
-            {showRoofSkin &&
-              wallSheets.map((m) => (
-                <mesh
-                  key={`skin-${m.id}`}
-                  position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]}
-                  rotation={
-                    m.rot
-                      ? (new THREE.Euler().setFromQuaternion(
-                          new THREE.Quaternion().setFromAxisAngle(
-                            new THREE.Vector3(m.rot.axis[0], m.rot.axis[1], m.rot.axis[2]),
-                            m.rot.angle,
-                          ),
-                        ))
-                      : undefined
-                  }
-                  receiveShadow
-                >
-                  <boxGeometry args={[m.s[0] * S, m.s[1] * S, m.s[2] * S]} />
-                  <meshStandardMaterial
-                    color={theme === 'dark' ? '#3d3168' : '#a78bfa'}
-                    roughness={0.55}
-                    metalness={0.25}
-                    side={THREE.DoubleSide}
-                  />
-                </mesh>
-              ))}
+            {showRoofSkin && <RoofSlab p={project} theme={theme} />}
           </group>
         )}
 
-        {/* wall labels */}
-        {showLabels && (
+        {/* буквы осей — только на большом экране: на телефоне они перекрывают дом */}
+        {showLabels && !lite && (
           <group>
             <Label position={[0, 0.12, (-house.widthY / 2 - 0.55) * 1]} text="A" />
             <Label position={[(-house.lengthX / 2 - 0.55) * 1, 0.12, 0]} text="B" />
@@ -441,7 +468,7 @@ function Scene({
         )}
 
         {/* dimensions */}
-        {showDimensions && <group>
+        {showDimensions && !lite && <group>
           <DimensionLine
             from={[(-house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
             to={[(house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
@@ -477,12 +504,14 @@ function Scene({
         enableDamping
         dampingFactor={0.08}
       />
-      <GizmoHelper alignment="bottom-right" margin={[gizmo, gizmo]}>
-        <GizmoViewport
-          axisColors={['#ff6b9d', '#4ade9b', '#8f52ff']}
-          labelColor={theme === 'dark' ? '#e9e3ff' : '#2a1b4d'}
-        />
-      </GizmoHelper>
+      {!lite && (
+        <GizmoHelper alignment="bottom-right" margin={[gizmo, gizmo]}>
+          <GizmoViewport
+            axisColors={['#ff8fb1', '#6ee7b7', '#a78bfa']}
+            labelColor={theme === 'dark' ? '#e9e3ff' : '#2a1b4d'}
+          />
+        </GizmoHelper>
+      )}
       <directionalLight position={[0, 20, 0]} intensity={0.4} color={dim} />
     </>
   );
@@ -512,10 +541,22 @@ export default function HouseModel({
   const diag = Math.max(project.house.lengthX, project.house.widthY) * 0.001;
   const gizmo = useGizmoMargin();
   const lite = useLite();
-  // на телефоне камера ближе и выше: дом крупный в кадре, крыша не срезана
-  const cam: [number, number, number] = lite
-    ? [diag * 0.98, diag * 0.78, diag * 1.08]
-    : [diag * 1.15, diag * 0.82, diag * 1.3];
+  // габариты модели в метрах — по ним камера вписывает дом в кадр на любом экране
+  const model = useMemo(() => {
+    const L = project.house.lengthX * 0.001;
+    const W = project.house.widthY * 0.001;
+    const H = project.house.wallHeight * 0.001;
+    const rise = project.roof.enabled ? (W / 2) * Math.tan((project.roof.slope * Math.PI) / 180) : 0;
+    const hx = L / 2 + 0.35;
+    const hz = W / 2 + 0.35;
+    const hy = H + rise;
+    return {
+      radius: Math.sqrt(hx * hx + hy * hy + hz * hz),
+      center: [0, hy * 0.42, 0] as [number, number, number],
+      diag: Math.max(L, W),
+    };
+  }, [project.house.lengthX, project.house.widthY, project.house.wallHeight, project.roof.enabled, project.roof.slope]);
+  void diag;
   return (
     <div className={className} style={{ width: '100%', height: '100%' }}>
       <Canvas
@@ -524,9 +565,10 @@ export default function HouseModel({
         performance={{ min: 0.5 }}
         resize={{ debounce: { scroll: 50, resize: 120 } }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
-        camera={{ position: cam, fov: lite ? 42 : 38, near: 0.1, far: 200 }}
+        camera={{ position: [model.diag * 1.6, model.diag * 1.2, model.diag * 2], fov: 40, near: 0.1, far: 400 }}
       >
         <Suspense fallback={null}>
+          <FitCamera radius={model.radius} center={model.center} onDistance={() => undefined} />
           <Scene
             project={project}
             members={members}

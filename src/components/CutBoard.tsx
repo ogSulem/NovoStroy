@@ -1,73 +1,128 @@
+import { useState } from 'react';
 import type { Board } from '../lib/types';
 
+// Роли деталей: спокойная гамма одного тона, различимая и в светлой теме.
+// Ярлык роли читается прямо на плате — не нужно помнить легенду.
 const ROLE_COLORS: Record<string, string> = {
-  стойка: '#a880ff',
-  'стойка проёма': '#c4a3ff',
-  подоконная: '#8f6be8',
-  обвязка: '#7c2ef5',
-  перемычка: '#5b21b6',
-  подоконник: '#b493f5',
-  угол: '#4c1d95',
-  стропило: '#9d7ff0',
-  балка: '#7f5fd6',
-  конёк: '#3b128a',
-  ригель: '#8a63dd',
+  стойка: '#b39cff',
+  'стойка проёма': '#c9b8ff',
+  подоконная: '#a48bf5',
+  обвязка: '#8f74f0',
+  перемычка: '#7d62e6',
+  подоконник: '#c2b2f8',
+  угол: '#6f55d8',
+  стропило: '#9d84f7',
+  балка: '#8c72ec',
+  конёк: '#6a4fd6',
+  ригель: '#a690f2',
 };
 
+const SHORT: Record<string, string> = {
+  стойка: 'стойка',
+  'стойка проёма': 'проём',
+  подоконная: 'подок.',
+  обвязка: 'обвязка',
+  перемычка: 'перем.',
+  подоконник: 'подок.',
+  угол: 'угол',
+  стропило: 'строп.',
+  балка: 'балка',
+  конёк: 'конёк',
+  ригель: 'ригель',
+};
+
+/** Плата раскроя: каждый отрезок подписан длиной и ролью, остаток — штриховкой. */
 export default function CutBoard({ board, max }: { board: Board; max?: number }) {
+  const [open, setOpen] = useState(false);
   const scale = 100 / board.stock;
+  const rest = board.stock - board.used;
+  const wastePct = board.stock ? (rest / board.stock) * 100 : 0;
   let x = 0;
+
   return (
-    <div className="flex items-center gap-2">
-      <span className="tnum w-6 shrink-0 text-right text-[11px] font-bold" style={{ color: 'var(--text-mute)' }}>
-        {board.index}
-      </span>
-      <div
-        className="relative h-6 flex-1 overflow-hidden rounded-[5px]"
-        style={{ background: 'color-mix(in oklab, var(--panel-2) 90%, transparent)', border: '1px solid var(--border)' }}
+    <div className="rounded-[10px]" style={{ background: 'var(--panel-2)' }}>
+      <button
+        className="flex w-full items-center gap-2 px-1.5 py-1"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={`Доска ${board.index}, ${board.stock} мм, остаток ${Math.round(rest)} мм`}
+        title="Показать список деталей на доске"
       >
-        {board.cuts.map((c, i) => {
-          const w = c.len * scale;
-          const el = (
-            <div
-              key={i}
-              title={`${c.role} · ${c.len} мм`}
-              className="group absolute top-0 h-full"
-              style={{
-                left: `${x}%`,
-                width: `calc(${w}% - 1px)`,
-                background: ROLE_COLORS[c.role] ?? '#8f52ff',
-                opacity: 0.92,
-              }}
-            >
-              {w > 6 && (
-                <span className="absolute inset-0 flex items-center justify-center truncate px-1 text-[11px] font-bold text-white/90">
-                  {Math.round(c.len)}
-                </span>
-              )}
-            </div>
-          );
-          x += w;
-          return el;
-        })}
-        {board.stock - board.used > 60 && (
-          <div
-            className="absolute right-0 top-0 h-full"
-            style={{
-              width: `${(board.stock - board.used) * scale}%`,
-              background:
-                'repeating-linear-gradient(45deg, transparent 0 3px, color-mix(in oklab, var(--bad) 22%, transparent) 3px 6px)',
-            }}
-          />
-        )}
-      </div>
-      <span className="tnum w-14 shrink-0 text-[11px] font-bold" style={{ color: 'var(--text-mute)' }}>
-        {Math.round((board.stock - board.used) / 10) / 100} м
-      </span>
-      {max && board.index > max && (
-        <span className="text-[11px] font-bold" style={{ color: 'var(--warn)' }}>
-          +
+        <span className="tnum w-5 shrink-0 text-right text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
+          {board.index}
         </span>
+        <div
+          className="relative h-6 flex-1 overflow-hidden rounded-[5px]"
+          style={{ background: 'var(--panel-3)', border: '1px solid var(--border)' }}
+        >
+          {board.cuts.map((c, i) => {
+            const w = c.len * scale;
+            const el = (
+              <div
+                key={i}
+                title={`${c.role} · ${Math.round(c.len)} мм`}
+                className="absolute top-0 flex h-full items-center justify-center overflow-hidden"
+                style={{
+                  left: `${x}%`,
+                  width: `calc(${w}% - 1px)`,
+                  background: ROLE_COLORS[c.role] ?? '#9d84f7',
+                  borderRight: '1px solid rgba(12,9,24,0.35)',
+                }}
+              >
+                {w > 12 && (
+                  <span className="truncate px-1 text-[11px] font-bold" style={{ color: '#151025' }}>
+                    {Math.round(c.len)}
+                  </span>
+                )}
+              </div>
+            );
+            x += w;
+            return el;
+          })}
+          {rest > 60 && (
+            <div
+              className="absolute right-0 top-0 h-full"
+              style={{
+                width: `${rest * scale}%`,
+                background:
+                  'repeating-linear-gradient(45deg, transparent 0 3px, color-mix(in oklab, var(--warn) 26%, transparent) 3px 6px)',
+              }}
+            />
+          )}
+        </div>
+        <span
+          className="tnum w-14 shrink-0 text-right text-[11px] font-semibold"
+          style={{ color: wastePct > 18 ? 'var(--warn)' : 'var(--text-dim)' }}
+        >
+          {Math.round(rest)} мм
+        </span>
+        {max && board.index > max && (
+          <span className="text-[11px] font-bold" style={{ color: 'var(--warn)' }}>
+            +
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="space-y-1 border-t px-2 py-1.5" style={{ borderColor: 'var(--border)' }}>
+          {board.cuts.length === 0 && (
+            <div className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
+              Плата пустая
+            </div>
+          )}
+          {board.cuts.map((c, i) => (
+            <div key={i} className="flex items-center gap-2 text-[11.5px]">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+                style={{ background: ROLE_COLORS[c.role] ?? '#9d84f7' }}
+              />
+              <span className="min-w-0 flex-1 truncate" style={{ color: 'var(--text-dim)' }}>
+                {SHORT[c.role] ?? c.role}
+              </span>
+              <span className="tnum font-semibold">{Math.round(c.len)} мм</span>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -205,6 +205,11 @@ section('разделы (десктоп 1440)');
     ['Дом', 'Каркас', 'Обшивка', 'Крыша'].every((m) => stageText.includes(m) || stage?.querySelector(`[aria-label="${m}"]`)),
   );
   check('размеры дома на сцене', /\d{3,5} × \d{3,5} × \d{3,5}/.test(stageText), stageText.match(/\d{3,5} × \d{3,5} × \d{3,5}/)?.[0] ?? '');
+  // регрессия прохода 7: сцена не имела высоты и canvas оставался 300×150 —
+  // дом не был виден ни на одном экране. Проверяем, что контейнер тянется по родителю.
+  const vpRoot = stage?.firstElementChild;
+  const vpCls = String(vpRoot?.className ?? '');
+  check('3D-сцена растянута по контейнеру', /absolute/.test(vpCls) && /inset-0/.test(vpCls), vpCls.slice(0, 60));
   check('без WebGL показана схема каркаса', stageText.includes('Схема каркаса'));
 
   // один поиск

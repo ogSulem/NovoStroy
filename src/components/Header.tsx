@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   Cloud,
@@ -90,10 +91,12 @@ export function Header({
             boxShadow: '0 6px 14px -10px var(--accent-2), inset 0 1px 0 rgba(255,255,255,.28)',
           }}
         >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M3.5 10.5 12 3.5l8.5 7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M5.8 9.6V20h12.4V9.6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
-            <path d="M9.8 20v-5.6h4.4V20" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            {/* двускатная кровля — знак конструктора, а не «иконка домика» */}
+            <path d="M2.6 11.2 12 3.4l9.4 7.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M12 3.4v17.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity=".55" />
+            <path d="M5.4 9.4v10.9M18.6 9.4v10.9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M3 20.6h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity=".8" />
           </svg>
         </span>
         <span className="hidden text-[14px] font-extrabold tracking-[-0.02em] sm:block">NovoStroy</span>
@@ -116,12 +119,12 @@ export function Header({
       <div className="ml-auto flex items-center gap-1">
         <button
           onClick={() => setTab('estimate')}
-          className="hdr-cost mr-0.5 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 transition-colors hover:border-[var(--border-strong)]"
+          className="hdr-cost mr-0.5 flex min-h-9 items-center gap-1.5 rounded-[10px] border px-2.5 transition-colors hover:border-[var(--border-strong)]"
           style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}
           title="Итого по смете — открыть расчёт"
           aria-label={`Итого по смете ${money(computedTotal)} — открыть расчёт`}
         >
-          <span className="tnum text-[12.5px] font-extrabold">{money(computedTotal)}</span>
+          <span className="tnum text-[12.5px] font-extrabold tracking-[-0.01em]">{money(computedTotal)}</span>
           <span className="hidden text-[11px] font-semibold lg:inline" style={{ color: 'var(--text-mute)' }}>
             итого
           </span>
@@ -157,7 +160,7 @@ export function Header({
 
         {/* облако — отдельной кнопкой, чтобы поиск не открывал два разных окна */}
         <button
-          className="btn btn-ghost btn-sm relative !p-2"
+          className="btn btn-ghost btn-sm relative hidden !p-2 md:inline-flex"
           onClick={onCloud}
           title={user ? `Облако: ${user.org?.name ?? ''} · ${user.name}` : 'Облако и команда'}
           aria-label={user ? 'Облако и команда' : 'Облако'}
@@ -191,7 +194,7 @@ export function Header({
           <span className="hidden md:inline">{savedFlash ? 'Сохранено' : 'Сохранить'}</span>
         </button>
 
-        <button className="btn btn-primary btn-sm" onClick={onExport} aria-label="Экспорт проекта">
+        <button className="btn btn-primary btn-sm hidden sm:inline-flex" onClick={onExport} aria-label="Экспорт проекта">
           <Download size={15} />
           <span className="hidden sm:inline">Экспорт</span>
         </button>
@@ -218,7 +221,7 @@ export function Header({
         </button>
       </div>
 
-      {menu && (
+      {menu && createPortal(
         <div
           className="fixed inset-0 z-[70] sm:hidden"
           style={{ background: 'rgba(8,6,16,.6)', backdropFilter: 'blur(4px)' }}
@@ -231,24 +234,17 @@ export function Header({
             style={{ background: 'var(--bg-soft)', borderColor: 'var(--border)' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="truncate text-[15px] font-extrabold tracking-tight">{project.name || 'Без названия'}</h2>
-                <p className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                  {project.client || 'Заказчик не указан'}
+                <h2 className="text-[15px] font-extrabold tracking-[-0.01em]">Действия</h2>
+                <p className="mt-0.5 truncate text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
+                  {project.name || 'Без названия'} · {project.client || 'заказчик не указан'}
                 </p>
               </div>
               <button className="btn btn-ghost btn-sm !p-2" onClick={() => setMenu(false)} aria-label="Закрыть">
                 <X size={16} />
               </button>
             </div>
-            <input
-              className="field mb-2"
-              value={project.name}
-              onChange={(e) => setProject((p) => void (p.name = e.target.value))}
-              aria-label="Название проекта"
-              placeholder="Название проекта"
-            />
             <div className="grid grid-cols-2 gap-2">
               {[
                 { icon: <Save size={15} />, label: savedFlash ? 'Сохранено' : 'Сохранить', run: () => { saveCurrent(); setSavedFlash(true); } },
@@ -276,7 +272,8 @@ export function Header({
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </header>
   );

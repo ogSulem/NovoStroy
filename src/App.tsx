@@ -304,15 +304,12 @@ export default function App() {
         <main className="app-stage relative min-w-0 flex-1" data-collapsed={stageCollapsed}>
           <Viewport c={c} />
           <button
-            className="stage-handle no-print absolute bottom-1 left-1/2 z-20 -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold"
-            style={{ background: 'var(--panel-2)', border: '1px solid var(--border)', color: 'var(--text-dim)' }}
+            className="stage-handle no-print absolute bottom-0 left-1/2 z-20 flex -translate-x-1/2 items-center"
+            style={{ background: 'color-mix(in oklab, var(--panel-2) 92%, transparent)', border: '1px solid var(--border)', color: 'var(--text-mute)' }}
             onClick={() => setStageCollapsed((v) => !v)}
             aria-label={stageCollapsed ? 'Развернуть 3D' : 'Свернуть 3D'}
           >
-            <span
-              className="block h-[3px] w-8 rounded-full"
-              style={{ background: 'var(--text-mute)' }}
-            />
+            <span className="block h-[2px] w-6 rounded-full" style={{ background: 'currentColor' }} />
             {stageCollapsed ? 'развернуть' : 'свернуть'}
           </button>
         </main>

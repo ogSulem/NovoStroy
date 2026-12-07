@@ -126,6 +126,7 @@ body::before {
   z-index: 0;
 }
 
+@layer components {
 .glass {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -242,6 +243,14 @@ button {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-mute);
+  line-height: 1.35;
+}
+/* подписи полей на телефоне не «кричат» и не занимают полстроки */
+@media (max-width: 767px) {
+  .lbl {
+    letter-spacing: 0.04em;
+    font-size: 11px;
+  }
 }
 
 .btn {
@@ -397,6 +406,8 @@ button {
   transform: translateX(16px);
 }
 
+}
+
 .print-only {
   display: none;
 }
@@ -465,7 +476,18 @@ button {
   }
   .app-panel-scroll {
     overflow: visible !important;
-    padding: 14px 14px calc(112px + env(safe-area-inset-bottom, 0px)) !important;
+    /* нижний отступ — под плавающую навигацию, чтобы последняя карточка читалась целиком */
+    padding: 14px 14px calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .app-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  /* заголовок раздела на телефоне — плотная строка, чтобы параметры начинались выше */
+  .app-panel > header,
+  .app-panel .panel-head {
+    padding-top: 12px;
+    padding-bottom: 12px;
   }
   /* на телефоне карточки дышат шире, поля — крупнее */
   .card {
@@ -523,6 +545,21 @@ button {
   }
   .card {
     border-radius: 18px;
+  }
+}
+
+/* шапка на телефоне: иконочные кнопки не меньше 44×44 — пальцем не промахнуться */
+@media (max-width: 767px) {
+  header button[aria-label],
+  header .btn {
+    min-width: 44px;
+  }
+  /* на телефоне суммы в шапке нет — она есть в панели и в нижней навигации */
+  .hdr-cost {
+    display: none;
+  }
+  header .btn-sm {
+    padding-inline: 10px;
   }
 }
 
@@ -627,6 +664,26 @@ button {
   }
 }
 
+/* 3D: ручка сворачивания — тонкая полоска у нижней кромки сцены */
+.stage-handle {
+  height: 18px;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 1;
+  gap: 6px;
+  border-radius: 999px;
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+}
+.stage-handle:hover {
+  opacity: 1;
+}
+@media (min-width: 768px) {
+  .stage-handle {
+    display: none;
+  }
+}
+
 /* 3D: подсказка для тач-устройств и ручка сворачивания */
 .stage-handle {
   display: none;
@@ -682,4 +739,19 @@ input[type='number'] {
 .field:focus-visible {
   outline: none;
   box-shadow: var(--ring);
+}
+/* поля и поисковые строки: рамка фокуса рисуется на самом поле, а не вокруг него */
+/* только клавиатурный фокус: мышью и пальцем рамка не нужна — поле и так видно */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: color-mix(in oklab, var(--accent) 62%, transparent);
+}
+input.field:focus-visible {
+  border-color: color-mix(in oklab, var(--accent) 62%, transparent);
+  box-shadow: none;
+}
+/* поиск с иконкой: иконка не должна наезжать на placeholder */
+.field-with-icon {
+  padding-left: 38px;
 }

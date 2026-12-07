@@ -68,7 +68,13 @@ export default function Viewport({ c }: { c: Computed }) {
 
   return (
     <div
-      className={clsx('relative overflow-hidden', full && 'fixed inset-0 z-[70] rounded-none sm:inset-3 sm:rounded-2xl')}
+      // absolute inset-0 обязателен: сцена живёт внутри main.app-stage и не имеет
+      // собственного содержимого в потоке — без этого высота была нулевой
+      // и canvas оставался 300×150, то есть дом не был виден нигде
+      className={clsx(
+        'absolute inset-0 overflow-hidden',
+        full && 'fixed inset-0 z-[70] rounded-none sm:inset-3 sm:rounded-2xl',
+      )}
       style={{
         background: theme === 'dark' ? 'radial-gradient(120% 100% at 50% 0%, #16142a 0%, #08070f 62%)' : 'radial-gradient(120% 100% at 50% 0%, #ffffff 0%, #eceaf5 65%)',
         border: full ? '1px solid var(--border-strong)' : 'none',
@@ -129,8 +135,12 @@ export default function Viewport({ c }: { c: Computed }) {
           ))}
         </div>
 
-        <div className="glass flex w-fit items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold" style={{ borderColor: 'var(--border)' }}>
-          <Grid3x3 size={12} style={{ color: 'var(--accent)' }} />
+        <div
+          className="glass flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold"
+          style={{ borderColor: 'var(--border)' }}
+          title="Габариты дома: длина × ширина × высота стен, мм"
+        >
+          <Grid3x3 size={11} style={{ color: 'var(--accent)' }} />
           <span className="tnum">
             {project.house.lengthX} × {project.house.widthY} × {project.house.wallHeight}
           </span>
@@ -240,11 +250,6 @@ export default function Viewport({ c }: { c: Computed }) {
       >
         ЛКМ — вращение · колесо — зум · ПКМ — панорама
       </div>
-      {isTouch && (
-        <div className="pointer-events-none absolute bottom-11 right-2 rounded-full px-2.5 py-1 text-[11px] font-semibold opacity-75" style={{ color: 'var(--text-mute)' }}>
-          один палец — вращение · два — зум
-        </div>
-      )}
 
       {full && (
         <button

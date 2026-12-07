@@ -40,28 +40,31 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
       <div className="mx-auto w-full max-w-[1160px] px-5 pt-6 sm:px-8 sm:pt-10">
         {/* верхняя строка продукта */}
         <header className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <span
-              className="grid h-9 w-9 place-items-center rounded-[10px] text-white"
+              className="grid h-10 w-10 place-items-center rounded-[11px] text-white"
               style={{
-                background: 'linear-gradient(160deg, color-mix(in oklab, var(--accent-2) 82%, white 18%), var(--accent-2))',
+                background: 'linear-gradient(160deg, color-mix(in oklab, var(--accent-2) 84%, white 16%), var(--accent-2))',
                 boxShadow: '0 8px 18px -12px var(--accent-2), inset 0 1px 0 rgba(255,255,255,.28)',
               }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path d="M3.5 10.5 12 3.5l8.5 7" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M5.8 9.6V20h12.4V9.6" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
-                <path d="M9.8 20v-5.6h4.4V20" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
+                <path d="M2.6 11.2 12 3.4l9.4 7.8" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M12 3.4v17.2" stroke="white" strokeWidth="1.4" strokeLinecap="round" opacity=".55" />
+                <path d="M5.4 9.4v10.9M18.6 9.4v10.9" stroke="white" strokeWidth="2" strokeLinecap="round" />
+                <path d="M3 20.6h18" stroke="white" strokeWidth="2" strokeLinecap="round" opacity=".8" />
               </svg>
             </span>
             <div className="leading-none">
-              <div className="text-[14.5px] font-extrabold tracking-[-0.02em]">NovoStroy</div>
-              <div className="mt-1 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
+              <div className="text-[15px] font-extrabold tracking-[-0.02em]">NovoStroy</div>
+              <div className="mt-0.5 text-[11.5px] font-semibold" style={{ color: 'var(--text-mute)' }}>
                 Конструктор каркасного дома
               </div>
             </div>
           </div>
-          <span className="chip hidden sm:inline-flex">Версия для проектирования · 2026</span>
+          <span className="chip hidden items-center gap-1.5 sm:inline-flex">
+            <ShieldCheck size={12} /> Расчёт по СП
+          </span>
         </header>
 
         {/* главный блок */}
@@ -105,7 +108,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
             >
               <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>
                 <span>Демо-проект · 8 × 8 с мансардой</span>
-                <span className="chip">шаблон</span>
+                <span className="chip">демо</span>
               </div>
               <svg viewBox="0 0 320 190" className="mt-3 w-full" role="img" aria-label="Схема каркасного дома">
                 <defs>
