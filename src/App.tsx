@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, FileJson, FileSpreadsheet, FileText, X, Box } from 'lucide-react';
+import { Download, FileJson, FileSpreadsheet, FileText, Link2, X, Box } from 'lucide-react';
 import { useStore, type TabId } from './store';
 import { computeProject } from './lib/calc';
 import { Header } from './components/Header';
@@ -30,7 +30,7 @@ import AuditPanel from './components/AuditPanel';
 import type { Project } from './lib/types';
 import Welcome from './components/Welcome';
 
-import { cloud } from './lib/cloud';
+import { cloud, cloudAvailable } from './lib/cloud';
 
 async function loadFromShare(): Promise<Project | null> {
   const m = location.pathname.match(/^\/share\/([\w-]+)$/);
@@ -63,6 +63,7 @@ export default function App() {
   const [gallery, setGallery] = useState(false);
   const [cloudOpen, setCloudOpen] = useState(false);
   const [orgOpen, setOrgOpen] = useState(false);
+  const [cloudOn, setCloudOn] = useState(false);
 
   const start = (p: Project | null) => {
     if (p) load(p);
@@ -95,6 +96,7 @@ export default function App() {
 
   // облако: кто вошёл и нет ли проекта в ссылке /share/<token>
   useEffect(() => {
+    cloudAvailable().then(setCloudOn);
     initCloud().catch(() => undefined);
     loadFromShare().then((p) => {
       if (!p) return;
@@ -441,9 +443,35 @@ export default function App() {
                   run: async () => {
                     const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
                     await navigator.clipboard.writeText(`${location.origin}${location.pathname}#p=${data}`);
+                    useStore.getState().toast('Ссылка скопирована — откройте на телефоне или отправьте заказчику', 'ok');
                     setExportOpen(false);
                   },
                 },
+                ...(cloudOn
+                  ? [
+                      {
+                        icon: <Link2 size={16} />,
+                        title: 'Открыть проект заказчику',
+                        desc: 'Стабильная ссылка /share/… с живым проектом',
+                        run: async () => {
+                          const st = useStore.getState();
+                          if (st.openCloudId) {
+                            try {
+                              const { url } = await cloud.share(st.openCloudId, 0);
+                              const abs = url.startsWith('http') ? url : `${location.origin}${url}`;
+                              await navigator.clipboard?.writeText(abs).catch(() => undefined);
+                              st.toast('Ссылка для заказчика скопирована', 'ok');
+                              return;
+                            } catch {
+                              /* ниже предложим войти */
+                            }
+                          }
+                          setExportOpen(false);
+                          setCloudOpen(true);
+                        },
+                      },
+                    ]
+                  : []),
               ].map((o) => (
                 <button key={o.title} onClick={o.run} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors hover:bg-[var(--accent-soft)]" style={{ borderColor: 'var(--border)' }}>
                   <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
