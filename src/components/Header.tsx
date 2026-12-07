@@ -76,22 +76,30 @@ export function Header({
       className="no-print relative z-20 flex h-14 shrink-0 items-center gap-2 border-b px-2.5 sm:px-4"
       style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 88%, transparent)', backdropFilter: 'blur(18px)' }}
     >
-      {/* на телефоне лого не нужно — там нижняя навигация; оставляем только название проекта */}
+      {/* логотип: одна и та же плашка на телефоне и на десктопе */}
       <button
         onClick={onHome}
         title="На главный экран"
-        aria-label="На главный экран"
-        className="hidden h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-opacity hover:opacity-90 md:grid"
-        style={{ background: 'var(--accent-2)' }}
+        aria-label="На главный экран — NovoStroy"
+        className="flex h-9 shrink-0 items-center gap-2 rounded-[10px] px-1 transition-colors hover:bg-[var(--panel-2)] md:px-1.5"
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
-          <path d="M3.5 10.5 12 3.5l8.5 7" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M5.8 9.6V20h12.4V9.6" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
-          <path d="M9.8 20v-5.6h4.4V20" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <span
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white"
+          style={{
+            background: 'linear-gradient(160deg, color-mix(in oklab, var(--accent-2) 82%, white 18%), var(--accent-2))',
+            boxShadow: '0 6px 14px -10px var(--accent-2), inset 0 1px 0 rgba(255,255,255,.28)',
+          }}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M3.5 10.5 12 3.5l8.5 7" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M5.8 9.6V20h12.4V9.6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
+            <path d="M9.8 20v-5.6h4.4V20" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <span className="hidden text-[14px] font-extrabold tracking-[-0.02em] sm:block">NovoStroy</span>
       </button>
 
-      <div className="hidden h-6 w-px md:block" style={{ background: 'var(--border)' }} />
+      <div className="h-6 w-px shrink-0" style={{ background: 'var(--border)' }} />
 
       {/* название проекта — редактируется прямо здесь */}
       <label className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-1 transition-colors hover:bg-[var(--panel-2)] focus-within:bg-[var(--panel-2)] md:max-w-[340px] md:flex-none">
@@ -119,15 +127,6 @@ export function Header({
           </span>
         </button>
 
-        <button
-          className="btn btn-ghost btn-sm !p-2 md:hidden"
-          onClick={onPalette}
-          title="Найти и выполнить"
-          aria-label="Найти и выполнить команду"
-        >
-          <Search size={17} />
-        </button>
-
         <div className="hidden items-center gap-0.5 rounded-[11px] border p-0.5 md:flex" style={{ borderColor: 'var(--border)' }}>
           <button className="btn btn-ghost btn-sm !p-2" onClick={undo} disabled={!canUndo} title={`Отменить ${mac ? '⌘Z' : 'Ctrl+Z'}`} aria-label="Отменить" style={{ opacity: canUndo ? 1 : 0.35 }}>
             <Undo2 size={15} />
@@ -137,19 +136,37 @@ export function Header({
           </button>
         </div>
 
+        {/* один поиск на всё приложение: иконка на телефоне, строка с ⌘K на десктопе —
+            это один и тот же элемент, поэтому дублей в интерфейсе нет */}
         <button
-          className="btn btn-ghost btn-sm relative !px-2"
-          onClick={user ? onCloud : onPalette}
-          title={user ? `Облако: ${user.org?.name ?? ''} · ${user.name}` : 'Найти и выполнить команду'}
-          aria-label={user ? 'Облако и команда' : 'Команды'}
+          className="flex min-h-9 items-center gap-2 rounded-[10px] border px-2 text-[12px] font-medium transition-colors hover:border-[var(--border-strong)] md:min-h-8 md:px-2.5"
+          style={{ borderColor: 'var(--border)', background: 'var(--panel-2)', color: 'var(--text-mute)' }}
+          onClick={onPalette}
+          title={mac ? 'Найти и выполнить — ⌘K' : 'Найти и выполнить — Ctrl K'}
+          aria-label="Найти и выполнить команду"
         >
-          <Search size={16} />
-          {user && (
-            <span
-              className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
-              style={{ background: openCloudId ? 'var(--accent)' : 'var(--good)' }}
-            />
-          )}
+          <Search size={16} className="md:h-3.5 md:w-3.5" />
+          <span className="hidden md:inline">Поиск</span>
+          <kbd
+            className="ml-1 hidden rounded-[5px] border px-1 py-px text-[11px] font-semibold md:inline-block"
+            style={{ borderColor: 'var(--border)', color: 'var(--text-dim)' }}
+          >
+            {mac ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        </button>
+
+        {/* облако — отдельной кнопкой, чтобы поиск не открывал два разных окна */}
+        <button
+          className="btn btn-ghost btn-sm relative !p-2"
+          onClick={onCloud}
+          title={user ? `Облако: ${user.org?.name ?? ''} · ${user.name}` : 'Облако и команда'}
+          aria-label={user ? 'Облако и команда' : 'Облако'}
+        >
+          <Cloud size={16} />
+          <span
+            className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
+            style={{ background: user ? (openCloudId ? 'var(--accent)' : 'var(--good)') : 'var(--text-mute)' }}
+          />
         </button>
 
         <button className="btn btn-ghost btn-sm hidden sm:inline-flex" onClick={onGallery} title="Мои проекты (⌘O)" aria-label="Мои проекты">
@@ -180,7 +197,7 @@ export function Header({
         </button>
 
         <button
-          className="btn btn-sm"
+          className="btn btn-sm hidden sm:inline-flex"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           title="Сменить тему"
           aria-label="Сменить тему"
@@ -236,18 +253,18 @@ export function Header({
               {[
                 { icon: <Save size={15} />, label: savedFlash ? 'Сохранено' : 'Сохранить', run: () => { saveCurrent(); setSavedFlash(true); } },
                 { icon: <FolderOpen size={15} />, label: 'Мои проекты', run: onGallery },
-                { icon: <Search size={15} />, label: 'Найти и выполнить', run: onPalette },
                 { icon: <Cloud size={15} />, label: user ? 'Облако' : 'Войти в облако', run: onCloud },
-                { icon: <Search size={15} />, label: 'Команды', run: onPalette },
-                { icon: <Share2 size={15} />, label: copied ? 'Ссылка ок' : 'Ссылка', run: () => void copyLink() },
+                { icon: <Share2 size={15} />, label: copied ? 'Ссылка скопирована' : 'Ссылка', run: () => void copyLink() },
                 { icon: <Printer size={15} />, label: 'Печать / PDF', run: onPrint },
+                { icon: <Search size={15} />, label: 'Найти и выполнить', run: onPalette },
                 { icon: <Undo2 size={15} />, label: 'Отменить', run: undo },
                 { icon: <Redo2 size={15} />, label: 'Повторить', run: redo },
+                { icon: <Sun size={15} />, label: theme === 'dark' ? 'Светлая тема' : 'Тёмная тема', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
                 { icon: <RotateCcw size={15} />, label: 'Сбросить проект', run: reset },
               ].map((a) => (
                 <button
                   key={a.label}
-                  className="btn justify-start"
+                  className="btn min-h-11 justify-start"
                   onClick={() => {
                     setMenu(false);
                     a.run();

@@ -28,6 +28,18 @@ export default function Viewport({ c }: { c: Computed }) {
   const [full, setFull] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
   const [isTouch, setIsTouch] = useState(false);
+  // ранняя проверка WebGL: иначе на части мобильных WebView сцена остаётся пустой
+  const [noWebgl, setNoWebgl] = useState(false);
+
+  useEffect(() => {
+    try {
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2') ?? probe.getContext('webgl');
+      setNoWebgl(!gl);
+    } catch {
+      setNoWebgl(true);
+    }
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px), (pointer: coarse)');
@@ -64,6 +76,7 @@ export default function Viewport({ c }: { c: Computed }) {
       }}
     >
       <ErrorBoundary label="Не удалось отрисовать 3D" fallback={<StageFallback project={project} c={c} />}>
+        {noWebgl ? <StageFallback project={project} c={c} /> : (
         <Suspense
           fallback={
             <div className="absolute inset-0 grid place-items-center">
@@ -88,6 +101,7 @@ export default function Viewport({ c }: { c: Computed }) {
           className="absolute inset-0"
         />
         </Suspense>
+        )}
       </ErrorBoundary>
 
       {/* top-left stage switcher */}
@@ -100,7 +114,7 @@ export default function Viewport({ c }: { c: Computed }) {
             <button
               key={m.id}
               onClick={() => setMode(m.id)}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-bold transition-colors sm:px-2.5"
+              className="flex min-h-8 items-center gap-1.5 rounded-[9px] px-2 text-[11.5px] font-semibold transition-colors"
               aria-label={m.label}
               aria-pressed={mode === m.id}
               style={{
@@ -110,12 +124,12 @@ export default function Viewport({ c }: { c: Computed }) {
               }}
             >
               {m.icon}
-              <span className="hidden sm:inline">{m.label}</span>
+              <span className="hidden min-[420px]:inline sm:inline">{m.label}</span>
             </button>
           ))}
         </div>
 
-        <div className="glass hidden w-fit items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-bold sm:flex" style={{ borderColor: 'var(--border)' }}>
+        <div className="glass flex w-fit items-center gap-2 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold" style={{ borderColor: 'var(--border)' }}>
           <Grid3x3 size={12} style={{ color: 'var(--accent)' }} />
           <span className="tnum">
             {project.house.lengthX} × {project.house.widthY} × {project.house.wallHeight}
@@ -124,8 +138,32 @@ export default function Viewport({ c }: { c: Computed }) {
       </div>
 
       {/* right controls */}
-      <div className="absolute right-3 top-3 flex flex-col gap-2">
-        <div className="glass flex flex-col overflow-hidden rounded-xl" style={{ borderColor: 'var(--border-strong)' }}>
+      <div className="absolute right-2.5 top-2.5 flex flex-col items-end gap-2">
+        {/* на телефоне модель перекрывается меньше: только «на весь экран» и меню */}
+        <div className="glass flex overflow-hidden rounded-xl sm:hidden" style={{ borderColor: 'var(--border-strong)' }}>
+          <button
+            className="grid h-9 w-9 place-items-center"
+            title={full ? 'Свернуть' : 'На весь экран'}
+            aria-label={full ? 'Свернуть 3D-сцену' : 'Развернуть 3D-сцену на весь экран'}
+            onClick={() => setFull(!full)}
+            style={{ color: 'var(--text-dim)' }}
+          >
+            {full ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          </button>
+          <div className="w-px" style={{ background: 'var(--border)' }} />
+          <button
+            className="grid h-9 w-9 place-items-center"
+            title={autoRotate ? 'Остановить вращение' : 'Автоповорот'}
+            aria-label={autoRotate ? 'Остановить автоматическое вращение' : 'Включить автоповорот'}
+            aria-pressed={autoRotate}
+            onClick={() => setAutoRotate(!autoRotate)}
+            style={{ color: autoRotate ? 'var(--accent)' : 'var(--text-dim)' }}
+          >
+            <RotateCw size={15} />
+          </button>
+        </div>
+
+        <div className="glass hidden flex-col overflow-hidden rounded-xl sm:flex" style={{ borderColor: 'var(--border-strong)' }}>
           <button
             className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={showLabels ? 'Скрыть подписи' : 'Показать подписи'}
@@ -168,6 +206,16 @@ export default function Viewport({ c }: { c: Computed }) {
             {full ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </button>
         </div>
+      </div>
+
+      {/* на телефоне сцена подписана: видно, что это 3D-модель дома, а не картинка */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center sm:hidden">
+        <span
+          className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+          style={{ background: 'color-mix(in oklab, var(--panel-solid) 72%, transparent)', color: 'var(--text-dim)', backdropFilter: 'blur(10px)' }}
+        >
+          {modes.find((m) => m.id === mode)?.label} · 3D
+        </span>
       </div>
 
       {/* bottom stats: на телефоне не мешаем модели — цифры есть в панели */}

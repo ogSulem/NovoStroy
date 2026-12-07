@@ -15,18 +15,29 @@ export default function Toasts() {
             key={t.id}
             role="status"
             aria-live="polite"
-            className="pointer-events-auto flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 sm:w-auto"
+            className="pointer-events-auto flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2.5 sm:w-auto"
             style={{
-              background: 'var(--panel-solid)',
-              border: `1px solid ${color}`,
-              boxShadow: '0 18px 40px -20px rgba(0,0,0,.7)',
+              background: 'color-mix(in oklab, var(--panel-solid) 94%, transparent)',
+              border: '1px solid var(--border-strong)',
+              boxShadow: 'var(--shadow-lg)',
+              backdropFilter: 'blur(16px)',
               animation: 'toastIn .22s cubic-bezier(.4,1.3,.6,1)',
             }}
           >
-            <span style={{ color }}>{icon}</span>
-            <span className="text-[12px] font-semibold">{t.text}</span>
-            <button onClick={() => dismissToast(t.id)} style={{ color: 'var(--text-mute)' }} aria-label="Скрыть уведомление">
-              <X size={13} />
+            <span
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px]"
+              style={{ color, background: `color-mix(in oklab, ${color} 14%, transparent)` }}
+            >
+              {icon}
+            </span>
+            <span className="text-[12.5px] font-medium leading-snug">{t.text}</span>
+            <button
+              onClick={() => dismissToast(t.id)}
+              className="ml-1 grid h-7 w-7 shrink-0 place-items-center rounded-[7px] transition-colors hover:bg-[var(--panel-2)]"
+              style={{ color: 'var(--text-mute)' }}
+              aria-label="Скрыть уведомление"
+            >
+              <X size={14} />
             </button>
           </div>
         );

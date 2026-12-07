@@ -31,6 +31,8 @@ jobs:
         run: |
           npx tsc -b
           npm run build
+      - name: UI-проверки (десктоп и телефон)
+        run: npm run test:ui
       - name: Проверить, что ассеты относительные (работает из подпапки)
         run: grep -q 'src="./assets/' dist/index.html
       - name: Проверить штамп сборки и отсутствие кэша на версию
