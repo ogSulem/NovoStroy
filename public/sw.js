@@ -1,5 +1,5 @@
 /* NovoStroy service worker: приложение открывается офлайн и ставится на телефон. */
-const CACHE = 'novostroy-v2';
+const CACHE = 'novostroy-v3';
 const SHELL = ['./', './index.html', './favicon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

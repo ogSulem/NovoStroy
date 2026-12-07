@@ -58,6 +58,7 @@ export function Header({
 
   const copyLink = async () => {
     const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
+    // ссылка работает и из подпапки (GitHub Pages), и с корня домена
     const url = `${location.origin}${location.pathname}#p=${data}`;
     try {
       await navigator.clipboard.writeText(url);

@@ -33,7 +33,7 @@ import Welcome from './components/Welcome';
 import { cloud, cloudAvailable } from './lib/cloud';
 
 async function loadFromShare(): Promise<Project | null> {
-  const m = location.pathname.match(/^\/share\/([\w-]+)$/);
+  const m = location.pathname.match(/\/share\/([\w-]+)$/);
   if (!m) return null;
   try {
     const res = await cloud.shared(m[1]);
