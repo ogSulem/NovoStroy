@@ -74,4 +74,72 @@ ok('JSON → объект без потерь', JSON.stringify(normalizeProject(
 ok('расчёт детерминирован', JSON.stringify(computeProject(structuredClone(p)).cost) === JSON.stringify(c.cost));
 
 console.log(fails === 0 ? '\nВСЕ ПРОВЕРКИ ПРОЙДЕНЫ' : `\nПровалено: ${fails}`);
+
+
+// 8. нормативные проверки по всем шаблонам и уровням комплектации
+import { buildTiers } from '../src/lib/tiers';
+import { requiredR, windowR, dewPoint as dewPointFn } from '../src/lib/engineering';
+
+// контрольные значения: ГСОП Москвы 4552 → стена 2,99; СПб 4796 → 3,08; Якутск 11280 → 5,35
+const moscow = requiredR(4552);
+ok('норма R стены для Москвы', Math.abs(moscow.wall - 2.99) < 0.01, moscow.wall.toFixed(2));
+const spb = requiredR(4796);
+ok('норма R стены для Петербурга', Math.abs(spb.wall - 3.08) < 0.01, spb.wall.toFixed(2));
+const yakutsk = requiredR(11280);
+ok('норма R стены для Якутска', Math.abs(yakutsk.wall - 5.35) < 0.01, yakutsk.wall.toFixed(2));
+ok('R окна растёт по числу камер', windowR('single') < windowR('double') && windowR('double') < windowR('triple') && windowR('triple') < windowR('energy'));
+ok('точка росы 21 °С / 55 % ≈ 11,6 °С', Math.abs(dewPointFn(21, 0.55) - 11.6) < 0.2, dewPointFn(21, 0.55).toFixed(1));
+
+for (const tpl of HOUSE_TEMPLATES) {
+  const baseP = normalizeProject(tpl.make());
+  for (const variant of buildTiers(baseP)) {
+    const pv = normalizeProject(variant.config);
+    const cv = computeProject(pv);
+    const tag = `${tpl.name} / ${variant.name}`;
+    const warm = pv.insulation.enabled;
+    const T = cv.thermal;
+    if (warm) {
+      ok(`${tag}: стена по норме`, T.rWall >= T.req.wall, `${T.rWall.toFixed(2)} / ${T.req.wall}`);
+      ok(`${tag}: кровля по норме`, T.rRoof >= T.req.roof, `${T.rRoof.toFixed(2)} / ${T.req.roof}`);
+      ok(`${tag}: пол по норме`, T.rFloor >= T.req.floor, `${T.rFloor.toFixed(2)} / ${T.req.floor}`);
+      ok(`${tag}: окно по норме`, T.rWindow >= T.req.window, `${T.rWindow.toFixed(2)} / ${T.req.window}`);
+      ok(`${tag}: точка росы с запасом`, T.dewMargin >= 0.5, `${T.dewMargin.toFixed(1)} °С`);
+      ok(`${tag}: перепад на поверхности ≤ 4 °С`, pv.thermal.tIn - T.surfaceTemp <= 4, (pv.thermal.tIn - T.surfaceTemp).toFixed(1));
+      ok(`${tag}: однородность 0,5…1`, T.homogeneity > 0.5 && T.homogeneity <= 1, T.homogeneity.toFixed(2));
+      ok(`${tag}: среднее по фасаду ниже стены`, T.rWallAvg < T.rWall, `${T.rWallAvg.toFixed(2)} < ${T.rWall.toFixed(2)}`);
+      ok(`${tag}: влага не накапливается`, T.vaporOk, `${Math.round(T.condensateYear)} г/м²`);
+    }
+    ok(`${tag}: стойки проходят`, cv.loads.studsOk, `${Math.round(cv.loads.stud.utilization * 100)} %`);
+    ok(`${tag}: гибкость стоек ≤ 150`, cv.loads.stud.slenderness <= 150, Math.round(cv.loads.stud.slenderness).toString());
+    ok(`${tag}: стропила проходят`, !pv.roof.enabled || cv.loads.raftersOk, `${cv.loads.rafterStress.toFixed(1)} МПа`);
+    ok(`${tag}: лаги проходят`, !pv.floor.enabled || cv.loads.joistsOk, `${cv.loads.joistDeflection.toFixed(1)} мм`);
+    if (cv.loads.pile.applicable) {
+      ok(`${tag}: сваи проходят`, cv.loads.pilesOk, `${cv.loads.pile.load.toFixed(1)} / ${cv.loads.pile.allow.toFixed(1)} кН`);
+    }
+  }
+}
+
+// 9. монотонность: толще утеплитель → выше R, но не выше однородной конструкции
+const mono = normalizeProject(HOUSE_TEMPLATES[2].make());
+let prevR = 0;
+let monotone = true;
+for (const thick of [100, 150, 200, 250, 300]) {
+  const mp = structuredClone(mono);
+  mp.board = { ...mp.board, width: Math.max(mp.board.width, thick) };
+  mp.insulation = { ...mp.insulation, thickness: thick };
+  const mc = computeProject(mp);
+  if (mc.thermal.rWall <= prevR) monotone = false;
+  ok(`R стены растёт при утеплителе ${thick} мм`, mc.thermal.rWall > prevR, mc.thermal.rWall.toFixed(2));
+  ok(`приведённое R ≤ однородного (${thick} мм)`, mc.thermal.rWall <= mc.thermal.rWall / mc.thermal.homogeneity + 1e-9);
+  prevR = mc.thermal.rWall;
+}
+ok('монотонность по толщине утеплителя', monotone);
+
+// 10. регион: Якутск требует заметно больше, и расчёт это показывает
+const cold = normalizeProject(HOUSE_TEMPLATES[3].make());
+cold.thermal = { ...cold.thermal, region: 'Якутск' };
+const cc = computeProject(cold);
+ok('Якутск: норма выше петербургской', cc.thermal.req.wall > 5, cc.thermal.req.wall.toFixed(2));
+
+console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);

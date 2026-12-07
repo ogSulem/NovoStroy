@@ -1,26 +1,72 @@
-import { Activity, AlertTriangle, CheckCircle2, Thermometer, Wind, Weight, Ruler } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Droplets, Thermometer, Wind, Weight, Ruler } from 'lucide-react';
 import { Card, Select, Stat, NumField } from '../ui';
 import { useStore } from '../../store';
 import type { Computed } from '../../lib/calc';
 import { REGIONS } from '../../lib/calc';
 import { fmt } from '../../lib/cut';
 
+/** Полоска «факт против нормы»: полный масштаб — 140 % от нормы. */
+function Ratio({ value, limit }: { value: number; limit: number }) {
+  const pct = Math.min(140, (value / Math.max(0.0001, limit)) * 100);
+  const ok = value >= limit;
+  return (
+    <div className="relative h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
+      <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: ok ? 'var(--good)' : 'var(--bad)' }} />
+      <div className="absolute inset-y-0 w-px" style={{ left: `${(100 * 100) / 140}%`, background: 'var(--text-mute)' }} />
+    </div>
+  );
+}
+
+/** Полоска «использование запаса»: чем ближе к 100 %, тем меньше резерв. */
 function Gauge({ value, limit, label, unit }: { value: number; limit: number; label: string; unit: string }) {
-  const pct = Math.min(100, (value / Math.max(0.0001, limit)) * 100);
+  const pct = Math.min(100, (value / Math.max(1e-6, limit)) * 100);
   const ok = value <= limit;
   const color = ok ? (pct > 85 ? 'var(--warn)' : 'var(--good)') : 'var(--bad)';
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between text-[11px]">
+      <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
         <span className="font-semibold" style={{ color: 'var(--text-dim)' }}>{label}</span>
-        <span className="tnum font-extrabold" style={{ color }}>
+        <span className="tnum shrink-0 font-extrabold" style={{ color }}>
           {fmt(value, 1)} / {fmt(limit, 1)} {unit}
         </span>
       </div>
       <div className="relative h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
         <div className="h-full rounded-full transition-[width]" style={{ width: `${pct}%`, background: color }} />
-        <div className="absolute inset-y-0" style={{ left: '100%', width: 1, background: 'var(--text-mute)' }} />
       </div>
+    </div>
+  );
+}
+
+/** Строка «параметр — значение» с пометкой нормы и источником. */
+function Check({
+  title,
+  ok,
+  value,
+  norm,
+  ref: src,
+  children,
+}: {
+  title: string;
+  ok: boolean;
+  value: string;
+  norm: string;
+  ref: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[11.5px] font-bold">{title}</span>
+        <span className="tnum flex shrink-0 items-center gap-1 text-[11.5px] font-extrabold" style={{ color: ok ? 'var(--good)' : 'var(--bad)' }}>
+          {value}
+          {ok ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+        </span>
+      </div>
+      <div className="mt-0.5 flex items-baseline justify-between gap-2 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+        <span>{norm}</span>
+        <span className="shrink-0">{src}</span>
+      </div>
+      {children}
     </div>
   );
 }
@@ -29,10 +75,13 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
   const { project, setProject } = useStore();
   const t = project.thermal;
   const l = project.loads;
+  const T = c.thermal;
+  const L = c.loads;
+  const humidityLabel = t.humidity === 'dry' ? 'сухой' : t.humidity === 'wet' ? 'мокрый' : 'нормальный';
 
   return (
     <div className="space-y-3">
-      <Card title="Теплотехника" desc="Сопротивление теплопередаче по СП 50.13330" icon={<Thermometer size={15} />}>
+      <Card title="Теплотехника" desc="СП 50.13330.2024 — тепловая защита здания" icon={<Thermometer size={15} />}>
         <Select
           label="Регион строительства"
           value={t.region}
@@ -43,87 +92,243 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
           <NumField label="λ утеплителя, Вт/м·К" value={t.lambda} min={0.03} max={0.06} step={0.001} onNum={(v) => setProject((p) => void (p.thermal.lambda = v))} />
           <NumField label="Внутренняя t, °C" value={t.tIn} min={16} max={26} onNum={(v) => setProject((p) => void (p.thermal.tIn = v))} />
         </div>
+        <div className="mt-2 grid grid-cols-2 gap-2.5">
+          <Select
+            label="Влажностный режим"
+            value={t.humidity}
+            onChange={(v) => setProject((p) => void (p.thermal.humidity = v as typeof p.thermal.humidity))}
+            options={[
+              { value: 'dry', label: 'Сухой · 45 %' },
+              { value: 'normal', label: 'Нормальный · 55 %' },
+              { value: 'wet', label: 'Мокрый · 70 %' },
+            ]}
+          />
+          <Select
+            label="Остекление"
+            value={project.frames ?? 'double'}
+            onChange={(v) => setProject((p) => void (p.frames = v as typeof p.frames))}
+            options={[
+              { value: 'single', label: 'Однокамерный · R 0,36' },
+              { value: 'double', label: 'Двухкамерный · R 0,54' },
+              { value: 'triple', label: 'Трёхкамерный i · R 0,72' },
+              { value: 'energy', label: 'Энергосберегающий · R 1,00' },
+            ]}
+          />
+        </div>
 
         <div className="mt-3 space-y-2.5">
           {[
-            { label: 'Стена', r: c.thermal.rWall, req: c.thermal.req.wall },
-            { label: 'Кровля', r: c.thermal.rRoof, req: c.thermal.req.roof },
-            { label: 'Пол', r: c.thermal.rFloor, req: c.thermal.req.floor },
+            { label: 'Стена', r: T.rWall, req: T.req.wall },
+            { label: 'Кровля', r: T.rRoof, req: T.req.roof },
+            { label: 'Пол', r: T.rFloor, req: T.req.floor },
           ].map((row) => {
             const ok = row.r >= row.req;
-            const pct = Math.min(140, (row.r / row.req) * 100);
             return (
               <div key={row.label}>
-                <div className="mb-1 flex items-center justify-between text-[11.5px]">
+                <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px]">
                   <span className="font-bold">{row.label}</span>
-                  <span className="tnumber flex items-center gap-1.5 font-extrabold" style={{ color: ok ? 'var(--good)' : 'var(--bad)' }}>
-                    R = {fmt(row.r, 2)} <span style={{ color: 'var(--text-mute)', fontWeight: 600 }}>/ {row.req}</span>
+                  <span className="tnum flex items-center gap-1.5 font-extrabold" style={{ color: ok ? 'var(--good)' : 'var(--bad)' }}>
+                    R = {fmt(row.r, 2)} <span style={{ color: 'var(--text-mute)', fontWeight: 600 }}>/ {fmt(row.req, 2)}</span>
                     {ok ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
                   </span>
                 </div>
-                <div className="relative h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 16%, transparent)' }}>
-                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: ok ? (pct > 100 ? 'var(--accent)' : 'var(--good)') : 'var(--bad)' }} />
-                  <div className="absolute inset-y-0 w-px" style={{ left: `${(100 * 100) / 140}%`, background: 'var(--text-mute)' }} />
-                </div>
+                <Ratio value={row.r} limit={row.req} />
               </div>
             );
           })}
+          <div className="rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+              <span className="font-bold">Среднее по фасаду</span>
+              <span className="tnum font-extrabold" style={{ color: 'var(--text-dim)' }}>R = {fmt(T.rWallAvg, 2)}</span>
+            </div>
+            <p className="mt-0.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+              Окна {(T.glazingShare * 100).toFixed(0)} % площади при R {fmt(T.rWindow, 2)}. Справочно: норму сравнивают со
+              стеной и с окном по отдельности (СП 50.13330, табл. 3), а не со смешанным числом.
+            </p>
+          </div>
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <Stat label="U стены" value={fmt(c.thermal.uWall, 2)} unit="Вт/м²·К" tone="muted" />
-          <Stat label="ГСОП" value={fmt(c.thermal.gsop, 0)} unit="°C·сут" tone="muted" />
+
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <Stat label="U стены" value={fmt(T.uWall, 2)} unit="Вт/(м²·К)" tone="muted" />
+          <Stat label="ГСОП" value={fmt(T.gsop, 0)} unit="°С·сут" tone="muted" />
+          <Stat label="Однородность" value={fmt(T.homogeneity, 2)} tone="muted" />
         </div>
-        {c.thermal.rWall < c.thermal.req.wall && (
+        {T.rWall < T.req.wall && (
           <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--warn) 12%, transparent)', color: 'var(--warn)' }}>
-            Стена холоднее норматива для этого региона. Увеличьте толщину утеплителя или ширину стойки — и R вырастет сразу.
+            Стена холоднее норматива для этого региона. R растёт почти линейно по толщине полости каркаса: +50 мм утеплителя
+            дают примерно +1,3 м²·°С/Вт.
           </p>
         )}
       </Card>
 
-      <Card title="Проверка сечений" desc="Упрощённый расчёт по прочности и прогибу (сосна 2 сорт)" icon={<Activity size={15} />}>
+      <Card title="Влага и точка росы" desc="СП 50.13330 п. 5.1, 5.7 — конденсат и паропроницание" icon={<Droplets size={15} />}>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="Точка росы" value={fmt(T.dewPoint, 1)} unit="°С" tone="muted" />
+          <Stat label="Поверхность стены" value={fmt(T.surfaceTemp, 1)} unit="°С" tone={T.surfaceTemp - T.dewPoint >= 0.5 ? 'accent' : 'warn'} />
+        </div>
+        <div className="mt-2 space-y-2">
+          <Check
+            title="Запас до конденсата"
+            ok={T.dewMargin >= 0.5}
+            value={`${fmt(T.dewMargin, 1)} °С`}
+            norm={`режим ${humidityLabel} · снаружи ${fmt(T.tOut, 0)} °С`}
+            ref="п. 5.1"
+          />
+          <Check
+            title="Перепад на поверхности"
+            ok={t.tIn - T.surfaceTemp <= 4}
+            value={`${fmt(t.tIn - T.surfaceTemp, 1)} °С`}
+            norm="не более 4 °С для стен жилых"
+            ref="табл. 5"
+          />
+          <Check
+            title="Паропроницание"
+            ok={T.vaporOk}
+            value={T.condensPlane ? `${Math.round(T.condensateYear)} г/м²` : 'нет плоскости'}
+            norm={
+              T.condensPlane
+                ? `за сезон при потоке ${fmt(T.vaporFlux, 2)} мг/(м²·ч) — ${T.condensPlane.toLowerCase()}`
+                : 'конденсат в толще не образуется'
+            }
+            ref="п. 5.7"
+          />
+        </div>
+        <label className="mt-2.5 flex cursor-pointer items-center justify-between gap-2 rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
+          <span className="text-[11.5px] font-bold">Пароизоляция изнутри</span>
+          <input
+            type="checkbox"
+            checked={t.vaporBarrier}
+            onChange={(e) => setProject((p) => void (p.thermal.vaporBarrier = e.target.checked))}
+            className="h-4 w-4 accent-current"
+            style={{ accentColor: 'var(--accent)' }}
+          />
+        </label>
+      </Card>
+
+      <Card title="Сечения каркаса" desc="СП 64.13330.2017 п. 7.3 — сжатие, изгиб, прогиб" icon={<Activity size={15} />}>
         <div className="space-y-3">
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11.5px] font-bold">Стропило {project.roof.rafterThickness}×{project.roof.rafterHeight}</span>
-              <span className="chip" style={{ background: c.loads.raftersOk ? 'color-mix(in oklab, var(--good) 15%, transparent)' : 'color-mix(in oklab, var(--bad) 15%, transparent)', color: c.loads.raftersOk ? 'var(--good)' : 'var(--bad)', borderColor: 'transparent' }}>
-                {c.loads.raftersOk ? 'проходит' : 'не проходит'}
+              <span className="text-[11.5px] font-bold">Стойка {project.board.thickness}×{project.board.width}</span>
+              <span
+                className="chip"
+                style={{
+                  background: L.studsOk ? 'color-mix(in oklab, var(--good) 15%, transparent)' : 'color-mix(in oklab, var(--bad) 15%, transparent)',
+                  color: L.studsOk ? 'var(--good)' : 'var(--bad)',
+                  borderColor: 'transparent',
+                }}
+              >
+                {L.studsOk ? 'проходит' : 'не проходит'}
               </span>
             </div>
-            <Gauge label="Напряжение" value={c.loads.rafterStress} limit={c.loads.rafterAllow} unit="МПа" />
+            <Gauge label="Сжатие с устойчивостью" value={L.stud.axial} limit={L.stud.capacity} unit="кН" />
+            <p className="mt-1 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+              φ = {fmt(L.stud.phi, 2)} · гибкость {Math.round(L.stud.slenderness)} из {L.stud.limitSlenderness} · нагрузка с
+              перекрытия и кровли
+            </p>
+          </div>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[11.5px] font-bold">Стропило {project.roof.rafterThickness}×{project.roof.rafterHeight}</span>
+              <span
+                className="chip"
+                style={{
+                  background: L.raftersOk ? 'color-mix(in oklab, var(--good) 15%, transparent)' : 'color-mix(in oklab, var(--bad) 15%, transparent)',
+                  color: L.raftersOk ? 'var(--good)' : 'var(--bad)',
+                  borderColor: 'transparent',
+                }}
+              >
+                {L.raftersOk ? 'проходит' : 'не проходит'}
+              </span>
+            </div>
+            <Gauge label="Напряжение" value={L.rafterStress} limit={L.rafterAllow} unit="МПа" />
             <div className="mt-1.5">
-              <Gauge label="Прогиб" value={c.loads.deflection} limit={c.loads.deflectionLimit} unit="мм" />
+              <Gauge label="Прогиб" value={L.deflection} limit={L.deflectionLimit} unit="мм" />
             </div>
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11.5px] font-bold">Лага пола {project.floor.joistThickness}×{project.floor.joistHeight}</span>
-              <span className="chip" style={{ background: c.loads.joistsOk ? 'color-mix(in oklab, var(--good) 15%, transparent)' : 'color-mix(in oklab, var(--bad) 15%, transparent)', color: c.loads.joistsOk ? 'var(--good)' : 'var(--bad)', borderColor: 'transparent' }}>
-                {c.loads.joistsOk ? 'проходит' : 'не проходит'}
+              <span className="text-[11.5px] font-bold">Лага {project.floor.joistThickness}×{project.floor.joistHeight}</span>
+              <span
+                className="chip"
+                style={{
+                  background: L.joistsOk ? 'color-mix(in oklab, var(--good) 15%, transparent)' : 'color-mix(in oklab, var(--bad) 15%, transparent)',
+                  color: L.joistsOk ? 'var(--good)' : 'var(--bad)',
+                  borderColor: 'transparent',
+                }}
+              >
+                {L.joistsOk ? 'проходит' : 'не проходит'}
               </span>
             </div>
-            <Gauge label="Напряжение" value={c.loads.joistStress} limit={c.loads.joistAllow} unit="МПа" />
+            <Gauge label="Напряжение" value={L.joistStress} limit={L.joistAllow} unit="МПа" />
             <div className="mt-1.5">
-              <Gauge label="Прогиб" value={c.loads.joistDeflection} limit={c.loads.joistLimit} unit="мм" />
+              <Gauge label="Прогиб" value={L.joistDeflection} limit={L.joistLimit} unit="мм" />
             </div>
           </div>
         </div>
         <p className="mt-2 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
-          Расчёт ориентировочный: не заменяет проект инженера-конструктора и не учитывает снеговые мешки, связи и
-          раскрепление.
+          Сосна 2 сорта: R = 13 МПа, E = 10 ГПа. Стойка проверена с учётом раскрепления обшивкой. Расчёт не заменяет проект
+          конструктора: снеговые мешки, связи и раскрепление в модели не учитываются.
         </p>
       </Card>
 
-      <Card title="Снег и ветер" desc="СП 20.13330 — нагрузки на дом" icon={<Wind size={15} />}>
+      <Card title="Снег, ветер, фундамент" desc="СП 20.13330.2016 и СП 24.13330.2021" icon={<Wind size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
           <NumField label="Снеговой район" value={l.snowRegion} min={1} max={8} onNum={(v) => setProject((p) => void (p.loads.snowRegion = Math.round(v)))} />
           <NumField label="Ветровой район" value={l.windRegion} min={1} max={7} onNum={(v) => setProject((p) => void (p.loads.windRegion = Math.round(v)))} />
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <Stat label="Снег на грунте" value={fmt(c.loads.snowGround, 0)} unit="кг/м²" tone="muted" />
-          <Stat label="Снег на кровле" value={fmt(c.loads.snow, 0)} unit="кг/м²" tone="warn" />
-          <Stat label="Норматив ветра" value={fmt(c.loads.wind, 0)} unit="кг/м²" tone="muted" />
-          <Stat label="Кровля + снег" value={fmt(c.loads.roofWeight, 0)} unit="кг/м²" tone="accent" />
+        <div className="mt-2 grid grid-cols-2 gap-2.5">
+          <NumField
+            label="Полезная нагрузка, кг/м²"
+            value={l.floorLive}
+            min={50}
+            max={500}
+            onNum={(v) => setProject((p) => void (p.loads.floorLive = Math.round(v)))}
+          />
+          <NumField
+            label="Обрешётка, кг/м²"
+            value={l.roofDeck}
+            min={0}
+            max={120}
+            onNum={(v) => setProject((p) => void (p.loads.roofDeck = Math.round(v)))}
+          />
         </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Stat label="Снег на грунте" value={fmt(L.snowGround, 0)} unit="кг/м²" tone="muted" />
+          <Stat label="Снег на кровле" value={fmt(L.snow, 0)} unit="кг/м²" tone="warn" />
+          <Stat label="Ветровое давление" value={fmt(L.windPressure, 0)} unit="кг/м²" tone="muted" />
+          <Stat label="Кровля + снег" value={fmt(L.roofWeight, 0)} unit="кг/м²" tone="accent" />
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2.5">
+          <NumField
+            label="Свая: несущая, кН"
+            value={project.foundation.pileCapacity}
+            min={8}
+            max={200}
+            onNum={(v) => setProject((p) => void (p.foundation.pileCapacity = Math.round(v)))}
+          />
+          <NumField
+            label="Глубина промерзания, м"
+            value={project.foundation.frostDepth}
+            min={0.4}
+            max={3.5}
+            step={0.05}
+            onNum={(v) => setProject((p) => void (p.foundation.frostDepth = v))}
+          />
+        </div>
+        {L.pile.applicable ? (
+          <div className="mt-2">
+            <Gauge label="Нагрузка на сваю" value={L.pile.load} limit={L.pile.allow} unit="кН" />
+          </div>
+        ) : (
+          <p className="mt-2 text-[11px]" style={{ color: 'var(--text-mute)' }}>
+            Фундамент не свайный — проверка несущей способности свай не применяется.
+          </p>
+        )}
+        <p className="mt-1.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+          γk = 1,4 при отсутствии статических испытаний (СП 24.13330 п. 7.2). Пятно сваи должно опираться на несущий слой
+          ниже глубины промерзания {fmt(project.foundation.frostDepth, 2)} м.
+        </p>
       </Card>
 
       <Card title="Вес конструкции" desc="Для перевозки, крана и фундамента" icon={<Weight size={15} />}>

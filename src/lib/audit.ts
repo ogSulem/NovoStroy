@@ -15,7 +15,6 @@ export function audit(p: Project, c: Computed): Issue[] {
   const out: Issue[] = [];
   const t = p.board.thickness;
   const w = p.board.width;
-  const H = p.house.wallHeight;
   const hx = p.house.lengthX / p.house.sectionsX;
   const hy = p.house.widthY / p.house.sectionsY;
 
@@ -45,31 +44,27 @@ export function audit(p: Project, c: Computed): Issue[] {
     });
   }
 
-  // insulation vs stud width
+  // утеплитель против полости каркаса: плита подрезается по ширине стойки,
+  // поэтому допустимо полное заполнение — важен только перебор по толщине
   if (p.insulation.enabled) {
-    if (p.insulation.thickness > w - 10) {
+    if (p.insulation.thickness > w) {
       out.push({
         level: 'warn',
         title: 'Утеплитель толще стойки',
-        detail: `Плита ${p.insulation.thickness} мм не влезает в стойку ${w} мм — нужен контробрешёточный слой или перекрёстное утепление.`,
+        detail: `Плита ${p.insulation.thickness} мм не влезает в полость ${w} мм — нужен контробрешёточный слой или перекрёстное утепление.`,
+        fix: `Поставьте ${w} мм (полное заполнение) или добавьте перекрёстные 50 мм снаружи — второй вариант теплее при той же толщине стены.`,
       });
     } else {
+      const gap = w - p.insulation.thickness;
       out.push({
         level: 'ok',
-        title: 'Утеплитель подходит к каркасу',
-        detail: `${p.insulation.thickness} мм в стойке ${w} мм — запас ${w - p.insulation.thickness} мм на вентиляцию.`,
+        title: 'Утеплитель заполняет полость',
+        detail:
+          gap === 0
+            ? `${p.insulation.thickness} мм заполняют стойку ${w} мм целиком — мостика холода по полости нет.`
+            : `${p.insulation.thickness} мм в полости ${w} мм: остаётся ${gap} мм воздушного зазора, он учтён в расчёте как дополнительное сопротивление.`,
       });
     }
-  }
-
-  // stud slenderness
-  const slenderness = H / Math.min(t, w);
-  if (slenderness > 60) {
-    out.push({
-      level: 'warn',
-      title: 'Стойки слишком гибкие',
-      detail: `Отношение высоты к сечению ${slenderness.toFixed(0)} при высоте ${H} мм. Нужны распорки или большее сечение.`,
-    });
   }
 
   // openings checks
@@ -200,19 +195,77 @@ export function audit(p: Project, c: Computed): Issue[] {
     });
   }
 
-  // теплотехника
-  if (c.thermal.rWall < c.thermal.req.wall) {
+  // теплотехника стены: приведённое R и минимально допустимая температура
+  // внутренней поверхности (СП 50.13330 п. 5.1, табл. 5 — Δtн не более 4 °С)
+  const tSurfMin = p.thermal.tIn - 4;
+  // неотапливаемое строение (гараж, навес): тепловая защита не нормируется,
+  // но влага всё равно опасна — проверяем её отдельно и без «ошибок»
+  const heated = p.insulation.enabled;
+  if (!heated) {
     out.push({
-      level: 'warn',
-      title: 'Стена не дотягивает до норматива по теплу',
-      detail: `R = ${c.thermal.rWall.toFixed(2)} против ${c.thermal.req.wall} для ${p.thermal.region}. Вырастут счета на отопление и риск конденсата.`,
-      fix: 'Увеличьте толщину утеплителя или ширину стойки (200 мм вместо 160).',
+      level: 'info',
+      title: 'Контур не утеплён — теплотехника не нормируется',
+      detail: 'Утеплитель выключен: здание считается неотапливаемым, требования СП 50.13330 к стенам и кровле не применяются.',
+      fix: 'Для жилого дома включите утеплитель — расчёт сразу покажет соответствие нормам.',
     });
-  } else {
+  }
+  if (heated && c.thermal.rWall < c.thermal.req.wall) {
+    out.push({
+      level: 'error',
+      title: 'Стена не дотягивает до норматива по теплу',
+      detail: `R = ${c.thermal.rWall.toFixed(2)} против ${c.thermal.req.wall} для ${p.thermal.region} (СП 50.13330, табл. 3). Вырастут счета на отопление и риск конденсата.`,
+      fix: 'Увеличьте толщину утеплителя или ширину стойки — R растёт почти линейно по толщине полости.',
+    });
+  } else if (heated) {
     out.push({
       level: 'ok',
       title: 'Теплотехника стены в норме',
-      detail: `R = ${c.thermal.rWall.toFixed(2)} м²·К/Вт при норме ${c.thermal.req.wall} для ${p.thermal.region}.`,
+      detail: `R = ${c.thermal.rWall.toFixed(2)} м²·°С/Вт при норме ${c.thermal.req.wall} для ${p.thermal.region}, коэффициент однородности ${c.thermal.homogeneity.toFixed(2)}.`,
+    });
+  }
+  // Средневзвешенное по фасаду — справочная величина: норму сравнивают с R стены
+  // (с учётом каркаса) и отдельно с R окна, а не со смешанным числом.
+  if (heated && c.thermal.rWindow < c.thermal.req.window) {
+    out.push({
+      level: 'error',
+      title: 'Стеклопакет холоднее нормы',
+      detail: `R окна ${c.thermal.rWindow.toFixed(2)} против ${c.thermal.req.window} для ${p.thermal.region} — на откосах будет конденсат.`,
+      fix: 'Двухкамерный или трёхкамерный стеклопакет вместо однокамерного.',
+    });
+  }
+  // влага: температура внутренней поверхности и точка росы
+  if (heated && c.thermal.dewMargin < 0.5) {
+    out.push({
+      level: c.thermal.dewMargin < 0 ? 'error' : 'warn',
+      title: c.thermal.dewMargin < 0 ? 'На стене выпадает конденсат' : 'Очень малый запас по точке росы',
+      detail: `Поверхность стены ${c.thermal.surfaceTemp.toFixed(1)} °С, точка росы ${c.thermal.dewPoint.toFixed(1)} °С при ${p.thermal.tIn} °С и режиме «${p.thermal.humidity === 'dry' ? 'сухой' : p.thermal.humidity === 'wet' ? 'мокрый' : 'нормальный'}». Запас ${c.thermal.dewMargin.toFixed(1)} °С.`,
+      fix: 'Добавьте утеплитель: каждый слой снижает температуру точки росы внутри конструкции.',
+    });
+  } else if (heated && c.thermal.surfaceTemp < tSurfMin) {
+    out.push({
+      level: 'warn',
+      title: 'Стена холоднее санитарного перепада',
+      detail: `Температура поверхности ${c.thermal.surfaceTemp.toFixed(1)} °С при ${p.thermal.tIn} °С внутри — перепад ${(p.thermal.tIn - c.thermal.surfaceTemp).toFixed(1)} °С, норма не более 4 °С (СП 50.13330 табл. 5).`,
+      fix: 'Увеличьте R стены или поднимите температуру внутреннего воздуха.',
+    });
+  }
+  // паропроницание: считаем поток влаги в плоскость конденсации и накопление за
+  // отопительный сезон (СП 50.13330 п. 5.5, 5.7, прил. Д)
+  if (heated && c.thermal.condensPlane) {
+    out.push({
+      level: c.thermal.vaporOk ? 'info' : 'warn',
+      title: `Плоскость возможной конденсации — ${c.thermal.condensPlane.toLowerCase()}`,
+      detail: `Поток влаги ${c.thermal.vaporFlux.toFixed(2)} мг/(м²·ч), накопление за сезон ${Math.round(c.thermal.condensateYear)} г/м² при сопротивлении паропроницанию до плоскости ${c.thermal.vaporRIn.toFixed(0)} м²·ч·Па/мг.`,
+      fix: c.thermal.vaporOk
+        ? 'Конструкция просыхает наружу: следите за герметичностью пароизоляции и вентиляцией подкровельного пространства.'
+        : 'Увеличьте сопротивление пароизоляции изнутри или уберите плотный слой снаружи — пар должен уходить наружу.',
+    });
+  } else if (heated && !p.thermal.vaporBarrier) {
+    out.push({
+      level: 'warn',
+      title: 'Нет пароизоляции изнутри',
+      detail: 'Влага из воздуха будет проникать в утеплитель: к весне он намокнет, R упадёт в разы.',
+      fix: 'Включите пароизоляцию — это 10–15 тыс. ₽ и главная защита каркаса.',
     });
   }
 
@@ -220,16 +273,16 @@ export function audit(p: Project, c: Computed): Issue[] {
   if (p.roof.enabled && p.insulation.enabled) {
     if (c.thermal.rRoof < c.thermal.req.roof) {
       out.push({
-        level: 'warn',
+        level: 'error',
         title: 'Кровля не дотягивает до норматива по теплу',
-        detail: `R = ${c.thermal.rRoof.toFixed(2)} против ${c.thermal.req.roof} для ${p.thermal.region}: тёплый воздух уходит через скат, на подшивке выпадает конденсат.`,
-        fix: 'Увеличьте высоту стропила и заполните его утеплителем целиком — на 12×8 это +30–50 тыс. ₽ к смете и заметная экономия на отоплении.',
+        detail: `R = ${c.thermal.rRoof.toFixed(2)} против ${c.thermal.req.roof} для ${p.thermal.region} (СП 50.13330, табл. 3): тёплый воздух уходит через скат, на подшивке выпадает конденсат.`,
+        fix: `Заполните стропило целиком: ${p.roof.rafterHeight} мм сечения дают R ≈ ${(p.roof.rafterHeight / 1000 / p.thermal.lambda).toFixed(1)} — этого хватает для нормы.`,
       });
     } else {
       out.push({
         level: 'ok',
         title: 'Теплотехника кровли в норме',
-        detail: `R = ${c.thermal.rRoof.toFixed(2)} м²·К/Вт при норме ${c.thermal.req.roof} для ${p.thermal.region}.`,
+        detail: `R = ${c.thermal.rRoof.toFixed(2)} м²·°С/Вт при норме ${c.thermal.req.roof} для ${p.thermal.region}.`,
       });
     }
   }
@@ -249,6 +302,37 @@ export function audit(p: Project, c: Computed): Issue[] {
       title: 'Лаги пола не проходят по прогибу',
       detail: `Прогиб ${c.loads.joistDeflection.toFixed(1)} мм при лимите ${c.loads.joistLimit.toFixed(1)} мм. Пол будет «играть» под мебелью.`,
       fix: 'Добавьте прогон по центру, увеличьте сечение лаг или уменьшите шаг.',
+    });
+  }
+
+  // стойка: сжатие с устойчивостью и предельной гибкостью (СП 64.13330 п. 7.3)
+  if (!c.loads.studsOk) {
+    out.push({
+      level: 'error',
+      title: 'Стойки не проходят по устойчивости',
+      detail: `Нагрузка на стойку ${c.loads.stud.axial.toFixed(1)} кН против несущей способности ${c.loads.stud.capacity.toFixed(1)} кН (φ = ${c.loads.stud.phi.toFixed(2)}), гибкость ${Math.round(c.loads.stud.slenderness)} при предельной ${c.loads.stud.limitSlenderness} (СП 64.13330 табл. 20).`,
+      fix: 'Увеличьте сечение стойки, включите обшивку с двух сторон или уменьшите шаг стоек.',
+    });
+  } else {
+    out.push({
+      level: 'ok',
+      title: 'Стойки проходят по устойчивости',
+      detail: `Загрузка ${Math.round(c.loads.stud.utilization * 100)} %, гибкость ${Math.round(c.loads.stud.slenderness)} при предельной ${c.loads.stud.limitSlenderness}.`,
+    });
+  }
+  // свая: нагрузка против несущей способности (СП 24.13330 п. 7.2, γk = 1,4)
+  if (c.loads.pile.applicable && !c.loads.pilesOk) {
+    out.push({
+      level: 'error',
+      title: 'Сваи перегружены',
+      detail: `На сваю приходится ${c.loads.pile.load.toFixed(1)} кН, допускается ${c.loads.pile.allow.toFixed(1)} кН (паспортная ${p.foundation.pileCapacity} кН / γk 1,4 по СП 24.13330).`,
+      fix: `Уменьшите шаг свай (сейчас ${p.foundation.pileSpacing} мм) или возьмите сваю с большей несущей способностью.`,
+    });
+  } else if (c.loads.pile.applicable) {
+    out.push({
+      level: 'ok',
+      title: 'Сваи с запасом',
+      detail: `На сваю ${c.loads.pile.load.toFixed(1)} кН из ${c.loads.pile.allow.toFixed(1)} кН допускаемых (${Math.round(c.loads.pile.utilization * 100)} %).`,
     });
   }
 

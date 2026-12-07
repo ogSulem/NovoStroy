@@ -92,6 +92,10 @@ export interface FoundationConfig {
   pileSpacing: number;
   /** цена за сваю/метр, ₽ */
   unitPrice: number;
+  /** несущая способность сваи, кН (СП 24.13330, табличные значения) */
+  pileCapacity: number;
+  /** глубина промерзания, м (СП 131.13330) — заложение свай и подошвы ленты */
+  frostDepth: number;
 }
 
 export interface ThermalConfig {
@@ -101,6 +105,8 @@ export interface ThermalConfig {
   lambda: number;
   /** внутренняя температура, °C */
   tIn: number;
+  /** влажностный режим помещений: СП 50.13330 табл. 1 (сухой/нормальный/влажный) */
+  humidity: 'dry' | 'normal' | 'wet';
   vaporBarrier: boolean;
 }
 
@@ -109,8 +115,10 @@ export interface LoadsConfig {
   snowRegion: number;
   /** ветровой район I…VII */
   windRegion: number;
-  /** полезная нагрузка на перекрытие, кг/м² */
+  /** полезная нагрузка на перекрытие, кг/м² (СП 20.13330 табл. 8.3) */
   floorLive: number;
+  /** вес кровельного пирога сверх листа, кг/м² */
+  roofDeck: number;
 }
 
 export type CoatingType = 'metal' | 'seam' | 'shingle' | 'ondulin' | 'none';
@@ -186,6 +194,8 @@ export interface Project {
   floor: FloorConfig;
   foundation: FoundationConfig;
   thermal: ThermalConfig;
+  /** заполнение окон: камеры стеклопакета и энергосбережение */
+  frames?: 'single' | 'double' | 'triple' | 'energy';
   loads: LoadsConfig;
   coating: RoofCoating;
   branding: Branding;
@@ -338,11 +348,15 @@ export interface TierVariant {
   note: string;
   /** R стены, м²·К/Вт — видно, чем платите за экономию */
   rWall: number;
+  /** R кровли, м²·°С/Вт */
+  rRoof: number;
   /** прогиб лаг, мм */
   joistDeflection: number;
   studs: number;
   lumber: number;
   ok: boolean;
+  /** стены, кровля и пол держат норматив по теплу */
+  thermalOk: boolean;
   total: number;
   perM2: number;
   volume: number;

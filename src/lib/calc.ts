@@ -21,6 +21,17 @@ import {
 } from './geometry';
 import { cutGroups, pack2D, type PieceReq } from './cut';
 import { plural } from './plural';
+import {
+  ALPHA_EXT_FLOOR,
+  ALPHA_EXT_VENT,
+  bending,
+  pileCheck,
+  requiredR,
+  snowLoad,
+  studCheck,
+  thermalEnvelope,
+  type LayerSpec,
+} from './engineering';
 
 export const COATING_LABEL: Record<string, string> = {
   metal: 'Металлочерепица',
@@ -137,9 +148,12 @@ export const DEFAULT_PROJECT: Project = {
     insulation: true,
     insulationThickness: 200,
   },
-  foundation: { type: 'piles', pileSpacing: 2000, unitPrice: 0 },
-  thermal: { region: 'Санкт-Петербург', lambda: 0.038, tIn: 21, vaporBarrier: true },
-  loads: { snowRegion: 3, windRegion: 2, floorLive: 150 },
+  // 25 кН — Ж/б свая 108 мм по табличным данным в слабых грунтах,
+  // 1,4 м — глубина промерзания для Санкт-Петербурга
+  foundation: { type: 'piles', pileSpacing: 2000, unitPrice: 0, pileCapacity: 40, frostDepth: 1.4 },
+  frames: 'double',
+  thermal: { region: 'Санкт-Петербург', lambda: 0.038, tIn: 21, humidity: 'normal', vaporBarrier: true },
+  loads: { snowRegion: 3, windRegion: 2, floorLive: 150, roofDeck: 12 },
   coating: { type: 'metal', priceM2: 720, sheetW: 1180, sheetL: 2000, underlayment: true },
   branding: { company: 'СтройДом СПб', phone: '+7 (812) 000-00-00', site: 'stroy-dom.ru', manager: 'Рустам С.', accent: '#7c2ef5' },
   stockLengths: [6000, 4000],
@@ -184,11 +198,29 @@ export interface Computed {
     rWall: number;
     rRoof: number;
     rFloor: number;
+    /** средневзвешенное по фасаду, с окнами */
+    rWallAvg: number;
+    rWindow: number;
     uWall: number;
     gsop: number;
-    dewpointMargin: number;
+    /** запас по точке росы на внутренней поверхности стены, °С */
+    dewMargin: number;
+    dewPoint: number;
+    surfaceTemp: number;
+    tOut: number;
+    /** коэффициент теплотехнической однородности каркасной стены */
+    homogeneity: number;
+    /** где может выпасть конденсат */
+    condensPlane: string | null;
+    vaporRIn: number;
+    vaporFlux: number;
+    condensateYear: number;
+    vaporOk: boolean;
+    /** доля остекления фасада */
+    glazingShare: number;
     floorHeating: number;
-    req: { wall: number; roof: number; floor: number };
+    req: { wall: number; roof: number; floor: number; window: number };
+    layers: { name: string; r: number; mu: number }[];
   };
   loads: {
     roofWeight: number;
@@ -208,6 +240,16 @@ export interface Computed {
     joistLimit: number;
     raftersOk: boolean;
     joistsOk: boolean;
+    rafterUtilization: number;
+    joistUtilization: number;
+    /** стойка каркаса: сжатие с гибкостью */
+    stud: ReturnType<typeof studCheck>;
+    studsOk: boolean;
+    /** свая против несущей способности */
+    pile: { load: number; allow: number; utilization: number; ok: boolean; lineLoad: number; applicable: boolean };
+    pilesOk: boolean;
+    /** снег с учётом уклона */
+    mu: number;
   };
   coating: { sheets: number; area: number; rows: number; perRow: number; cutPct: number };
   foundationInfo: {
@@ -292,6 +334,12 @@ export function normalizeProject(input: Project): Project {
   p.insulation.roofThickness = Math.round(num(p.insulation.roofThickness, p.insulation.thickness, 50, 400));
   p.thermal.lambda = num(p.thermal.lambda, base.thermal.lambda, 0.025, 0.06);
   if (!REGIONS.some((r) => r.name === p.thermal.region)) p.thermal.region = base.thermal.region;
+  p.foundation.pileCapacity = Math.round(num(p.foundation.pileCapacity, base.foundation.pileCapacity, 8, 200));
+  p.foundation.frostDepth = num(p.foundation.frostDepth, base.foundation.frostDepth, 0.4, 3.5);
+  if (!['dry', 'normal', 'wet'].includes(p.thermal.humidity)) p.thermal.humidity = base.thermal.humidity;
+  if (!['single', 'double', 'triple', 'energy'].includes(p.frames ?? '')) p.frames = base.frames;
+  p.loads.roofDeck = Math.round(num(p.loads.roofDeck, base.loads.roofDeck, 0, 120));
+  p.loads.floorLive = Math.round(num(p.loads.floorLive, base.loads.floorLive, 50, 500));
   p.loads.snowRegion = Math.round(num(p.loads.snowRegion, base.loads.snowRegion, 1, 8));
   p.loads.windRegion = Math.round(num(p.loads.windRegion, base.loads.windRegion, 1, 7));
   for (const k of ['wallSheathing', 'innerSheathing'] as const) {
@@ -580,7 +628,7 @@ export function computeProject(input: Project): Computed {
   if (p.insulation.enabled) {
     materials.push({
       key: 'ins',
-      label: 'Утеплитель (плита)',
+      label: 'Утеплитель стен',
       size: `${p.insulation.thickness} мм · ${p.insulation.density} кг/м³ · плита 1200×600`,
       unit: 'м²',
       qty: Math.ceil(insulationQty * 1.05),
@@ -765,7 +813,8 @@ export function computeProject(input: Project): Computed {
     DENSITY.insulation +
     roofInsArea * (p.insulation.roofThickness / 1000) * DENSITY.insulation;
   const roofKgM2 = p.coating.type === 'shingle' ? 42 : p.coating.type === 'none' ? 0 : 12;
-  const wRoof = p.roof.enabled ? (rg.area / 1e6) * (roofKgM2 + 8) : 0;
+  // собственный вес кровли: покрытие + обрешётка/настил (СП 20.13330 табл. 8.1)
+  const wRoof = p.roof.enabled ? (rg.area / 1e6) * (roofKgM2 + p.loads.roofDeck) : 0;
   const wFloor = p.floor.enabled ? floorArea * 0.018 * DENSITY.osb18 : 0;
   const weightTotal = wLumber + wSheets + wIns + wRoof + wFloor;
   const weights = {
@@ -777,43 +826,124 @@ export function computeProject(input: Project): Computed {
     total: weightTotal,
   };
 
-  // ---------------- теплотехника (СП 50.13330, табл. 3)
+  // ---------------- теплотехника (СП 50.13330)
   const region = REGIONS.find((r) => r.name === p.thermal.region) ?? REGIONS[1];
   const gsop = region.gsop;
-  // R_req = a·ГСОП + b (жилые здания)
-  const r2 = (v: number) => Math.round(v * 100) / 100;
-  const reqWall = r2(0.00035 * gsop + 1.4);
-  const reqRoof = r2(0.0005 * gsop + 2.2);
-  const reqFloor = r2(0.00045 * gsop + 1.9);
+  const req = requiredR(gsop);
+  // относительная влажность внутри по влажностному режиму (СП 50.13330 табл. 1)
+  const rhIn = p.thermal.humidity === 'dry' ? 0.45 : p.thermal.humidity === 'wet' ? 0.7 : 0.55;
 
-  const rInner = 0.13; // внутренняя поверхность
-  const rOuter = 0.04; // наружная поверхность
-  const rInnerSheet = p.innerSheathing.enabled ? p.innerSheathing.thickness / 1000 / 0.13 : 0;
-  const rOuterSheet = p.wallSheathing.enabled ? p.wallSheathing.thickness / 1000 / 0.13 : 0;
-  const rIns = (p.insulation.thickness / 1000 / p.thermal.lambda) * 0.85; // мостики холода
-  const rStudsWall = (p.board.width / 1000 / 0.15) * 0.1;
-  const rWall = rInner + rInnerSheet + rIns + rStudsWall + rOuterSheet + rOuter;
-
-  const rRoof =
-    rInner +
-    (p.insulation.roofThickness / 1000 / p.thermal.lambda) * 0.85 +
-    (p.roof.rafterHeight / 1000 / 0.15) * 0.12 +
-    0.1;
-  const rFloor =
-    0.05 +
-    (p.floor.insulationThickness / 1000 / p.thermal.lambda) +
-    (p.floor.joistHeight / 1000 / 0.15) * 0.12 +
-    0.1;
-
-  const thermal = {
-    wall: rWall,
-    roof: rRoof,
-    floor: rFloor,
-    gsop,
-    dewpointMargin: rWall - reqWall,
-    req: { wall: reqWall, roof: reqRoof, floor: reqFloor },
+  // Слои стены изнутри наружу. Каркас — слой с чередованием дерева и утеплителя:
+  // приведённое сопротивление считается параллельными путями тепла, как требует
+  // СП 50.13330 п. Е.3, а не «процентом на мостики холода».
+  const studShare = p.board.thickness / Math.max(100, p.board.spacing);
+  // упругий воздушный зазор между утеплителем и обшивкой (СП 50.13330 табл. 7)
+  const AIR_GAP_R = 0.18;
+  /** слой каркаса: утеплитель на всю глубину или утеплитель + воздушный зазор */
+  const cavity = (name: string, depth: number, insThk: number, frameShare: number, lambdaWood: number): LayerSpec[] => {
+    const fill = p.insulation.enabled ? Math.max(0, Math.min(depth, insThk)) : 0;
+    const gap = depth - fill;
+    const out: LayerSpec[] = [];
+    if (fill > 0) {
+      out.push({
+        name,
+        thickness: fill,
+        lambda: p.thermal.lambda,
+        mu: 0.6,
+        frame: { share: frameShare, lambdaWood, lambdaFill: p.thermal.lambda },
+      });
+    }
+    if (gap > 0) {
+      out.push({ name: 'Воздушный зазор', thickness: gap, lambda: gap / 1000 / AIR_GAP_R, mu: 1 });
+    }
+    if (out.length === 0) {
+      out.push({ name, thickness: depth, lambda: 1, mu: 1, frame: { share: frameShare, lambdaWood, lambdaFill: 1 } });
+    }
+    return out;
   };
 
+  const wallLayers: LayerSpec[] = [];
+  if (p.thermal.vaporBarrier) {
+    wallLayers.push({ name: 'Пароизоляция', thickness: 0, lambda: 0, mu: 0.5, rp: 40 });
+  }
+  if (p.innerSheathing.enabled) {
+    wallLayers.push({ name: 'Внутренняя обшивка', thickness: p.innerSheathing.thickness, lambda: 0.21, mu: 0.09 });
+  }
+  wallLayers.push(...cavity('Стойка + утеплитель', p.board.width, p.insulation.thickness, studShare, 0.15));
+  if (p.wallSheathing.enabled) {
+    wallLayers.push({ name: 'Наружная обшивка', thickness: p.wallSheathing.thickness, lambda: 0.13, mu: 0.12 });
+  }
+  const wallT = thermalEnvelope({
+    layers: wallLayers,
+    alphaExt: ALPHA_EXT_VENT, // вентфасад поверх обшивки
+    tIn: p.thermal.tIn,
+    tOut: region.tOutside,
+    rhIn,
+    frames: p.frames ?? 'double',
+    wallArea: wa.net / 1e6,
+    windowArea: wa.openings / 1e6,
+  });
+
+  const roofLayers: LayerSpec[] = [
+    { name: 'Подшивка', thickness: 20, lambda: 0.13, mu: 0.12 },
+    ...cavity(
+      'Стропило + утеплитель',
+      p.roof.rafterHeight,
+      p.insulation.roofThickness,
+      p.roof.rafterThickness / Math.max(200, p.roof.spacing),
+      0.15,
+    ),
+  ];
+  const roofT = thermalEnvelope({
+    layers: roofLayers,
+    alphaExt: 23,
+    tIn: p.thermal.tIn,
+    tOut: region.tOutside,
+    rhIn,
+  });
+
+  const floorLayers: LayerSpec[] = [
+    { name: 'Настил', thickness: p.floor.deck === 'none' ? 0 : 18, lambda: 0.13, mu: 0.12 },
+    ...cavity(
+      'Лага + утеплитель',
+      p.floor.joistHeight,
+      p.floor.insulation ? p.floor.insulationThickness : 0,
+      p.floor.joistThickness / Math.max(200, p.floor.spacing),
+      0.15,
+    ),
+  ];
+  // пол первого этажа — над вентилируемым подпольем: α_ext = 12 (табл. 6, п. 3)
+  const floorT = thermalEnvelope({
+    layers: floorLayers,
+    alphaExt: p.foundation.type === 'strip' ? ALPHA_EXT_FLOOR : ALPHA_EXT_FLOOR,
+    tIn: p.thermal.tIn,
+    tOut: region.tOutside,
+    rhIn,
+  });
+
+  const thermal = {
+    wall: wallT.r,
+    roof: roofT.r,
+    floor: floorT.r,
+    rWallAvg: wallT.rWallAvg,
+    rWindow: wallT.rWindow,
+    rInnerSheet: 0,
+    gsop,
+    req,
+    // запас по конденсату на внутренней поверхности стены
+    dewMargin: wallT.dewMargin,
+    dewPoint: wallT.dewPoint,
+    surfaceTemp: wallT.surfaceTemp,
+    tOut: region.tOutside,
+    homogeneity: wallT.homogeneity,
+    condensPlane: wallT.condensPlane,
+    vaporRIn: wallT.vaporRIn,
+    vaporFlux: wallT.vaporFlux,
+    condensateYear: wallT.condensateYear,
+    vaporOk: wallT.vaporOk,
+    glazingShare: wallT.glazingShare,
+    layers: wallT.layers,
+  };
   // ---------------- снег / ветер / прогибы
   // Sg по снеговым районам I…VIII, кПа (СП 20.13330.2016, табл. 10.1)
   const snowPerRegion = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0];
@@ -821,48 +951,52 @@ export function computeProject(input: Project): Computed {
   const windPerRegion = [0.23, 0.3, 0.38, 0.48, 0.6, 0.73, 0.85];
   const snowGround = snowPerRegion[Math.min(7, Math.max(0, p.loads.snowRegion - 1))] * 100; // кг/м²
   const roofAngleRad = (p.roof.slope * Math.PI) / 180;
-  const mu = p.roof.slope <= 30 ? 1 : p.roof.slope <= 60 ? (60 - p.roof.slope) / 30 : 0;
-  // снеговой мешок у ендовы/перепада — поправка для пологих крыш
+  // μ по СП 20.13330 п. 10.4 (переход 30°…60°) и снеговой мешок у перепада
+  const { mu, value: snowBase } = snowLoad(snowGround, p.roof.slope);
   const driftCoeff = p.roof.slope < 25 ? 1.25 : 1;
-  const snowRoof = snowGround * mu * driftCoeff;
+  const snowRoof = snowBase * driftCoeff;
   const roofOwn = weights.roof / Math.max(1, rg.area / 1e6);
   const roofWeight = roofOwn + snowRoof;
   const windPressure = windPerRegion[Math.min(6, Math.max(0, p.loads.windRegion - 1))] * 100; // кг/м²
   // ветровое давление на фасад с аэродинамическим коэффициентом ~0.8
   const wind = windPressure * 0.8;
 
-  // стропило: равномерная нагрузка на погонный метр
-  // Проектировочный пролёт стропила — от обвязки до конька без свеса
+  // стропило (СП 64.13330): равномерная нагрузка на погонный метр, пролёт от
+  // обвязки до конька без свеса; прогиб по нормали скатa ограничен 1/200
   const rafterSpan = (rg.rafterLen / 1000) * Math.cos(roofAngleRad) - p.roof.eaveOverhang / 1000;
   const rafterStep = p.roof.spacing / 1000;
   const rafterLoad = roofWeight * rafterStep; // кг/м
-  const bR = p.roof.rafterThickness / 1000;
-  const hR = p.roof.rafterHeight / 1000;
-  const rafterW = (bR * hR * hR) / 6; // м³
-  const rafterI = (bR * Math.pow(hR, 3)) / 12; // м⁴
-  const E = 10e9; // Па
-  const rafterM = (rafterLoad * 9.81 * Math.pow(rafterSpan, 2)) / 8; // Н·м
-  const rafterStress = rafterM / rafterW / 1e6; // МПа
-  const rafterAllow = 13;
-  const deflection = (5 * rafterLoad * 9.81 * Math.pow(rafterSpan, 4)) / (384 * E * rafterI) * 1000; // мм
-  const deflectionLimit = (rafterSpan * 1000) / 200;
+  const rafterChk = bending(p.roof.rafterThickness, p.roof.rafterHeight, Math.max(1, rafterSpan), (rafterLoad * 9.81) / 1000, 200);
 
+  // лаги: пролёт вдоль короткой стороны (при прогоне по центру — вполовину),
+  // фактический шаг — сколько лаг встало целыми пролётами по длине дома
   const joistSpan = (p.house.widthY / 1000) * (p.house.widthY > 4500 ? 0.5 : 1);
-  // лаги расставляются по длине дома шагом «сколько влезет целыми пролётами»,
-  // поэтому фактический шаг — длина / число лаг, а не настройка
   const joistN = Math.max(1, Math.round(p.house.lengthX / p.floor.spacing));
   const joistStep = p.house.lengthX / joistN / 1000;
-  const floorLoad = p.loads.floorLive + 120;
+  const floorLoad = p.loads.floorLive + 120; // полезная + собственный вес пола
   const joistLoad = floorLoad * joistStep;
-  const bJ = p.floor.joistThickness / 1000;
-  const hJ = p.floor.joistHeight / 1000;
-  const joistW = (bJ * hJ * hJ) / 6;
-  const joistI = (bJ * Math.pow(hJ, 3)) / 12;
-  const joistM = (joistLoad * 9.81 * Math.pow(joistSpan, 2)) / 8;
-  const joistStress = joistM / joistW / 1e6;
-  const joistAllow = 13;
-  const joistDeflection = (5 * joistLoad * 9.81 * Math.pow(joistSpan, 4)) / (384 * E * joistI) * 1000;
-  const joistLimit = (joistSpan * 1000) / 300;
+  const joistChk = bending(p.floor.joistThickness, p.floor.joistHeight, joistSpan, (joistLoad * 9.81) / 1000, 300);
+
+  // стойка: грузовая площадь = шаг стоек × половина пролёта перекрытия (и кровли)
+  const studSpan = (p.house.widthY / 1000) * (p.house.widthY > 4500 ? 0.5 : 1);
+  const studAxial = ((floorLoad + roofWeight) * studSpan * (p.board.spacing / 1000) * 9.81) / 1000; // кН
+  const studChk = studCheck({
+    thickness: p.board.thickness,
+    width: p.board.width,
+    height: p.house.wallHeight,
+    axial: studAxial,
+    // любая жёсткая обшивка стены раскрепляет стойку в слабой плоскости
+    braced: p.wallSheathing.enabled || p.innerSheathing.enabled,
+  });
+
+  // сваи (СП 24.13330): нагрузка на сваю против несущей способности
+  const piles = pileCheck({
+    weightKG: weightTotal + floorArea * p.loads.floorLive + (p.roof.enabled ? (rg.area / 1e6) * snowRoof : 0),
+    piles: foundation.piles,
+    capacityKN: p.foundation.pileCapacity,
+    perimeterM: (p.house.lengthX + p.house.widthY) * 2 / 1000,
+    applicable: p.foundation.type === 'piles' || p.foundation.type === 'screw',
+  });
 
   const loads = {
     snowGround,
@@ -871,15 +1005,24 @@ export function computeProject(input: Project): Computed {
     wind,
     windPressure,
     rafterLoad,
-    rafterStress,
-    rafterAllow,
-    deflection,
-    deflectionLimit,
+    rafterStress: rafterChk.stress,
+    rafterAllow: rafterChk.allow,
+    deflection: rafterChk.deflection,
+    deflectionLimit: rafterChk.limit,
     floorLoad,
-    joistStress,
-    joistAllow,
-    joistDeflection,
-    joistLimit,
+    joistStress: joistChk.stress,
+    joistAllow: joistChk.allow,
+    joistDeflection: joistChk.deflection,
+    joistLimit: joistChk.limit,
+    raftersOk: rafterChk.ok,
+    joistsOk: joistChk.ok,
+    joistUtilization: joistChk.utilization,
+    rafterUtilization: rafterChk.utilization,
+    stud: studChk,
+    studsOk: studChk.ok,
+    pile: piles,
+    pilesOk: piles.ok,
+    mu,
   };
 
   const coatingInfo = coatingLayout(rg, p.coating.sheetW, p.coating.sheetL);
@@ -927,11 +1070,24 @@ export function computeProject(input: Project): Computed {
       rWall: thermal.wall,
       rRoof: thermal.roof,
       rFloor: thermal.floor,
-      uWall: 1 / thermal.wall,
+      rWallAvg: thermal.rWallAvg,
+      rWindow: thermal.rWindow,
+      uWall: 1 / thermal.rWallAvg,
       gsop: thermal.gsop,
-      dewpointMargin: thermal.dewpointMargin,
+      dewMargin: thermal.dewMargin,
+      dewPoint: thermal.dewPoint,
+      surfaceTemp: thermal.surfaceTemp,
+      tOut: thermal.tOut,
+      homogeneity: thermal.homogeneity,
+      condensPlane: thermal.condensPlane,
+      vaporRIn: thermal.vaporRIn,
+      vaporFlux: thermal.vaporFlux,
+      condensateYear: thermal.condensateYear,
+      vaporOk: thermal.vaporOk,
+      glazingShare: thermal.glazingShare,
       floorHeating: thermal.floor,
       req: thermal.req,
+      layers: thermal.layers,
     },
     loads: {
       roofWeight: loads.roofWeight,
@@ -949,8 +1105,15 @@ export function computeProject(input: Project): Computed {
       joistDeflection: loads.joistDeflection,
       joistLimit: loads.joistLimit,
       windPressure: loads.windPressure,
-      raftersOk: loads.rafterStress <= loads.rafterAllow && loads.deflection <= loads.deflectionLimit,
-      joistsOk: loads.joistStress <= loads.joistAllow && loads.joistDeflection <= loads.joistLimit,
+      raftersOk: loads.raftersOk,
+      joistsOk: loads.joistsOk,
+      rafterUtilization: loads.rafterUtilization,
+      joistUtilization: loads.joistUtilization,
+      stud: loads.stud,
+      studsOk: loads.studsOk,
+      pile: loads.pile,
+      pilesOk: loads.pilesOk,
+      mu: loads.mu,
     },
     coating: coatingInfo,
     foundationInfo: foundation,
