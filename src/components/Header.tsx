@@ -29,6 +29,7 @@ export function Header({
   onHome,
   onGallery,
   onPalette,
+  onCloud,
 }: {
   computedTotal: number;
   onExport: () => void;
@@ -36,8 +37,10 @@ export function Header({
   onHome: () => void;
   onGallery: () => void;
   onPalette: () => void;
+  onCloud: () => void;
 }) {
-  const { project, theme, setTheme, setProject, reset, undo, redo, history, saveCurrent, toast } = useStore();
+  const { project, theme, setTheme, setProject, reset, undo, redo, history, saveCurrent, toast, user, saveToCloud, cloudBusy, openCloudId } =
+    useStore();
   const [copied, setCopied] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [mac, setMac] = useState(false);
@@ -140,6 +143,20 @@ export function Header({
           <FolderOpen size={15} />
         </button>
 
+        <button
+          className="btn btn-sm hidden sm:inline-flex"
+          onClick={onCloud}
+          title={user ? `Облако: ${user.org?.name ?? ''} · ${user.name}` : 'Облако и команда'}
+          aria-label="Облако и команда"
+          style={{
+            borderColor: user ? 'color-mix(in oklab, var(--good) 45%, transparent)' : 'var(--border)',
+            color: user ? 'var(--good)' : 'var(--text-dim)',
+          }}
+        >
+          <Cloud size={15} />
+          {openCloudId && <span className="hidden lg:inline text-[11px]">облако</span>}
+        </button>
+
         <button className="btn btn-ghost btn-sm hidden lg:inline-flex" onClick={reset} title="Сбросить проект">
           <RotateCcw size={15} />
         </button>
@@ -147,11 +164,16 @@ export function Header({
         <button
           className="btn btn-sm hidden sm:inline-flex"
           onClick={() => {
-            saveCurrent();
+            if (user) {
+              void saveToCloud().then((ok) => setSavedFlash(ok));
+            } else {
+              saveCurrent();
+            }
             setSavedFlash(true);
           }}
-          title={`Сохранить (${mac ? '⌘S' : 'Ctrl+S'})`}
-          aria-label="Сохранить проект"
+          disabled={cloudBusy}
+          title={user ? 'Сохранить в облако (⌘S)' : `Сохранить в браузере (${mac ? '⌘S' : 'Ctrl+S'})`}
+          aria-label={user ? 'Сохранить в облако' : 'Сохранить проект'}
         >
           {savedFlash ? <Check size={15} /> : <Save size={15} />}
           <span className="hidden md:inline">{savedFlash ? 'Сохранено' : 'Сохранить'}</span>
@@ -227,6 +249,7 @@ export function Header({
               {[
                 { icon: <Save size={15} />, label: savedFlash ? 'Сохранено' : 'Сохранить', run: () => { saveCurrent(); setSavedFlash(true); } },
                 { icon: <FolderOpen size={15} />, label: 'Мои проекты', run: onGallery },
+                { icon: <Cloud size={15} />, label: user ? 'Облако' : 'Войти в облако', run: onCloud },
                 { icon: <Search size={15} />, label: 'Команды', run: onPalette },
                 { icon: <Share2 size={15} />, label: copied ? 'Ссылка ок' : 'Ссылка', run: () => void copyLink() },
                 { icon: <Printer size={15} />, label: 'Печать / PDF', run: onPrint },

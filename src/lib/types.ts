@@ -164,6 +164,8 @@ export interface PriceConfig {
 
 export interface Project {
   name: string;
+  /** версия схемы проекта — для миграций при загрузке */
+  schema?: number;
   client: string;
   address: string;
   house: HouseConfig;

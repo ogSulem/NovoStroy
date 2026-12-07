@@ -1,12 +1,14 @@
-import { Clock, Copy, FolderOpen, Plus, Trash2, X, Search, FileJson, Upload } from 'lucide-react';
+import { Clock, Cloud, Copy, FolderOpen, Layers, Plus, Trash2, X, Search, FileJson, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { DEFAULT_PROJECT, computeProject } from '../lib/calc';
+import { HOUSE_TEMPLATES, templateSummary } from '../lib/templates';
 import { money } from '../lib/cut';
 
-export default function ProjectGallery({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { saved, openSaved, deleteSaved, duplicateSaved, load, setTab, toast, pasteJson } = useStore();
+export default function ProjectGallery({ open, onClose, onCloud }: { open: boolean; onClose: () => void; onCloud?: () => void }) {
+  const { saved, openSaved, deleteSaved, duplicateSaved, load, setTab, toast, pasteJson, applyTemplate } = useStore();
   const [q, setQ] = useState('');
+  const [templates, setTemplates] = useState(false);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -65,6 +67,14 @@ export default function ProjectGallery({ open, onClose }: { open: boolean; onClo
                 }}
               />
             </label>
+            {onCloud && (
+              <button className="btn btn-sm" onClick={onCloud} title="Облако и команда">
+                <Cloud size={14} /> <span className="hidden sm:inline">Облако</span>
+              </button>
+            )}
+            <button className="btn btn-sm" onClick={() => setTemplates((v) => !v)} title="Шаблоны домов">
+              <Layers size={14} /> <span className="hidden sm:inline">Шаблоны</span>
+            </button>
             <button className="btn btn-primary btn-sm" onClick={openDemo}>
               <Plus size={14} /> Новый
             </button>
@@ -83,6 +93,46 @@ export default function ProjectGallery({ open, onClose }: { open: boolean; onClo
             className="w-full bg-transparent text-[12.5px] outline-none"
           />
         </div>
+
+        {templates && (
+          <div className="border-b p-3" style={{ borderColor: 'var(--border)' }}>
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--text-mute)' }}>
+                Шаблоны домов
+              </div>
+              <button className="btn btn-ghost btn-sm !p-1" onClick={() => setTemplates(false)} aria-label="Скрыть шаблоны">
+                <X size={13} />
+              </button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {HOUSE_TEMPLATES.map((t) => {
+                const s = templateSummary(t);
+                return (
+                  <button
+                    key={t.id}
+                    className="rounded-xl border p-2.5 text-left transition-all hover:border-[var(--border-strong)]"
+                    style={{ borderColor: 'var(--border)' }}
+                    onClick={() => {
+                      applyTemplate(t.make());
+                      setTab('house');
+                      onClose();
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[12.5px] font-extrabold">{t.name}</span>
+                      <span className="chip shrink-0" style={{ fontSize: 9 }}>{t.size}</span>
+                    </div>
+                    <div className="mt-0.5 truncate text-[10.5px]" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
+                    <div className="mt-1 flex items-center justify-between text-[10.5px]">
+                      <span style={{ color: 'var(--text-mute)' }}>{s.area.toFixed(0)} м²</span>
+                      <span className="tnum font-bold">{money(s.total)}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           {list.length === 0 && (

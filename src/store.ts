@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Project } from './lib/types';
 import { DEFAULT_PROJECT, computeProject, normalizeProject } from './lib/calc';
+import { cloud, type CloudUser } from './lib/cloud';
 
 export type Theme = 'dark' | 'light';
 export type TabId =
@@ -25,6 +26,9 @@ export interface SavedProject {
   area: number;
   updated: number;
   project: Project;
+  /** id проекта в облаке (если он там сохранён) */
+  cloudId?: string;
+  cloudRev?: number;
 }
 
 export interface Toast {
@@ -46,11 +50,28 @@ interface State {
   saved: SavedProject[];
   toasts: Toast[];
   lastSavedAt: number;
+  /** облачная сессия: null — гость/локальный режим */
+  user: CloudUser | null;
+  cloudChecked: boolean;
+  cloudBusy: boolean;
+  cloudRev: number;
+  openCloudId: string | null;
+  set: (p: Partial<State>) => void;
+  initCloud: () => Promise<void>;
+  login: (email: string, password: string) => Promise<boolean>;
+  register: (p: { email: string; password: string; name: string; org: string }) => Promise<boolean>;
+  logout: () => Promise<void>;
+  saveToCloud: (name?: string) => Promise<boolean>;
+  pushCurrent: () => Promise<boolean>;
+  openCloud: (id: string) => Promise<boolean>;
+  newCloud: (name?: string) => Promise<boolean>;
+  deleteCloud: (id: string) => Promise<boolean>;
+  duplicateCloud: (id: string) => Promise<boolean>;
+  syncCloudList: () => Promise<void>;
   setProject: (updater: (p: Project) => void, opts?: { silent?: boolean }) => void;
   patch: <K extends keyof Project>(key: K, value: Partial<Project[K]>) => void;
   setTab: (t: TabId) => void;
   setTheme: (t: Theme) => void;
-  set: (p: Partial<State>) => void;
   reset: () => void;
   load: (p: Project) => void;
   pasteJson: (text: string) => boolean;
@@ -58,6 +79,8 @@ interface State {
   redo: () => void;
   toast: (text: string, tone?: Toast['tone']) => void;
   dismissToast: (id: number) => void;
+  /** применить готовый проект-шаблон */
+  applyTemplate: (preset: Project) => void;
   saveCurrent: (name?: string) => void;
   deleteSaved: (id: string) => void;
   duplicateSaved: (id: string) => void;
@@ -84,6 +107,11 @@ export const useStore = create<State>()(
       saved: [],
       toasts: [],
       lastSavedAt: 0,
+      user: null,
+      cloudChecked: false,
+      cloudBusy: false,
+      cloudRev: 0,
+      openCloudId: null,
 
       setProject: (updater, opts) =>
         set((state) => {
@@ -165,6 +193,127 @@ export const useStore = create<State>()(
 
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
+
+      initCloud: async () => {
+        try {
+          const { user } = await cloud.me();
+          set({ user, cloudChecked: true });
+        } catch {
+          set({ user: null, cloudChecked: true });
+        }
+      },
+      login: async (email, password) => {
+        set({ cloudBusy: true });
+        try {
+          const { user } = await cloud.login(email, password);
+          set({ user, cloudChecked: true, cloudBusy: false });
+          get().toast(`С возвращением, ${user.name.split(' ')[0]}`, 'ok');
+          return true;
+        } catch (e) {
+          set({ cloudBusy: false });
+          get().toast(e instanceof Error ? e.message : 'Не удалось войти', 'warn');
+          return false;
+        }
+      },
+      register: async (payload) => {
+        set({ cloudBusy: true });
+        try {
+          const { user } = await cloud.register(payload);
+          set({ user, cloudChecked: true, cloudBusy: false });
+          get().toast('Аккаунт создан — проекты теперь в облаке', 'ok');
+          return true;
+        } catch (e) {
+          set({ cloudBusy: false });
+          get().toast(e instanceof Error ? e.message : 'Не удалось зарегистрироваться', 'warn');
+          return false;
+        }
+      },
+      logout: async () => {
+        await cloud.logout().catch(() => undefined);
+        set({ user: null, openCloudId: null, cloudRev: 0 });
+        get().toast('Вы вышли из облака, проекты остаются в браузере', 'info');
+      },
+      saveToCloud: async (name) => {
+        const { project, openCloudId } = get();
+        const c = computeProject(project);
+        const payload = { name: name ?? project.name, client: project.client, data: project, total: c.cost.total, area: c.totals.floorArea };
+        set({ cloudBusy: true });
+        try {
+          if (openCloudId) {
+            const res = await cloud.save(openCloudId, payload, get().cloudRev);
+            set({ cloudRev: res.rev, lastSavedAt: Date.now(), cloudBusy: false });
+          } else {
+            const { id } = await cloud.create(payload);
+            const listed = await cloud.list().catch(() => ({ projects: [] }));
+            const found = listed.projects.find((x) => x.id === id);
+            set({ openCloudId: id, cloudRev: found?.rev ?? 1, lastSavedAt: Date.now(), cloudBusy: false });
+          }
+          get().toast('Сохранено в облако', 'ok');
+          return true;
+        } catch (e) {
+          set({ cloudBusy: false });
+          if (e && typeof e === 'object' && 'status' in e && (e as { status: number }).status === 409) {
+            get().toast('Проект изменён в другом месте — откройте заново из облака', 'warn');
+          } else {
+            get().toast(e instanceof Error ? e.message : 'Не удалось сохранить в облако', 'warn');
+          }
+          return false;
+        }
+      },
+      pushCurrent: async () => (get().openCloudId ? get().saveToCloud() : Promise.resolve(false)),
+      openCloud: async (id) => {
+        set({ cloudBusy: true });
+        try {
+          const { project } = await cloud.get(id);
+          if (!project.data) throw new Error('В проекте нет данных');
+          get().load(project.data);
+          set({ openCloudId: id, cloudRev: project.rev, cloudBusy: false });
+          get().toast(`Открыт «${project.name}» из облака`, 'ok');
+          return true;
+        } catch (e) {
+          set({ cloudBusy: false });
+          get().toast(e instanceof Error ? e.message : 'Не удалось открыть проект', 'warn');
+          return false;
+        }
+      },
+      newCloud: async (name) => {
+        const p = structuredClone(DEFAULT_PROJECT);
+        p.name = name || `Новый проект ${new Date().toLocaleDateString('ru-RU')}`;
+        get().load(p);
+        set({ openCloudId: null, cloudRev: 0 });
+        return get().saveToCloud(p.name);
+      },
+      deleteCloud: async (id) => {
+        try {
+          await cloud.remove(id);
+          if (get().openCloudId === id) set({ openCloudId: null, cloudRev: 0 });
+          get().toast('Проект удалён из облака', 'info');
+          return true;
+        } catch (e) {
+          get().toast(e instanceof Error ? e.message : 'Не удалось удалить', 'warn');
+          return false;
+        }
+      },
+      duplicateCloud: async (id) => {
+        try {
+          await cloud.duplicate(id);
+          get().toast('Создана копия в облаке', 'ok');
+          return true;
+        } catch (e) {
+          get().toast(e instanceof Error ? e.message : 'Не удалось скопировать', 'warn');
+          return false;
+        }
+      },
+      syncCloudList: async () => {
+        await cloud.list().catch(() => undefined);
+      },
+
+      applyTemplate: (preset: Project) => {
+        const p = normalizeProject(structuredClone(preset));
+        get().load(p);
+        get().toast(`Применён шаблон «${p.name}»`, 'ok');
+      },
+
       saveCurrent: (name) => {
         const { project, saved } = get();
         const c = computeProject(project);
@@ -217,7 +366,7 @@ export const useStore = create<State>()(
         if (state.project) state.project = normalizeProject(state.project as Project);
         return state as State;
       },
-      partialize: (s) => ({ project: s.project, theme: s.theme, saved: s.saved }),
+      partialize: (s) => ({ project: s.project, theme: s.theme, saved: s.saved, openCloudId: s.openCloudId, cloudRev: s.cloudRev }),
     },
   ),
 );

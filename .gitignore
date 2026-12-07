@@ -7,3 +7,7 @@ dist-ssr
 !.vscode/extensions.json
 *.log
 t*.mjs
+server-dist
+data
+backups
+.env

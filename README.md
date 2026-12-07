@@ -28,6 +28,9 @@
 - **Варианты сметы** — эконом / стандарт / премиум в один клик с разницей в деньгах.
 - **Мульти-склад** — раскрой под доступные длины доски (3 / 4 / 6 / 9 / 12 м) с минимизацией отхода и стыками над стойкой.
 
+Плюс готовые **шаблоны домов** (баня 4×3, гараж, дача 6×5, дом 8×8, 12×8, скандинавский 10×7) —
+каждый проходят аудит без ошибок.
+
 ## Мобильная версия
 
 Приложение рассчитано на телефон и планшет на площадке и ставится на домашний экран (PWA):
@@ -47,10 +50,82 @@
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # production build
+npm run dev        # http://localhost:5173 — локальный режим, без сервера
+npm run dev:api    # + бэкенд на :8099 (Vite проксирует /api)
+npm run build      # production-сборка в dist/
+npm test           # самопроверка сервера и API (нужны собранные dist и server-dist)
 ```
+
+## Развёртывание: Docker / VPS
+
+Приложение работает **и без сервера** (проекты в браузере, офлайн, PWA). Бэкенд нужен для команды,
+истории версий, публичных ссылок и работы с одного устройства с разных компьютеров — и включается
+автоматически, если по адресу приложения отвечает `/api`.
+
+**Один VPS (минимум 1 vCPU / 512 МБ) или локальный сервер — самый простой путь:**
+
+```bash
+cp .env.example .env            # задайте AUTH_SECRET: openssl rand -hex 32
+docker compose up -d --build    # http://localhost:8080
+```
+
+Дальше: `http://IP:8080`, демо-вход `demo@novostroy.local / demo12345`. Сразу смените пароль
+(«Облако» → выход → регистрация своей учётки) или задайте `DEMO_EMAIL` / `DEMO_PASSWORD`.
+
+**Postgres вместо SQLite** (для команды, удобных бэкапов и роста):
+
+```bash
+docker compose --profile pg up -d --build
+# и раскомментируйте DATABASE_URL в docker-compose.yml
+```
+
+**Ежедневные бэкапы SQLite** — готовый сервис в compose:
+
+```bash
+docker compose --profile backup up -d   # дамп в ./backups, хранится 14 дней
+```
+
+**HTTPS за nginx** (5 строк, без Let's Encrypt-возни — certbot отдельно):
+
+```nginx
+server {
+  listen 443 ssl http2;
+  server_name dom.example.ru;
+  ssl_certificate     /etc/letsencrypt/live/dom.example.ru/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/dom.example.ru/privkey.pem;
+  client_max_body_size 8m;
+  location / { proxy_pass http://127.0.0.1:8080; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; }
+}
+```
+
+Обновление версии: `git pull && docker compose up -d --build` — том с базой сохраняется.
+
+### Переменные окружения
+
+| Переменная | По умолчанию | Зачем |
+|---|---|---|
+| `PORT` | `8080` | порт внутри контейнера |
+| `AUTH_SECRET` | — (**обязательно**) | подпись сессионных cookie; без него сессии слетают при рестарте |
+| `DATABASE_URL` | — | `postgres://user:pass@db:5432/novostroy`; если пусто — SQLite |
+| `SQLITE_FILE` | `data/novostroy.db` | файл базы в томе |
+| `DIST_DIR` | `dist` | папка со сборкой SPA |
+| `PUBLIC_URL` | `http://localhost:8080` | абсолютные ссылки на проекты |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` | `demo@novostroy.local` / `demo12345` | демо-аккаунт при первом старте |
+| `MAX_BODY` | `6` (МБ) | лимит тела запроса (проект с проёмами ~100 КБ) |
+| `LOG_REQUESTS` | `0` | лог запросов |
+
+### Что внутри сервера
+
+- Node 22 без фреймворков: HTTP-роутер, статика с brotli/gzip и ETag/304, SPA-фолбэк;
+- SQLite (`node:sqlite`, WAL) или Postgres (`pg`) через один слой `server/db.ts`;
+- пароли — scrypt + случайная соль, сессии — HMAC-подписанные HttpOnly-cookie на 30 дней;
+- оптимистическая блокировка (`if-match` → 409), авто-снапшоты раз в 30 минут, аудит-лог;
+- роли owner/member, приглашения в команду, публичные ссылки с TTL, настройки организации;
+- rate limit на вход, ограничение размера тела, заголовки безопасности.
+
+## Стек
 
 ## Стек
 
 React 19, TypeScript, Vite, Tailwind CSS 4, three.js / @react-three/fiber / drei, Zustand, Lucide, Manrope.
+Сервер — Node 22 (`node:http`, `node:sqlite`, `node:crypto`), сборка сервера — esbuild.

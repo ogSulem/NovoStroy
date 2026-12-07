@@ -18,6 +18,7 @@ import TiersPanel from './components/panels/TiersPanel';
 import PlanPanel from './components/panels/PlanPanel';
 import CommandPalette from './components/CommandPalette';
 import ProjectGallery from './components/ProjectGallery';
+import CloudPanel from './components/CloudPanel';
 import Toasts from './components/Toasts';
 import Hints from './components/Hints';
 import StatusBar from './components/StatusBar';
@@ -27,6 +28,19 @@ import type { exportGlb as ExportGlbFn } from './lib/glb';
 import AuditPanel from './components/AuditPanel';
 import type { Project } from './lib/types';
 import Welcome from './components/Welcome';
+
+import { cloud } from './lib/cloud';
+
+async function loadFromShare(): Promise<Project | null> {
+  const m = location.pathname.match(/^\/share\/([\w-]+)$/);
+  if (!m) return null;
+  try {
+    const res = await cloud.shared(m[1]);
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function loadFromHash(): Project | null {
   const m = location.hash.match(/#p=(.+)$/);
@@ -40,12 +54,13 @@ function loadFromHash(): Project | null {
 }
 
 export default function App() {
-  const { project, theme, tab, setTab, load, undo, redo } = useStore();
+  const { project, theme, tab, setTab, load, undo, redo, initCloud } = useStore();
   const [exportOpen, setExportOpen] = useState(false);
   const [stageCollapsed, setStageCollapsed] = useState(false);
   const [started, setStarted] = useState(false);
   const [palette, setPalette] = useState(false);
   const [gallery, setGallery] = useState(false);
+  const [cloudOpen, setCloudOpen] = useState(false);
 
   const start = (p: Project | null) => {
     if (p) load(p);
@@ -75,6 +90,28 @@ export default function App() {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // облако: кто вошёл и нет ли проекта в ссылке /share/<token>
+  useEffect(() => {
+    initCloud().catch(() => undefined);
+    loadFromShare().then((p) => {
+      if (!p) return;
+      load(p);
+      setStarted(true);
+      useStore.getState().toast('Проект открыт по ссылке — можно смотреть и копировать', 'info');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // автосохранение в облако: через 8 с после последней правки, если проект уже открыт из облака
+  const { openCloudId, user } = useStore();
+  useEffect(() => {
+    if (!openCloudId || !user) return;
+    const t = setTimeout(() => {
+      void useStore.getState().pushCurrent().catch(() => undefined);
+    }, 8000);
+    return () => clearTimeout(t);
+  }, [project, openCloudId, user]);
 
   // при смене раздела на телефоне возвращаемся к началу панели
   useEffect(() => {
@@ -203,6 +240,7 @@ export default function App() {
         onHome={() => setStarted(false)}
         onGallery={() => setGallery(true)}
         onPalette={() => setPalette(true)}
+        onCloud={() => setCloudOpen(true)}
       />
 
       <div className="app-shell relative flex min-h-0 flex-1">
@@ -306,7 +344,8 @@ export default function App() {
       <Toasts />
       <Hints />
       <CommandPalette open={palette} onClose={() => setPalette(false)} onPrint={print} onExport={() => setExportOpen(true)} />
-      <ProjectGallery open={gallery} onClose={() => setGallery(false)} />
+      <ProjectGallery open={gallery} onClose={() => setGallery(false)} onCloud={() => { setGallery(false); setCloudOpen(true); }} />
+      <CloudPanel open={cloudOpen} onClose={() => setCloudOpen(false)} />
 
       {exportOpen && (
         <div

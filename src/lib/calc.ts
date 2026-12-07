@@ -235,6 +235,9 @@ export interface Computed {
  * Fills in fields missing from older saved projects / shared links,
  * so the app never breaks on a partial config.
  */
+/** Актуальная версия формата проекта. Старые файлы доводит normalizeProject(). */
+export const SCHEMA_VERSION = 3;
+
 export function normalizeProject(input: Project): Project {
   const base = DEFAULT_PROJECT;
   const p: any = input && typeof input === 'object' ? input : {};
@@ -248,6 +251,7 @@ export function normalizeProject(input: Project): Project {
   }
   if (!Array.isArray(p.openings)) p.openings = structuredClone(base.openings);
   if (!Array.isArray(p.stockLengths) || !p.stockLengths.length) p.stockLengths = structuredClone(base.stockLengths);
+  p.schema = SCHEMA_VERSION;
   p.stockLengths = p.stockLengths
     .map((v: unknown) => Math.round(num(v, 6000, 1200, 12000)))
     .filter((v: number, i: number, a: number[]) => a.indexOf(v) === i)
