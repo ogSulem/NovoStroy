@@ -11,6 +11,7 @@ import {
 import * as THREE from 'three';
 import type { Member, Project, WallId } from '../lib/types';
 import { roofGeometry } from '../lib/geometry';
+import HouseShell from './HouseShell';
 
 const S = 0.001; // mm -> m
 
@@ -74,18 +75,21 @@ function FitCamera({ radius, center, onDistance }: { radius: number; center: [nu
 }
 
 /** Материалы создаём один раз: 300 деталей — это 300 мешей, а не 900 материалов. */
+// фундамент — бетон: нейтральный серый, а не фиолетовый
 const MAT = {
   lumberA: new THREE.MeshStandardMaterial({ color: '#c8a97e', roughness: 0.82, metalness: 0.04 }),
   lumberB: new THREE.MeshStandardMaterial({ color: '#bda076', roughness: 0.82, metalness: 0.04 }),
   roofFrame: new THREE.MeshStandardMaterial({ color: '#b39670', roughness: 0.82, metalness: 0.04 }),
+  // остекление: лёгкая голубая дымка, а не яркая фиолетовая плита
+  deck: new THREE.MeshStandardMaterial({ color: '#cfc4b4', roughness: 0.92, metalness: 0.02 }),
   glass: new THREE.MeshPhysicalMaterial({
-    color: '#7c3aed',
+    color: '#9fc4ff',
     transparent: true,
-    opacity: 0.3,
-    roughness: 0.08,
-    metalness: 0.1,
-    transmission: 0.7,
-    thickness: 0.4,
+    opacity: 0.22,
+    roughness: 0.06,
+    metalness: 0.2,
+    transmission: 0.6,
+    thickness: 0.3,
     side: THREE.DoubleSide,
   }),
   roofDark: new THREE.MeshStandardMaterial({
@@ -100,16 +104,19 @@ const MAT = {
     metalness: 0.25,
     side: THREE.DoubleSide,
   }),
-  foundation: new THREE.MeshStandardMaterial({ color: '#b9b3d6', roughness: 0.9, metalness: 0.05 }),
-  foundationDark: new THREE.MeshStandardMaterial({ color: '#3a3560', roughness: 0.9, metalness: 0.05 }),
+  foundation: new THREE.MeshStandardMaterial({ color: '#b3aeb8', roughness: 0.95, metalness: 0.02 }),
+  foundationDark: new THREE.MeshStandardMaterial({ color: '#39363d', roughness: 0.95, metalness: 0.02 }),
 };
 
 function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
   const isRoof = m.kind === 'roof';
   const isGlass = m.kind === 'glass';
+  const isDeck = m.kind === 'frame';
   const frameKind = m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar';
   const material = isGlass
     ? MAT.glass
+    : isDeck
+      ? MAT.deck
     : isRoof
       ? theme === 'dark'
         ? MAT.roofDark
@@ -145,40 +152,41 @@ function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
 export function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) {
   const rg = roofGeometry(p.house, p.board, p.roof);
   const slope = (p.roof.slope * Math.PI) / 180;
-  const thin = 0.03;
   // половина длины скатa по горизонтали — от конька до края свеса
   const S = 0.001; // мм -> м
   const runOut = Math.cos(slope) * rg.rafterLen * S;
-  // поднимаем плоскость ската над стропилами: иначе доски торчат сквозь кровлю
-  const lift = (p.roof.rafterHeight / 2 + 40) * S;
+  // поднимаем плоскость ската чуть выше стропил: иначе доски торчат сквозь кровлю.
+  // зазор маленький — иначе крыша «парит» и внутри видна щель
+  const lift = (p.roof.rafterHeight / 2 + 6) * S;
   const yMid = (rg.topOfWall + rg.rise) * S - (Math.sin(slope) * rg.rafterLen * S) / 2 + lift;
   const isDark = theme === 'dark';
 
   // скат: длина по коньку, толщина листа и длина по уклону; поворот вокруг
   // горизонтальной оси наклоняет его ровно по геометрии крыши
   const flap = (side: 1 | -1) => (
-    <mesh
-      key={side}
-      position={[0, yMid, (side * runOut) / 2]}
-      rotation={[side * slope, 0, 0]}
-      castShadow
-      receiveShadow
-    >
-      <boxGeometry args={[rg.ridgeLen * S, thin, rg.rafterLen * S]} />
-      <meshStandardMaterial
-        color={isDark ? '#5b4a99' : '#a78bfa'}
-        roughness={0.42}
-        metalness={0.3}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <group key={side} position={[0, yMid, (side * runOut) / 2]} rotation={[side * slope, 0, 0]}>
+      {/* верхнее покрытие */}
+      <mesh position={[0, 0.012, 0]} castShadow receiveShadow>
+        <boxGeometry args={[rg.ridgeLen * S, 0.024, rg.rafterLen * S]} />
+        <meshStandardMaterial
+          color={isDark ? '#4a4658' : '#8d8798'}
+          roughness={0.62}
+          metalness={0.18}
+        />
+      </mesh>
+      {/* подшивка снизу: тёмная, чтобы сквозь свес не «светилась» яркая изнанка */}
+      <mesh position={[0, -0.012, 0]} receiveShadow>
+        <boxGeometry args={[rg.ridgeLen * S, 0.02, rg.rafterLen * S]} />
+        <meshStandardMaterial color={isDark ? '#2a2733' : '#bdb7c9'} roughness={0.95} />
+      </mesh>
+    </group>
   );
 
   // конёк прикрывает стык скатов — крыша выглядит кровлей, а не двумя досками
   const cap = (
     <mesh position={[0, (rg.topOfWall + rg.rise) * S + 0.02, 0]} castShadow>
       <boxGeometry args={[rg.ridgeLen * S, 0.07, 0.36]} />
-      <meshStandardMaterial color={isDark ? '#7a66c4' : '#8b5cf6'} roughness={0.4} metalness={0.35} />
+      <meshStandardMaterial color={isDark ? '#5b5768' : '#767082'} roughness={0.5} metalness={0.3} />
     </mesh>
   );
 
@@ -333,49 +341,24 @@ function Scene({
   const rg = roofGeometry(house, project.board, roof);
 
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
+  const glassMembers = members.filter((m) => m.kind === 'glass');
   const roofMembers = members.filter((m) => !m.wall && m.kind !== 'pile' && m.kind !== 'foundation');
   const foundationMembers = members.filter((m) => m.kind === 'pile' || m.kind === 'foundation');
+  // в готовом доме фундамент виден только по краю цоколя: «ножки» сквозь сетку выглядят как опоры
+  const foundationVisible = view === 'walls' || view === 'roof';
   const roofFrame = roofMembers.filter((m) => m.kind !== 'roof');
 
-  const showRoof = view === 'house' || view === 'roof';
+  // «Дом» — то, что увидит заказчик: обшивка, окна, кровля; каркас в разрезе только в «Каркас».
+  // «Каркас» — все доски, включая стропила и перекрытие.
+  const showRoof = view !== 'sheathing';
+  const showFrame = view === 'walls' || view === 'roof';
   const showWalls = view !== 'roof';
-  const showSheets = wallSheathing.enabled && (view === 'house' || view === 'sheathing');
+  const shell = view === 'house';
+  const showSheets = wallSheathing.enabled && view === 'sheathing';
 
-  const sheetPanels = useMemo(() => {
-    if (!showSheets) return null;
-    const L = house.lengthX;
-    const W = house.widthY;
-    const H = house.wallHeight;
-    const t = 0.02;
-    const matProps = {
-      color: '#8f52ff',
-      transparent: true,
-      opacity: view === 'sheathing' ? 0.38 : 0.14,
-      roughness: 0.3,
-      metalness: 0.05,
-      side: THREE.DoubleSide,
-    } as const;
-    return (
-      <group>
-        <mesh position={[0, (H / 2) * S, (-W / 2 - 30) * S]}>
-          <boxGeometry args={[L * S, H * S, t]} />
-          <meshStandardMaterial {...matProps} />
-        </mesh>
-        <mesh position={[0, (H / 2) * S, (W / 2 + 30) * S]}>
-          <boxGeometry args={[L * S, H * S, t]} />
-          <meshStandardMaterial {...matProps} />
-        </mesh>
-        <mesh position={[(-L / 2 - 30) * S, (H / 2) * S, 0]}>
-          <boxGeometry args={[t, H * S, W * S]} />
-          <meshStandardMaterial {...matProps} />
-        </mesh>
-        <mesh position={[(L / 2 + 30) * S, (H / 2) * S, 0]}>
-          <boxGeometry args={[t, H * S, W * S]} />
-          <meshStandardMaterial {...matProps} />
-        </mesh>
-      </group>
-    );
-  }, [house, showSheets, view]);
+  // «Обшивка» — те же листы, что пойдут в раскладку: полупрозрачная оболочка
+  // с проёмами, чтобы было видно и листы, и каркас под ними
+  const sheetPanels = showSheets ? <HouseShell project={project} theme={theme} ghost /> : null;
 
   const dim = isDark ? '#a880ff' : '#6a1dda';
   const dimSoft = isDark ? 'rgba(168,128,255,0.5)' : 'rgba(106,29,218,0.45)';
@@ -386,14 +369,14 @@ function Scene({
       <fog attach="fog" args={[isDark ? '#0b0913' : '#f4f1fd', 16, 46]} />
 
       <hemisphereLight
-        intensity={isDark ? 0.55 : 0.95}
-        color={isDark ? '#b9a3ff' : '#ffffff'}
-        groundColor={isDark ? '#1a1230' : '#cfc4ee'}
+        intensity={isDark ? 0.75 : 1.0}
+        color={isDark ? '#e8e4f6' : '#ffffff'}
+        groundColor={isDark ? '#1b1729' : '#cdc6e0'}
       />
       <directionalLight
         position={[7, 12, 6]}
-        intensity={isDark ? 2.1 : 2.4}
-        color={isDark ? '#cbb6ff' : '#fff6ec'}
+        intensity={isDark ? 1.5 : 2.0}
+        color={isDark ? '#fffdf8' : '#fff8ef'}
         castShadow={!lite}
         shadow-mapSize={lite ? [512, 512] : [2048, 2048]}
         shadow-camera-left={-12}
@@ -402,8 +385,9 @@ function Scene({
         shadow-camera-bottom={-12}
         shadow-bias={-0.0006}
       />
-      <directionalLight position={[-8, 6, -7]} intensity={isDark ? 1.1 : 0.7} color="#7c3aed" />
-      <pointLight position={[0, 2, 0]} intensity={isDark ? 12 : 6} color="#a855f7" distance={12} />
+      {/* подсветка нейтральная: фиолетовые лампы красили дерево в розовый, а кровлю в синий */}
+      <directionalLight position={[-8, 6, -7]} intensity={isDark ? 0.42 : 0.5} color={isDark ? '#b9b2e8' : '#ffffff'} />
+      <pointLight position={[0, 2.4, 0]} intensity={isDark ? 3.2 : 2.2} color={isDark ? '#cfc6ff' : '#fff6ec'} distance={14} />
 
       <group position={[0, 0, 0]}>
         <Grid
@@ -428,7 +412,7 @@ function Scene({
           resolution={1024}
           color={isDark ? '#000000' : '#4a2b8f'}
         />
-        {foundationMembers.length > 0 && (
+        {foundationVisible && foundationMembers.length > 0 && (
           <group>
             {foundationMembers.map((m) => (
               <mesh key={m.id} position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]} receiveShadow>
@@ -438,12 +422,26 @@ function Scene({
             ))}
           </group>
         )}
-        {showWalls && (
+        {shell && <HouseShell project={project} theme={theme} />}
+        {/* в разрезе каркаса — призрачная оболочка: видно и дом, и доски */}
+        {view === 'walls' && project.wallSheathing.enabled && (
+          <HouseShell project={project} theme={theme} ghost />
+        )}
+        {showWalls && !shell && (
           <group>
-            {wallMembers.map((m) => (
+            {wallMembers
+              .filter((m) => m.kind !== 'glass')
+              .map((m) => (
+                <MemberMesh key={m.id} m={m} theme={theme} />
+              ))}
+            {showFrame && <Outlines members={wallMembers.filter((m) => m.kind !== 'glass')} color={isDark ? '#d9c6ff' : '#5b34a8'} />}
+          </group>
+        )}
+        {glassMembers.length > 0 && (
+          <group>
+            {glassMembers.map((m) => (
               <MemberMesh key={m.id} m={m} theme={theme} />
             ))}
-            <Outlines members={wallMembers} color={isDark ? '#d9c6ff' : '#5b34a8'} />
           </group>
         )}
         {sheetPanels}

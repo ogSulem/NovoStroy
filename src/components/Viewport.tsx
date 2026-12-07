@@ -5,6 +5,7 @@ import {
   Maximize2,
   Minimize2,
   RotateCw,
+  RotateCcw,
   Tag,
   Triangle,
   PanelsTopLeft,
@@ -27,6 +28,8 @@ export default function Viewport({ c }: { c: Computed }) {
   const [mode, setMode] = useState<ViewMode>('house');
   const [full, setFull] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
+  // сброс камеры: пересоздаём сцену — FitCamera заново вписывает дом в кадр
+  const [viewKey, setViewKey] = useState(0);
   const [isTouch, setIsTouch] = useState(false);
   // ранняя проверка WebGL: иначе на части мобильных WebView сцена остаётся пустой
   const [noWebgl, setNoWebgl] = useState(false);
@@ -71,6 +74,7 @@ export default function Viewport({ c }: { c: Computed }) {
       // absolute inset-0 обязателен: сцена живёт внутри main.app-stage и не имеет
       // собственного содержимого в потоке — без этого высота была нулевой
       // и canvas оставался 300×150, то есть дом не был виден нигде
+      title="Вращение — левая кнопка мыши, зум — колесо, панорама — правая кнопка"
       className={clsx(
         'absolute inset-0 overflow-hidden',
         full && 'fixed inset-0 z-[70] rounded-none sm:inset-3 sm:rounded-2xl',
@@ -96,6 +100,7 @@ export default function Viewport({ c }: { c: Computed }) {
           }
         >
         <HouseModel
+          key={viewKey}
           project={project}
           members={c.members}
           theme={theme}
@@ -153,6 +158,16 @@ export default function Viewport({ c }: { c: Computed }) {
         <div className="glass flex overflow-hidden rounded-xl sm:hidden" style={{ borderColor: 'var(--border-strong)' }}>
           <button
             className="grid h-9 w-9 place-items-center"
+            title="Вернуть исходный вид"
+            aria-label="Вернуть исходный вид модели"
+            onClick={() => setViewKey((k) => k + 1)}
+            style={{ color: 'var(--text-dim)' }}
+          >
+            <RotateCcw size={15} />
+          </button>
+          <div className="w-px" style={{ background: 'var(--border)' }} />
+          <button
+            className="grid h-9 w-9 place-items-center"
             title={full ? 'Свернуть' : 'На весь экран'}
             aria-label={full ? 'Свернуть 3D-сцену' : 'Развернуть 3D-сцену на весь экран'}
             onClick={() => setFull(!full)}
@@ -208,6 +223,16 @@ export default function Viewport({ c }: { c: Computed }) {
           <div className="h-px w-full" style={{ background: 'var(--border)' }} />
           <button
             className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
+            title="Вернуть исходный вид"
+            aria-label="Вернуть исходный вид модели"
+            onClick={() => setViewKey((k) => k + 1)}
+            style={{ color: 'var(--text-dim)' }}
+          >
+            <RotateCcw size={15} />
+          </button>
+          <div className="h-px w-full" style={{ background: 'var(--border)' }} />
+          <button
+            className="grid h-10 w-10 place-items-center transition-colors hover:bg-[var(--accent-soft)] sm:h-9 sm:w-9"
             title={full ? 'Свернуть' : 'На весь экран'}
             aria-label={full ? 'Свернуть 3D-сцену' : 'Развернуть 3D-сцену на весь экран'}
             onClick={() => setFull(!full)}
@@ -242,13 +267,6 @@ export default function Viewport({ c }: { c: Computed }) {
             <div className="tnum text-[12px] font-extrabold leading-tight">{s.v}</div>
           </div>
         ))}
-      </div>
-
-      <div
-        className="pointer-events-none absolute bottom-3 right-[92px] hidden text-[11px] font-semibold sm:block"
-        style={{ color: 'var(--text-mute)' }}
-      >
-        ЛКМ — вращение · колесо — зум · ПКМ — панорама
       </div>
 
       {full && (
