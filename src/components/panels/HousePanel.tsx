@@ -1,0 +1,195 @@
+import { ArrowLeftRight, Boxes, Ruler, SquareDashed, Table2 } from 'lucide-react';
+import { useStore } from '../../store';
+import { Card, Divider, NumField, Select, Stat, Slider } from '../ui';
+import { PRESETS } from '../../lib/calc';
+import type { Computed } from '../../lib/calc';
+import { fmt } from '../../lib/cut';
+
+export default function HousePanel({ c }: { c: Computed }) {
+  const { project, patch, setProject } = useStore();
+  const h = project.house;
+  const board = project.board;
+  const outer = (h.lengthX * h.widthY) / 1e6;
+  const inner = ((h.lengthX - board.width * 2) * (h.widthY - board.width * 2)) / 1e6;
+  const perimeter = (h.lengthX + h.widthY) * 2;
+
+  return (
+    <div className="space-y-3">
+      <Card
+        title="Габариты дома"
+        desc="Размеры по осям обвязки. Секции и шаг стоек считаются автоматически."
+        icon={<Ruler size={15} />}
+      >
+        <div className="grid grid-cols-2 gap-2.5">
+          <NumField
+            label="Длина по X, мм"
+            value={h.lengthX}
+            min={2000}
+            max={30000}
+            step={100}
+            onNum={(v) => setProject((p) => void (p.house.lengthX = Math.round(v / 100) * 100))}
+          />
+          <NumField
+            label="Секций по X"
+            value={h.sectionsX}
+            min={1}
+            max={80}
+            onNum={(v) => setProject((p) => void (p.house.sectionsX = Math.round(v)))}
+          />
+          <NumField
+            label="Ширина по Y, мм"
+            value={h.widthY}
+            min={2000}
+            max={30000}
+            step={100}
+            onNum={(v) => setProject((p) => void (p.house.widthY = Math.round(v / 100) * 100))}
+          />
+          <NumField
+            label="Секций по Y"
+            value={h.sectionsY}
+            min={1}
+            max={80}
+            onNum={(v) => setProject((p) => void (p.house.sectionsY = Math.round(v)))}
+          />
+          <NumField
+            label="Высота стен, мм"
+            value={h.wallHeight}
+            min={2000}
+            max={5000}
+            step={50}
+            onNum={(v) => setProject((p) => void (p.house.wallHeight = Math.round(v / 10) * 10))}
+          />
+          <NumField
+            label="Верхняя обвязка, шт"
+            value={board.topStrapping}
+            min={1}
+            max={3}
+            onNum={(v) => patch('board', { topStrapping: Math.round(v) })}
+          />
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <Stat label="Снаружи" value={fmt(outer, 2)} unit="м²" tone="accent" icon={<SquareDashed size={11} />} />
+          <Stat label="Внутри" value={fmt(inner, 2)} unit="м²" tone="muted" />
+          <Stat label="Периметр" value={fmt(perimeter / 1000, 1)} unit="м" tone="muted" />
+        </div>
+      </Card>
+
+      <Card title="Пресет конструкции" desc="Готовый набор: доска, шаг, высота стен и обвязка." icon={<Table2 size={15} />}>
+        <div className="grid gap-1.5">
+          {PRESETS.map((p) => {
+            const on = board.thickness === p.t && board.width === p.w;
+            return (
+              <button
+                key={p.id}
+                onClick={() =>
+                  setProject((proj) => {
+                    proj.board.thickness = p.t;
+                    proj.board.width = p.w;
+                    proj.board.spacing = p.spacing;
+                    proj.roof.rafterThickness = p.t;
+                    proj.roof.rafterHeight = p.w;
+                    proj.roof.joistThickness = p.t;
+                    proj.roof.joistHeight = p.w;
+                  })
+                }
+                className="flex items-center gap-3 rounded-xl border px-3 py-2 text-left transition-all"
+                style={{
+                  borderColor: on ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',
+                  background: on ? 'var(--accent-soft)' : 'transparent',
+                }}
+              >
+                <span
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[10px] font-extrabold"
+                  style={{ background: on ? 'var(--accent)' : 'var(--panel-2)', color: on ? '#fff' : 'var(--text-dim)' }}
+                >
+                  {p.t}×{p.w}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12.5px] font-bold">{p.name}</span>
+                  <span className="block text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                    {p.note}
+                  </span>
+                </span>
+                {on && <span className="chip">выбран</span>}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title="Сечение и шаг" desc="Шаг — расстояние между осями стоек. Размеры дома кратны шагу." icon={<Boxes size={15} />}>
+        <div className="grid grid-cols-2 gap-2.5">
+          <NumField label="Толщина, мм" value={board.thickness} min={36} max={100} onNum={(v) => patch('board', { thickness: v })} />
+          <NumField label="Ширина, мм" value={board.width} min={90} max={300} onNum={(v) => patch('board', { width: v })} />
+        </div>
+        <div className="mt-2.5">
+          <Select
+            label="Шаг стоек"
+            value={board.autoSpacing ? 'auto' : 'manual'}
+            onChange={(v) => patch('board', { autoSpacing: v === 'auto' })}
+            options={[
+              { value: 'auto', label: `Авто по секциям — ${Math.round(h.lengthX / Math.max(1, h.sectionsX))} мм` },
+              { value: 'manual', label: 'Задать вручную' },
+            ]}
+          />
+        </div>
+        {!board.autoSpacing && (
+          <div className="mt-2.5">
+            <Slider
+              label="Шаг, мм"
+              value={board.spacing}
+              min={300}
+              max={1200}
+              step={5}
+              onChange={(v) => patch('board', { spacing: v })}
+              format={(v) => `${v} мм`}
+            />
+          </div>
+        )}
+
+        <Divider label="раскрой" />
+        <div className="grid grid-cols-2 gap-2.5">
+          <NumField
+            label="Длина доски, мм"
+            value={board.stockLength}
+            min={2400}
+            max={12000}
+            step={100}
+            onNum={(v) => patch('board', { stockLength: Math.round(v / 100) * 100 })}
+            hint="Сколько можно купить целым куском"
+          />
+          <NumField
+            label="Угол (соединение)"
+            value={board.corner === 'stack' ? 1 : 2}
+            min={1}
+            max={2}
+            onNum={(v) => patch('board', { corner: v < 1.5 ? 'stack' : 'flush' })}
+            hint="1 — в накладку, 2 — впотай"
+          />
+        </div>
+      </Card>
+
+      <Card title="Проверка геометрии" icon={<ArrowLeftRight size={15} />}>
+        <ul className="space-y-1.5 text-[12px]">
+          <li className="flex justify-between">
+            <span style={{ color: 'var(--text-dim)' }}>Стоек по стене A</span>
+            <span className="tnum font-bold">{h.sectionsX + 1}</span>
+          </li>
+          <li className="flex justify-between">
+            <span style={{ color: 'var(--text-dim)' }}>Шаг по X</span>
+            <span className="tnum font-bold">{fmt(h.lengthX / h.sectionsX, 1)} мм</span>
+          </li>
+          <li className="flex justify-between">
+            <span style={{ color: 'var(--text-dim)' }}>Шаг по Y</span>
+            <span className="tnum font-bold">{fmt(h.widthY / h.sectionsY, 1)} мм</span>
+          </li>
+          <li className="flex justify-between">
+            <span style={{ color: 'var(--text-dim)' }}>Годных листов в раскрое</span>
+            <span className="tnum font-bold">{c.totals.sheets}</span>
+          </li>
+        </ul>
+      </Card>
+    </div>
+  );
+}

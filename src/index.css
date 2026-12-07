@@ -1,0 +1,372 @@
+@import 'tailwindcss';
+
+@import '@fontsource/manrope/400.css';
+@import '@fontsource/manrope/500.css';
+@import '@fontsource/manrope/600.css';
+@import '@fontsource/manrope/700.css';
+@import '@fontsource/manrope/800.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+
+  --color-vio-50: #f6f3ff;
+  --color-vio-100: #ede5ff;
+  --color-vio-200: #ddcfff;
+  --color-vio-300: #c5adff;
+  --color-vio-400: #a880ff;
+  --color-vio-500: #8f52ff;
+  --color-vio-600: #7c2ef5;
+  --color-vio-700: #6a1dda;
+  --color-vio-800: #5818b3;
+  --color-vio-900: #48168f;
+  --color-vio-950: #2c0a61;
+
+  --color-ink-50: #f7f6fb;
+  --color-ink-100: #eeecf6;
+  --color-ink-200: #dcd8e9;
+  --color-ink-300: #beb7d3;
+  --color-ink-400: #948bb3;
+  --color-ink-500: #746a95;
+  --color-ink-600: #5a5178;
+  --color-ink-700: #423b5a;
+  --color-ink-800: #262138;
+  --color-ink-850: #1d1930;
+  --color-ink-900: #151224;
+  --color-ink-950: #0c0a16;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #0b0913;
+  --bg-soft: #100d1c;
+  --panel: rgba(25, 21, 42, 0.72);
+  --panel-solid: #16132a;
+  --panel-2: #1d1934;
+  --border: rgba(148, 130, 220, 0.14);
+  --border-strong: rgba(160, 140, 255, 0.26);
+  --text: #f2effc;
+  --text-dim: #a79fc2;
+  --text-mute: #7a7295;
+  --accent: #a880ff;
+  --accent-2: #7c2ef5;
+  --accent-soft: rgba(140, 82, 255, 0.14);
+  --good: #4ade9b;
+  --warn: #ffb45c;
+  --bad: #ff7b8f;
+  --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+  --grid: rgba(168, 128, 255, 0.07);
+}
+
+html.light {
+  color-scheme: light;
+  --bg: #f7f5fd;
+  --bg-soft: #ffffff;
+  --panel: rgba(255, 255, 255, 0.78);
+  --panel-solid: #ffffff;
+  --panel-2: #f3effc;
+  --border: rgba(101, 68, 190, 0.13);
+  --border-strong: rgba(101, 68, 190, 0.26);
+  --text: #1b1430;
+  --text-dim: #5f5580;
+  --text-mute: #8b82a3;
+  --accent: #6a1dda;
+  --accent-2: #7c2ef5;
+  --accent-soft: rgba(124, 46, 245, 0.09);
+  --good: #12a06b;
+  --warn: #c47a10;
+  --bad: #d63a58;
+  --shadow: 0 20px 50px -28px rgba(58, 28, 120, 0.35);
+  --grid: rgba(120, 70, 220, 0.06);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(80% 60% at 50% 0%, black, transparent 78%);
+  z-index: 0;
+}
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+.card {
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
+.hair {
+  border-color: var(--border);
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--accent) 48%, transparent);
+}
+
+.field {
+  background: color-mix(in oklab, var(--panel-2) 88%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  width: 100%;
+  outline: none;
+}
+.field:hover {
+  border-color: var(--border-strong);
+}
+.field:focus {
+  border-color: color-mix(in oklab, var(--accent) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
+  background: color-mix(in oklab, var(--panel-2) 100%, transparent);
+}
+.field::placeholder {
+  color: var(--text-mute);
+  font-weight: 500;
+}
+
+.lbl {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 12px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover {
+  border-color: var(--border-strong);
+  background: color-mix(in oklab, var(--panel-2) 82%, var(--accent) 18%);
+}
+.btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+.btn-primary {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 92%, white 8%), var(--accent-2));
+  border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+  color: white;
+  box-shadow: 0 10px 24px -12px color-mix(in oklab, var(--accent) 90%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.btn-primary:hover {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 84%, white 16%), color-mix(in oklab, var(--accent-2) 90%, white 10%));
+}
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+.btn-ghost:hover {
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  color: var(--text);
+  border-color: transparent;
+}
+.btn-sm {
+  padding: 7px 10px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--panel-2) 80%, transparent);
+  border: 1px solid var(--border);
+}
+.seg > button {
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+.seg > button[data-on='true'] {
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 16px -12px rgba(0, 0, 0, 0.7);
+  border: 1px solid var(--border-strong);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in oklab, var(--accent) 24%, transparent);
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.tabstrip button {
+  position: relative;
+  width: 100%;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--panel-2), color-mix(in oklab, var(--accent) 12%, var(--panel-2)), var(--panel-2));
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text-mute) 32%, transparent);
+  transition: background 0.18s ease;
+  flex: none;
+  cursor: pointer;
+  border: none;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: white;
+  transition: transform 0.2s cubic-bezier(0.4, 1.4, 0.6, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.switch[data-on='true'] {
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+}
+.switch[data-on='true']::after {
+  transform: translateX(16px);
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+    color: black;
+  }
+  .print-only {
+    display: block;
+  }
+}
+
+/* ---- mobile app shell ---- */
+@media (max-width: 767px) {
+  .app-stage {
+    order: 1;
+    height: 46vh;
+    min-height: 300px;
+  }
+  .app-panel {
+    order: 2;
+    width: 100% !important;
+    border-left: none !important;
+    border-top: 1px solid var(--border);
+  }
+  .app-shell {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+}

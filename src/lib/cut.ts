@@ -1,0 +1,244 @@
+import type {
+  Board,
+  CutGroup,
+  Pack2DResult,
+  PackedPiece,
+  Section,
+  SheetLayout,
+} from './types';
+
+export interface PieceReq {
+  id: string;
+  len: number;
+  role: string;
+  section: Section;
+}
+
+/** Repeat a request n times keeping ids unique. */
+export function repeat(p: PieceReq, n: number): PieceReq[] {
+  const out: PieceReq[] = [];
+  for (let i = 0; i < n; i++) out.push({ ...p, id: `${p.id}#${i}` });
+  return out;
+}
+
+/**
+ * 1D bin packing with kerf + best-fit-decreasing and a light local search.
+ * Returns boards and pieces too long for the stock.
+ */
+export function pack1D(
+  pieces: PieceReq[],
+  stock: number,
+  kerf = 4,
+): { boards: Board[]; overlong: { len: number; role: string; count: number }[] } {
+  const overlongMap = new Map<number, { len: number; role: string; count: number }>();
+  const usable = pieces
+    .filter((p) => {
+      if (p.len > stock) {
+        const cur = overlongMap.get(p.len);
+        if (cur) cur.count++;
+        else overlongMap.set(p.len, { len: p.len, role: p.role, count: 1 });
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.len - a.len);
+
+  const boards: Board[] = [];
+  const open: Board[] = [];
+
+  for (const p of usable) {
+    // best fit: tightest remaining board that still fits
+    let best: Board | null = null;
+    let bestRest = Infinity;
+    for (const b of open) {
+      const rest = stock - b.used;
+      const need = p.len + (b.cuts.length ? kerf : 0);
+      if (need <= rest && rest - need < bestRest) {
+        best = b;
+        bestRest = rest - need;
+      }
+    }
+    if (best) {
+      best.used += p.len + (best.cuts.length ? kerf : 0);
+      best.cuts.push({ len: p.len, role: p.role, id: p.id });
+      if (stock - best.used < 120) open.splice(open.indexOf(best), 1);
+    } else {
+      const b: Board = {
+        index: boards.length + 1,
+        cuts: [{ len: p.len, role: p.role, id: p.id }],
+        used: p.len,
+        stock,
+      };
+      boards.push(b);
+      open.push(b);
+    }
+  }
+
+  return {
+    boards,
+    overlong: [...overlongMap.values()].sort((a, b) => a.len - b.len),
+  };
+}
+
+export function cutGroups(pieces: PieceReq[], stock: number): CutGroup[] {
+  const groups = new Map<string, PieceReq[]>();
+  for (const p of pieces) {
+    const key = `${p.section.thickness}x${p.section.width}`;
+    const g = groups.get(key);
+    if (g) g.push(p);
+    else groups.set(key, [p]);
+  }
+  const out: CutGroup[] = [];
+  for (const [key, list] of groups) {
+    const section = list[0].section;
+    const stockLen = list.some((p) => p.len > stock) ? Math.max(stock, ...list.map((p) => p.len)) : stock;
+    const { boards, overlong } = pack1D(list, stockLen);
+    const totalLength = list.reduce((s, p) => s + p.len, 0);
+    const usedBoardLen = boards.reduce((s, b) => s + b.used, 0);
+    out.push({
+      key,
+      section,
+      stock: stockLen,
+      boards,
+      totalPieces: list.length,
+      totalLength,
+      volume: (totalLength * section.thickness * section.width) / 1e9,
+      wastePct: usedBoardLen ? ((usedBoardLen - totalLength) / usedBoardLen) * 100 : 0,
+      overlong,
+    });
+  }
+  return out.sort((a, b) => b.volume - a.volume);
+}
+
+/** MaxRects 2D bin packing (best short side fit) with rotation. */
+export function pack2D(
+  pieces: PackedPiece[],
+  sheetW: number,
+  sheetH: number,
+  gap = 3,
+): Pack2DResult {
+  const large: PackedPiece[] = [];
+  const fit = pieces
+    .filter((p) => {
+      const ok = (p.w <= sheetW && p.h <= sheetH) || (p.h <= sheetW && p.w <= sheetH);
+      if (!ok) large.push(p);
+      return ok;
+    })
+    .sort((a, b) => Math.max(b.w, b.h) - Math.max(a.w, a.h) || b.w * b.h - a.w * a.h);
+
+  interface R {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }
+  const sheets: SheetLayout[] = [];
+  let usedArea = 0;
+  let free: R[] = [];
+  const freeBySheet: R[][] = [];
+
+  const newSheet = () => {
+    sheets.push({ index: sheets.length + 1, pieces: [], usedArea: 0 });
+    free = [{ x: 0, y: 0, w: sheetW, h: sheetH }];
+  };
+
+  const findSpot = (w: number, h: number) => {
+    let best: { x: number; y: number; rotated: boolean; score: number } | null = null;
+    for (const fr of free) {
+      for (const rot of [false, true]) {
+        const pw = rot ? h : w;
+        const ph = rot ? w : h;
+        if (pw > fr.w + 0.01 || ph > fr.h + 0.01) continue;
+        const shortSide = Math.min(fr.w - pw, fr.h - ph);
+        const longSide = Math.max(fr.w - pw, fr.h - ph);
+        const score = shortSide * 1000 + longSide;
+        if (!best || score < best.score) best = { x: fr.x, y: fr.y, rotated: rot, score };
+      }
+    }
+    return best;
+  };
+
+  const splitFree = (placed: R) => {
+    const out: R[] = [];
+    for (const fr of free) {
+      const intersects =
+        placed.x < fr.x + fr.w && placed.x + placed.w > fr.x && placed.y < fr.y + fr.h && placed.y + placed.h > fr.y;
+      if (!intersects) {
+        out.push(fr);
+        continue;
+      }
+      if (placed.y > fr.y) out.push({ x: fr.x, y: fr.y, w: fr.w, h: placed.y - fr.y });
+      if (placed.y + placed.h < fr.y + fr.h)
+        out.push({ x: fr.x, y: placed.y + placed.h, w: fr.w, h: fr.y + fr.h - (placed.y + placed.h) });
+      if (placed.x > fr.x) out.push({ x: fr.x, y: fr.y, w: placed.x - fr.x, h: fr.h });
+      if (placed.x + placed.w < fr.x + fr.w)
+        out.push({ x: placed.x + placed.w, y: fr.y, w: fr.x + fr.w - (placed.x + placed.w), h: fr.h });
+    }
+    // prune contained rects
+    const pruned = out.filter(
+      (a, i) =>
+        !out.some(
+          (b, j) =>
+            i !== j &&
+            a.x >= b.x - 0.01 &&
+            a.y >= b.y - 0.01 &&
+            a.x + a.w <= b.x + b.w + 0.01 &&
+            a.y + a.h <= b.y + b.h + 0.01 &&
+            (a.w < b.w - 0.01 || a.h < b.h - 0.01 || i > j),
+        ),
+    );
+    free = pruned.map((r) => ({ ...r, w: Math.max(0, r.w - gap), h: Math.max(0, r.h - gap) }));
+  };
+
+  const place = (sheetIndex: number, p: PackedPiece, spot: { x: number; y: number; rotated: boolean }) => {
+    const w = spot.rotated ? p.h : p.w;
+    const h = spot.rotated ? p.w : p.h;
+    sheets[sheetIndex].pieces.push({ ...p, x: spot.x, y: spot.y, rotated: spot.rotated });
+    splitFree({ x: spot.x, y: spot.y, w, h });
+  };
+
+  for (const p of fit) {
+    let idx = -1;
+    let spot: { x: number; y: number; rotated: boolean; score: number } | null = null;
+    for (let i = sheets.length - 1; i >= 0; i--) {
+      const saved = free;
+      free = freeBySheet[i];
+      const s = findSpot(p.w, p.h);
+      free = saved;
+      if (s) {
+        idx = i;
+        spot = s;
+        break;
+      }
+    }
+    if (idx === -1 || !spot) {
+      newSheet();
+      freeBySheet.push(free);
+      idx = sheets.length - 1;
+      spot = findSpot(p.w, p.h)!;
+    }
+    free = freeBySheet[idx];
+    place(idx, p, spot);
+    freeBySheet[idx] = free;
+    usedArea += p.w * p.h;
+  }
+
+  for (const sh of sheets) sh.usedArea = sh.pieces.reduce((s, p) => s + p.w * p.h, 0);
+  const sheetArea = sheets.length * sheetW * sheetH;
+  return {
+    sheets,
+    pieces: fit.length,
+    sheetArea,
+    usedArea,
+    wastePct: sheetArea ? ((sheetArea - usedArea) / sheetArea) * 100 : 0,
+    large,
+  };
+}
+
+export function fmt(n: number, d = 0) {
+  return n.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+export function money(n: number) {
+  return `${fmt(Math.round(n))} ₽`;
+}

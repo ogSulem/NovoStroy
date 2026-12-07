@@ -1,0 +1,298 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Download, FileJson, FileSpreadsheet, FileText, X, Box } from 'lucide-react';
+import { useStore } from './store';
+import { computeProject } from './lib/calc';
+import { Header } from './components/Header';
+import Tabs from './components/Tabs';
+import Viewport from './components/Viewport';
+import HousePanel from './components/panels/HousePanel';
+import WallsPanel from './components/panels/WallsPanel';
+import SheathingPanel, { SheathingCard } from './components/panels/SheathingPanel';
+import RoofPanel from './components/panels/RoofPanel';
+import MaterialsPanel from './components/panels/MaterialsPanel';
+import CutsPanel from './components/panels/CutsPanel';
+import EstimatePanel from './components/panels/EstimatePanel';
+import { buildReportHtml, downloadBlob, toCsv, toJson } from './lib/report';
+import { exportGlb } from './lib/glb';
+import AuditPanel from './components/AuditPanel';
+import type { Project } from './lib/types';
+import Welcome from './components/Welcome';
+
+function loadFromHash(): Project | null {
+  const m = location.hash.match(/#p=(.+)$/);
+  if (!m) return null;
+  try {
+    const json = decodeURIComponent(escape(atob(m[1])));
+    return (JSON.parse(json) as Project) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export default function App() {
+  const { project, theme, tab, setTab, set, load } = useStore();
+  const [exportOpen, setExportOpen] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [started, setStarted] = useState(false);
+
+  const start = (p: Project | null) => {
+    if (p) load(p);
+    setStarted(true);
+  };
+
+  useEffect(() => {
+    const fromHash = loadFromHash();
+    if (fromHash) {
+      load(fromHash);
+      setStarted(true);
+      return;
+    }
+    const manual = localStorage.getItem('novostroy-manual') ?? localStorage.getItem('novostroy-v1');
+    if (manual) {
+      try {
+        const parsed = JSON.parse(manual);
+        const proj: Project | undefined = parsed?.project ?? parsed?.state?.project;
+        if (proj?.house) {
+          load(proj);
+          setStarted(true);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    try {
+      const savedTheme = JSON.parse(localStorage.getItem('novostroy-v1') ?? '{}')?.state?.theme;
+      if (savedTheme && savedTheme !== useStore.getState().theme) set({ theme: savedTheme });
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const isLight = theme === 'light';
+    root.classList.toggle('light', isLight);
+    root.classList.toggle('dark', !isLight);
+    root.style.colorScheme = isLight ? 'light' : 'dark';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b0913' : '#f7f5fd');
+  }, [theme]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setExportOpen((v) => !v);
+      }
+      const idx = Number(e.key);
+      if (!e.metaKey && !e.ctrlKey && idx >= 1 && idx <= 8) {
+        const ids = ['house', 'walls', 'sheathing', 'inner', 'roof', 'materials', 'cuts', 'estimate'] as const;
+        setTab(ids[idx - 1]);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setTab]);
+
+  const c = useMemo(() => computeProject(project), [project]);
+
+  const print = () => {
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.write(buildReportHtml(project, c));
+    w.document.close();
+  };
+
+  const Panel = () => {
+    switch (tab) {
+      case 'house':
+        return <HousePanel c={c} />;
+      case 'walls':
+        return <WallsPanel c={c} />;
+      case 'sheathing':
+        return <SheathingPanel c={c} />;
+      case 'inner':
+        return <SheathingCard inner c={c} />;
+      case 'roof':
+        return <RoofPanel c={c} />;
+      case 'materials':
+        return <MaterialsPanel c={c} />;
+      case 'cuts':
+        return <CutsPanel c={c} />;
+      case 'estimate':
+        return <EstimatePanel c={c} />;
+    }
+  };
+
+  if (!started) {
+    return (
+      <div className="relative h-full">
+        <Welcome onStart={start} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <Header
+        computedTotal={c.cost.total}
+        onExport={() => setExportOpen(true)}
+        onPrint={print}
+        onHome={() => setStarted(false)}
+      />
+
+      <div className="app-shell relative flex min-h-0 flex-1">
+        {/* Left rail */}
+        <aside className="no-print hidden w-[54px] shrink-0 flex-col items-center gap-1.5 border-r py-3 md:flex" style={{ borderColor: 'var(--border)' }}>
+          <button
+            className="btn btn-ghost btn-sm !p-2"
+            onClick={() => set({ view: '3d' })}
+            title="3D-модель"
+            style={{ color: 'var(--accent)' }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M12 2 21 7v10l-9 5-9-5V7l9-5Z" strokeLinejoin="round" />
+              <path d="M3 7l9 5 9-5M12 12v10" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <div className="my-1 h-px w-6" style={{ background: 'var(--border)' }} />
+          {[
+            { id: 'house', label: 'Дом', icon: '◱' },
+            { id: 'walls', label: 'Стены', icon: '▤' },
+            { id: 'sheathing', label: 'Обшивка', icon: '▥' },
+            { id: 'inner', label: 'Внутри', icon: '◧' },
+            { id: 'roof', label: 'Крыша', icon: '△' },
+            { id: 'materials', label: 'Материалы', icon: '▦' },
+            { id: 'cuts', label: 'Раскрой', icon: '✂' },
+            { id: 'estimate', label: 'Смета', icon: '₽' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              title={t.label}
+              onClick={() => setTab(t.id as never)}
+              className="grid h-9 w-9 place-items-center rounded-xl text-[15px] font-bold transition-all"
+              style={{
+                background: tab === t.id ? 'var(--accent-soft)' : 'transparent',
+                color: tab === t.id ? 'var(--accent)' : 'var(--text-mute)',
+                border: `1px solid ${tab === t.id ? 'color-mix(in oklab, var(--accent) 35%, transparent)' : 'transparent'}`,
+              }}
+            >
+              {t.icon}
+            </button>
+          ))}
+          <div className="mt-auto grid h-8 w-8 place-items-center rounded-full text-[10px] font-extrabold text-white" style={{ background: 'linear-gradient(140deg,#a880ff,#6a1dda)' }}>
+            РС
+          </div>
+        </aside>
+
+        {/* 3D stage */}
+        <main className="app-stage relative min-w-0 flex-1">
+          <Viewport c={c} />
+        </main>
+
+        {/* Right panel */}
+        <section
+          className="app-panel no-print flex w-[min(100%,400px)] shrink-0 flex-col border-l"
+          style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg-soft) 88%, transparent)', backdropFilter: 'blur(18px)' }}
+        >
+          <Tabs active={tab} onChange={setTab} />
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <div className="space-y-3">
+              <AuditPanel project={project} c={c} />
+              {Panel()}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* mobile sheet */}
+      {mobile && (
+        <div className="fixed inset-0 z-40 no-print" style={{ background: 'rgba(0,0,0,.5)' }} onClick={() => setMobile(false)}>
+          <div className="absolute inset-x-0 bottom-0 max-h-[85%] overflow-y-auto rounded-t-3xl p-4" style={{ background: 'var(--bg-soft)' }} onClick={(e) => e.stopPropagation()}>
+            <Panel />
+          </div>
+        </div>
+      )}
+
+      {exportOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center p-4 no-print" style={{ background: 'rgba(8,6,16,.62)', backdropFilter: 'blur(6px)' }} onClick={() => setExportOpen(false)}>
+          <div className="card w-full max-w-[440px] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b px-4 py-3.5" style={{ borderColor: 'var(--border)' }}>
+              <div>
+                <h2 className="text-[15px] font-extrabold tracking-tight">Экспорт проекта</h2>
+                <p className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>Спецификация, смета и карта раскроя</p>
+              </div>
+              <button className="btn btn-ghost btn-sm !p-1.5" onClick={() => setExportOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-1.5 p-3">
+              {[
+                {
+                  icon: <FileText size={16} />,
+                  title: 'PDF / печать',
+                  desc: 'Полный отчёт с раскроем и сметой',
+                  run: () => {
+                    setExportOpen(false);
+                    print();
+                  },
+                },
+                {
+                  icon: <FileSpreadsheet size={16} />,
+                  title: 'CSV для Excel',
+                  desc: 'Спецификация материалов',
+                  run: () => {
+                    downloadBlob(`${project.name}.csv`, toCsv(project, c), 'text/csv;charset=utf-8');
+                    setExportOpen(false);
+                  },
+                },
+                {
+                  icon: <FileJson size={16} />,
+                  title: 'JSON проекта',
+                  desc: 'Резервная копия всех параметров',
+                  run: () => {
+                    downloadBlob(`${project.name}.json`, toJson(project), 'application/json');
+                    setExportOpen(false);
+                  },
+                },
+                {
+                  icon: <Box size={16} />,
+                  title: '3D-модель GLB',
+                  desc: 'Для SketchUp, Blender, Revit',
+                  run: () => {
+                    exportGlb(project, c.members, `${project.name}.glb`);
+                    setExportOpen(false);
+                  },
+                },
+                {
+                  icon: <Download size={16} />,
+                  title: 'Ссылка на проект',
+                  desc: 'Поделиться конфигурацией',
+                  run: async () => {
+                    const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
+                    await navigator.clipboard.writeText(`${location.origin}${location.pathname}#p=${data}`);
+                    setExportOpen(false);
+                  },
+                },
+              ].map((o) => (
+                <button key={o.title} onClick={o.run} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors hover:bg-[var(--accent-soft)]" style={{ borderColor: 'var(--border)' }}>
+                  <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                    {o.icon}
+                  </span>
+                  <span>
+                    <span className="block text-[13px] font-bold">{o.title}</span>
+                    <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>{o.desc}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+
+    </div>
+  );
+}

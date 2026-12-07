@@ -1,0 +1,453 @@
+import { Suspense, useMemo } from 'react';
+import { Canvas } from '@react-three/fiber';
+import {
+  OrbitControls,
+  ContactShadows,
+  Environment,
+  Html,
+  Grid,
+  GizmoHelper,
+  GizmoViewport,
+} from '@react-three/drei';
+import * as THREE from 'three';
+import type { Member, Project, WallId } from '../lib/types';
+import { roofGeometry } from '../lib/geometry';
+
+const S = 0.001; // mm -> m
+
+const WALL_COLORS: Record<WallId, string> = {
+  A: '#c8a97e',
+  B: '#bda076',
+  C: '#c8a97e',
+  D: '#bda076',
+};
+
+function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
+  const geometry = useMemo(() => new THREE.BoxGeometry(m.s[0] * S, m.s[1] * S, m.s[2] * S), [m]);
+  const isRoof = m.kind === 'roof';
+  const isGlass = m.kind === 'glass';
+  const color = isGlass ? '#8f52ff' : m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar' ? '#b39670' : WALL_COLORS[(m.wall as WallId) ?? 'A'];
+
+  const rot = m.rot
+    ? (new THREE.Euler().setFromQuaternion(
+        new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(m.rot.axis[0], m.rot.axis[1], m.rot.axis[2]),
+          m.rot.angle,
+        ),
+      ))
+    : undefined;
+
+  return (
+    <mesh
+      geometry={geometry}
+      position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]}
+      rotation={rot}
+      castShadow={!isGlass && !isRoof}
+      receiveShadow
+    >
+      {isGlass ? (
+        <meshPhysicalMaterial
+          color={m.kind === 'glass' ? '#7c3aed' : color}
+          transparent
+          opacity={m.opacity ?? 0.28}
+          roughness={0.08}
+          metalness={0.1}
+          transmission={0.75}
+          thickness={0.4}
+          side={THREE.DoubleSide}
+        />
+      ) : isRoof ? (
+        <meshStandardMaterial
+          color={theme === 'dark' ? '#3b2f63' : '#b9a8e8'}
+          emissive={theme === 'dark' ? '#5b3fa8' : '#a98ae8'}
+          emissiveIntensity={0.16}
+          transparent
+          opacity={m.opacity ?? 0.9}
+          roughness={0.6}
+          metalness={0.1}
+          side={THREE.DoubleSide}
+        />
+      ) : (
+        <meshStandardMaterial color={color} roughness={0.82} metalness={0.04} />
+      )}
+    </mesh>
+  );
+}
+
+function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) {
+  const rg = roofGeometry(p.house, p.board, p.roof);
+  const L = p.house.lengthX;
+  const slope = (p.roof.slope * Math.PI) / 180;
+  const eave = p.roof.eaveOverhang;
+  const gable = p.roof.gableOverhang;
+  const mat = (
+    <meshStandardMaterial
+      color={theme === 'dark' ? '#4b3a86' : '#a78bfa'}
+      roughness={0.42}
+      metalness={0.42}
+      side={THREE.DoubleSide}
+      envMapIntensity={0.8}
+    />
+  );
+  return (
+    <group>
+      {[-1, 1].map((side) => (
+        <mesh
+          key={side}
+          position={[0, (rg.topOfWall + rg.rise / 2) * S, (side * (rg.run + eave)) / 2 * S]}
+          rotation={[side * slope, 0, 0]}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[(L + gable * 2) * S, 0.035, (rg.rafterLen + 40) * S]} />
+          {mat}
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Outlines({ members, color }: { members: Member[]; color: string }) {
+  const geo = useMemo(() => {
+    const boxes = members
+      .filter((m) => m.lumber)
+      .map((m) => {
+        const g = new THREE.BoxGeometry(m.s[0] * S, m.s[1] * S, m.s[2] * S);
+        const e = new THREE.EdgesGeometry(g);
+        const q = new THREE.Quaternion();
+        if (m.rot) {
+          q.setFromAxisAngle(new THREE.Vector3(...m.rot.axis), m.rot.angle);
+        }
+        e.applyQuaternion(q);
+        e.translate(m.c[0] * S, m.c[1] * S, m.c[2] * S);
+        return e;
+      });
+    return boxes;
+  }, [members]);
+
+  return (
+    <group>
+      {geo.map((g, i) => (
+        <lineSegments key={i} geometry={g}>
+          <lineBasicMaterial color={color} transparent opacity={0.35} />
+        </lineSegments>
+      ))}
+    </group>
+  );
+}
+
+function Label({ position, text, tone = 'violet' }: { position: [number, number, number]; text: string; tone?: string }) {
+  return (
+    <Html position={position} center distanceFactor={14} zIndexRange={[0, 1]}>
+      <div
+        style={{
+          padding: '3px 8px',
+          borderRadius: 8,
+          fontSize: 12,
+          fontWeight: 800,
+          letterSpacing: '0.04em',
+          color: 'white',
+          background: tone === 'violet' ? 'rgba(124,46,245,0.9)' : 'rgba(20,16,36,0.82)',
+          border: '1px solid rgba(200,175,255,0.35)',
+          boxShadow: '0 8px 20px -10px rgba(0,0,0,0.7)',
+          backdropFilter: 'blur(6px)',
+          whiteSpace: 'nowrap',
+          userSelect: 'none',
+        }}
+      >
+        {text}
+      </div>
+    </Html>
+  );
+}
+
+function DimensionLine({
+  from,
+  to,
+  label,
+  color,
+}: {
+  from: [number, number, number];
+  to: [number, number, number];
+  label: string;
+  color: string;
+}) {
+  const line = useMemo(() => {
+    const g = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(...from),
+      new THREE.Vector3(...to),
+    ]);
+    return g;
+  }, [from, to]);
+  const mid: [number, number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
+  return (
+    <group>
+      <primitive object={new THREE.Line(line, new THREE.LineBasicMaterial({ color }))} />
+      <mesh position={from}>
+        <sphereGeometry args={[0.035, 8, 8]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+      <mesh position={to}>
+        <sphereGeometry args={[0.035, 8, 8]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+      <Html position={mid} center distanceFactor={18} zIndexRange={[0, 1]}>
+        <div
+          style={{
+            padding: '2px 7px',
+            borderRadius: 6,
+            fontSize: 11,
+            fontWeight: 700,
+            color,
+            background: 'rgba(10,8,20,0.65)',
+            border: `1px solid ${color}55`,
+            whiteSpace: 'nowrap',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {label}
+        </div>
+      </Html>
+    </group>
+  );
+}
+
+function Scene({
+  project,
+  members,
+  theme,
+  view,
+  showLabels,
+  showRoofSkin,
+  autoRotate,
+}: {
+  project: Project;
+  members: Member[];
+  theme: 'dark' | 'light';
+  view: 'house' | 'walls' | 'roof' | 'sheathing';
+  showLabels: boolean;
+  showRoofSkin: boolean;
+  autoRotate: boolean;
+}) {
+  const { house, roof, wallSheathing } = project;
+  const isDark = theme === 'dark';
+  const rg = roofGeometry(house, project.board, roof);
+
+  const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
+  const roofMembers = members.filter((m) => !m.wall);
+
+  const showRoof = view === 'house' || view === 'roof';
+  const showWalls = view !== 'roof';
+  const showSheets = wallSheathing.enabled && (view === 'house' || view === 'sheathing');
+
+  const sheetPanels = useMemo(() => {
+    if (!showSheets) return null;
+    const L = house.lengthX;
+    const W = house.widthY;
+    const H = house.wallHeight;
+    const t = 0.02;
+    const mat = (
+      <meshPhysicalMaterial
+        color="#8f52ff"
+        transparent
+        opacity={view === 'sheathing' ? 0.42 : 0.16}
+        roughness={0.25}
+        metalness={0.05}
+        transmission={0.3}
+        side={THREE.DoubleSide}
+      />
+    );
+    return (
+      <group>
+        <mesh position={[0, H / 2 * S, (-W / 2 - 30) * S]}>
+          <boxGeometry args={[L * S, H * S, t]} />
+          {mat}
+        </mesh>
+        <mesh position={[0, H / 2 * S, (W / 2 + 30) * S]}>
+          <boxGeometry args={[L * S, H * S, t]} />
+          {mat}
+        </mesh>
+        <mesh position={[(-L / 2 - 30) * S, H / 2 * S, 0]}>
+          <boxGeometry args={[t, H * S, W * S]} />
+          {mat}
+        </mesh>
+        <mesh position={[(L / 2 + 30) * S, H / 2 * S, 0]}>
+          <boxGeometry args={[t, H * S, W * S]} />
+          {mat}
+        </mesh>
+      </group>
+    );
+  }, [house, showSheets, view]);
+
+  const dim = isDark ? '#a880ff' : '#6a1dda';
+  const dimSoft = isDark ? 'rgba(168,128,255,0.5)' : 'rgba(106,29,218,0.45)';
+
+  return (
+    <>
+      <color attach="background" args={[isDark ? '#0b0913' : '#f4f1fd']} />
+      <fog attach="fog" args={[isDark ? '#0b0913' : '#f4f1fd', 16, 46]} />
+
+      <hemisphereLight
+        intensity={isDark ? 0.55 : 0.95}
+        color={isDark ? '#b9a3ff' : '#ffffff'}
+        groundColor={isDark ? '#1a1230' : '#cfc4ee'}
+      />
+      <directionalLight
+        position={[7, 12, 6]}
+        intensity={isDark ? 2.1 : 2.4}
+        color={isDark ? '#cbb6ff' : '#fff6ec'}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-12}
+        shadow-camera-right={12}
+        shadow-camera-top={12}
+        shadow-camera-bottom={-12}
+        shadow-bias={-0.0006}
+      />
+      <directionalLight position={[-8, 6, -7]} intensity={isDark ? 1.1 : 0.7} color="#7c3aed" />
+      <pointLight position={[0, 2, 0]} intensity={isDark ? 12 : 6} color="#a855f7" distance={12} />
+
+      <group position={[0, 0, 0]}>
+        <Grid
+          args={[60, 60]}
+          cellSize={0.5}
+          cellThickness={0.5}
+          cellColor={isDark ? '#2a2246' : '#d8cff2'}
+          sectionSize={2.5}
+          sectionThickness={1}
+          sectionColor={isDark ? '#4a3a7d' : '#b7a4e6'}
+          fadeDistance={28}
+          fadeStrength={1.4}
+          infiniteGrid
+          position={[0, -0.002, 0]}
+        />
+        <ContactShadows
+          position={[0, 0.001, 0]}
+          opacity={isDark ? 0.6 : 0.35}
+          scale={26}
+          blur={2.6}
+          far={6}
+          resolution={1024}
+          color={isDark ? '#000000' : '#4a2b8f'}
+        />
+        {showWalls && (
+          <group>
+            {wallMembers.map((m) => (
+              <MemberMesh key={m.id} m={m} theme={theme} />
+            ))}
+            <Outlines members={wallMembers} color={isDark ? '#d9c6ff' : '#5b34a8'} />
+          </group>
+        )}
+        {sheetPanels}
+        {showRoof && (
+          <group>
+            {roofMembers.map((m) => (
+              <MemberMesh key={m.id} m={m} theme={theme} />
+            ))}
+            {showRoofSkin && <RoofSlab p={project} theme={theme} />}
+          </group>
+        )}
+
+        {/* wall labels */}
+        {showLabels && (
+          <group>
+            <Label position={[0, 0.12, (-house.widthY / 2 - 0.55) * 1]} text="A" />
+            <Label position={[(-house.lengthX / 2 - 0.55) * 1, 0.12, 0]} text="B" />
+            <Label position={[0, 0.12, (house.widthY / 2 + 0.55) * 1]} text="C" />
+            <Label position={[(house.lengthX / 2 + 0.55) * 1, 0.12, 0]} text="D" />
+            <Label position={[0.9, house.wallHeight * S + rg.rise * S + 0.35, 0]} text="КОНЁК" tone="dark" />
+          </group>
+        )}
+
+        {/* dimensions */}
+        <group>
+          <DimensionLine
+            from={[(-house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
+            to={[(house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
+            label={`${house.lengthX} мм`}
+            color={dimSoft}
+          />
+          <DimensionLine
+            from={[(house.lengthX / 2 + 0.9) * 1, 0, (-house.widthY / 2) * S]}
+            to={[(house.lengthX / 2 + 0.9) * 1, 0, (house.widthY / 2) * S]}
+            label={`${house.widthY} мм`}
+            color={dimSoft}
+          />
+          <DimensionLine
+            from={[(-house.lengthX / 2 - 0.4) * 1, 0, -house.widthY / 2 * S]}
+            to={[(-house.lengthX / 2 - 0.4) * 1, house.wallHeight * S, -house.widthY / 2 * S]}
+            label={`${house.wallHeight} мм`}
+            color={dimSoft}
+          />
+        </group>
+      </group>
+
+      <Environment preset={isDark ? 'night' : 'apartment'} background={false} />
+      <OrbitControls
+        makeDefault
+        enablePan
+        minPolarAngle={0.05}
+        maxPolarAngle={Math.PI / 2 - 0.02}
+        minDistance={3}
+        maxDistance={40}
+        autoRotate={autoRotate}
+        autoRotateSpeed={0.9}
+        target={[0, 1.2, 0]}
+        enableDamping
+        dampingFactor={0.08}
+      />
+      <GizmoHelper alignment="bottom-right" margin={[76, 76]}>
+        <GizmoViewport
+          axisColors={['#ff6b9d', '#4ade9b', '#8f52ff']}
+          labelColor={theme === 'dark' ? '#e9e3ff' : '#2a1b4d'}
+        />
+      </GizmoHelper>
+      <directionalLight position={[0, 20, 0]} intensity={0.4} color={dim} />
+    </>
+  );
+}
+
+export default function HouseModel({
+  project,
+  members,
+  theme,
+  view,
+  showLabels = true,
+  showRoofSkin = true,
+  autoRotate = false,
+  className,
+}: {
+  project: Project;
+  members: Member[];
+  theme: 'dark' | 'light';
+  view: 'house' | 'walls' | 'roof' | 'sheathing';
+  showLabels?: boolean;
+  showRoofSkin?: boolean;
+  autoRotate?: boolean;
+  className?: string;
+}) {
+  const diag = Math.max(project.house.lengthX, project.house.widthY) * 0.001;
+  const cam: [number, number, number] = [diag * 1.15, diag * 0.82, diag * 1.3];
+  return (
+    <div className={className} style={{ width: '100%', height: '100%' }}>
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        gl={{ antialias: true, preserveDrawingBuffer: true }}
+        camera={{ position: cam, fov: 38, near: 0.1, far: 200 }}
+      >
+        <Suspense fallback={null}>
+          <Scene
+            project={project}
+            members={members}
+            theme={theme}
+            view={view}
+            showLabels={showLabels}
+            showRoofSkin={showRoofSkin}
+            autoRotate={autoRotate}
+          />
+        </Suspense>
+      </Canvas>
+    </div>
+  );
+}

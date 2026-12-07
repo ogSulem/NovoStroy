@@ -1,0 +1,113 @@
+import { Triangle, Warehouse, Ruler } from 'lucide-react';
+import { useStore } from '../../store';
+import { Card, Checkbox, Select, Slider, Stat, NumField, Divider } from '../ui';
+import type { Computed } from '../../lib/calc';
+import { fmt } from '../../lib/cut';
+
+export default function RoofPanel({ c }: { c: Computed }) {
+  const { project, patch } = useStore();
+  const r = project.roof;
+  const set = (v: Partial<typeof r>) => patch('roof', v);
+  const angle = (r.slope * Math.PI) / 180;
+  const span = r.ridge === 'X' ? project.house.widthY : project.house.lengthX;
+  const rise = (span / 2) * Math.tan(angle);
+
+  return (
+    <div className="space-y-3">
+      <Card
+        title="Двускатная крыша"
+        desc="Стропила, конёк, балки перекрытия и ригели — всё считается."
+        icon={<Warehouse size={15} />}
+        right={<button className="switch" data-on={r.enabled} onClick={() => set({ enabled: !r.enabled })} aria-label="Крыша" />}
+      >
+        <div className={r.enabled ? 'space-y-2.5' : 'pointer-events-none space-y-2.5 opacity-40'}>
+          <div>
+            <Slider
+              label="Уклон кровли"
+              value={r.slope}
+              min={10}
+              max={60}
+              onChange={(v) => set({ slope: v })}
+              format={(v) => `${v}°`}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Select
+              label="Конёк"
+              value={r.ridge}
+              onChange={(v) => set({ ridge: v as 'X' | 'Y' })}
+              options={[
+                { value: 'X', label: 'Вдоль длинных стен' },
+                { value: 'Y', label: 'Вдоль коротких стен' },
+              ]}
+            />
+            <Select
+              label="Ригели"
+              value={r.collars}
+              onChange={(v) => set({ collars: v as 'auto' | 'none' | 'always' })}
+              options={[
+                { value: 'auto', label: 'Авто: если > 4,5 м' },
+                { value: 'none', label: 'Не ставить' },
+                { value: 'always', label: 'Всегда' },
+              ]}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <NumField label="Стропила: толщина" value={r.rafterThickness} min={38} max={100} onNum={(v) => set({ rafterThickness: v })} />
+            <NumField label="Стропила: высота" value={r.rafterHeight} min={100} max={300} step={10} onNum={(v) => set({ rafterHeight: v })} />
+            <NumField label="Балки: толщина" value={r.joistThickness} min={38} max={100} onNum={(v) => set({ joistThickness: v })} />
+            <NumField label="Балки: высота" value={r.joistHeight} min={100} max={300} step={10} onNum={(v) => set({ joistHeight: v })} />
+            <NumField label="Свес по карнизу, мм" value={r.eaveOverhang} min={0} max={1500} step={50} onNum={(v) => set({ eaveOverhang: v })} />
+            <NumField label="Свес по фронтону, мм" value={r.gableOverhang} min={0} max={1500} step={50} onNum={(v) => set({ gableOverhang: v })} />
+            <NumField label="Шаг стропил, мм" value={r.spacing} min={300} max={1200} step={25} onNum={(v) => set({ spacing: v })} />
+            <div className="flex items-end pb-0.5">
+              <Checkbox label="Обрешётка" checked={r.sheathing} onChange={(v) => set({ sheathing: v })} />
+            </div>
+          </div>
+
+          <Divider />
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label="Высота конька" value={fmt(rise)} unit="мм" tone="accent" icon={<Triangle size={11} />} />
+            <Stat label="Площадь кровли" value={fmt(c.totals.roofArea, 1)} unit="м²" tone="muted" />
+            <Stat label="Длина стропила" value={fmt(c.totals.rafterLen)} unit="мм" tone="muted" icon={<Ruler size={11} />} />
+            <Stat label="Угол" value={fmt(r.slope)} unit="°" tone="good" />
+          </div>
+
+          <div className="rounded-xl border p-2.5 text-[11px] leading-snug" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
+            Висячие стропила: потолочные балки поперёк дома на каждой линии сетки и служат затяжками. На каждой линии
+            сетки — стропила с запилом на коньке и опиранием на верхнюю обвязку.
+          </div>
+        </div>
+      </Card>
+
+      {r.enabled && (
+        <Card title="Стропильная система" icon={<Triangle size={15} />}>
+          <ul className="space-y-1.5 text-[12px]">
+            <li className="flex justify-between">
+              <span style={{ color: 'var(--text-dim)' }}>Стропил</span>
+              <span className="tnum font-bold">
+                {2 * (Math.round((r.ridge === 'X' ? project.house.lengthX : project.house.widthY) / r.spacing) + 1)} шт
+              </span>
+            </li>
+            <li className="flex justify-between">
+              <span style={{ color: 'var(--text-dim)' }}>Балок перекрытия</span>
+              <span className="tnum font-bold">
+                {Math.round((r.ridge === 'X' ? project.house.lengthX : project.house.widthY) / r.spacing) + 1} шт
+              </span>
+            </li>
+            <li className="flex justify-between">
+              <span style={{ color: 'var(--text-dim)' }}>Объём пиломатериала крыши</span>
+              <span className="tnum font-bold">
+                {fmt(
+                  (c.cuts.find((g) => g.key === `${r.rafterThickness}x${r.rafterHeight}`)?.volume ?? 0),
+                  2,
+                )}{' '}
+                м³
+              </span>
+            </li>
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}

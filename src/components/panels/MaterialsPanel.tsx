@@ -1,0 +1,107 @@
+import { Fragment } from 'react';
+import { Boxes, Layers, Ruler, Wind, Triangle, Wrench, AlertCircle } from 'lucide-react';
+import { useStore } from '../../store';
+import { Card, Stat } from '../ui';
+import type { Computed } from '../../lib/calc';
+import { fmt, money } from '../../lib/cut';
+import type { MaterialRow } from '../../lib/types';
+
+const GROUP_META: Record<MaterialRow['group'], { label: string; icon: React.ReactNode }> = {
+  lumber: { label: 'Пиломатериал', icon: <Boxes size={13} /> },
+  sheet: { label: 'Листовые материалы', icon: <Layers size={13} /> },
+  insulation: { label: 'Утепление', icon: <Wind size={13} /> },
+  roof: { label: 'Кровля', icon: <Triangle size={13} /> },
+  consumables: { label: 'Крепёж и расходники', icon: <Wrench size={13} /> },
+};
+
+export default function MaterialsPanel({ c }: { c: Computed }) {
+  const { project } = useStore();
+  const groups = Object.keys(GROUP_META) as MaterialRow['group'][];
+  const overM = project.prices.budget > 0 && c.cost.total > project.prices.budget;
+
+  return (
+    <div className="space-y-3">
+      <Card title="Что купить" desc="Спецификация с учётом раскроя и запаса на брак" icon={<Boxes size={15} />}>
+        <div className="grid grid-cols-3 gap-2">
+          <Stat label="Объём" value={fmt(c.totals.volumeWithWaste, 2)} unit="м³" tone="accent" />
+          <Stat label="Досок" value={String(c.totals.lumber)} unit="шт" />
+          <Stat label="Листов" value={String(c.totals.sheets)} unit="лист" />
+        </div>
+
+        {overM && (
+          <div className="mt-2.5 flex items-start gap-2 rounded-xl border p-2.5 text-[11.5px]" style={{ borderColor: 'color-mix(in oklab, var(--bad) 45%, transparent)', background: 'color-mix(in oklab, var(--bad) 10%, transparent)', color: 'var(--bad)' }}>
+            <AlertCircle size={14} className="mt-px shrink-0" />
+            <span>
+              Смета превышает бюджет на {money(c.cost.total - project.prices.budget)}. Проверьте шаг стоек и толщину
+              обшивки.
+            </span>
+          </div>
+        )}
+      </Card>
+
+      <div className="card overflow-hidden">
+        <table className="w-full text-[11.5px]">
+          <thead>
+            <tr style={{ color: 'var(--text-mute)' }}>
+              <th className="px-3 py-2 text-left font-bold uppercase tracking-wider" style={{ fontSize: 9.5 }}>Материал</th>
+              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 9.5 }}>Купить</th>
+              <th className="px-2 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 9.5 }}>Деталей</th>
+              <th className="px-3 py-2 text-right font-bold uppercase tracking-wider" style={{ fontSize: 9.5 }}>Сумма</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => {
+              const rows = c.materials.filter((m) => m.group === g);
+              if (!rows.length) return null;
+              return (
+                <Fragment key={g}>
+                  <tr style={{ background: 'var(--accent-soft)' }}>
+                    <td colSpan={4} className="px-3 py-1.5">
+                      <span className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
+                        {GROUP_META[g].icon}
+                        {GROUP_META[g].label}
+                      </span>
+                    </td>
+                  </tr>
+                  {rows.map((m) => (
+                    <tr key={m.key} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                      <td className="px-3 py-2">
+                        <div className="font-bold">{m.label}</div>
+                        <div className="text-[10px]" style={{ color: 'var(--text-mute)' }}>
+                          {m.size}
+                          {m.totalLength ? ` · ${fmt(m.totalLength / 1000, 1)} м` : ''}
+                          {m.area ? ` · ${fmt(m.area, 1)} м²` : ''}
+                        </div>
+                      </td>
+                      <td className="tnum px-2 py-2 text-right font-extrabold">
+                        {m.qty}
+                        <span className="ml-0.5 text-[9.5px] font-semibold" style={{ color: 'var(--text-mute)' }}>{m.unit}</span>
+                      </td>
+                      <td className="tnum px-2 py-2 text-right" style={{ color: 'var(--text-dim)' }}>
+                        {m.pieces || '—'}
+                      </td>
+                      <td className="tnum px-3 py-2 text-right font-bold">{money(m.sum)}</td>
+                    </tr>
+                  ))}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Card title="Итоговые площади" icon={<Ruler size={15} />}>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="Стены снаружи" value={fmt(c.totals.grossWall, 1)} unit="м²" tone="muted" />
+          <Stat label="Проёмы" value={fmt(c.totals.openingArea, 1)} unit="м²" tone="muted" />
+          <Stat label="Кровля" value={fmt(c.totals.roofArea, 1)} unit="м²" tone="muted" />
+          <Stat label="Пол" value={fmt(c.totals.floorArea, 1)} unit="м²" tone="muted" />
+        </div>
+        <div className="mt-2 rounded-xl border p-2.5 text-[11px] leading-snug" style={{ borderColor: 'var(--border)', color: 'var(--text-dim)' }}>
+          Доски — раскрой по длине {project.board.stockLength} мм с пропилом 4 мм. Листы — раскладка по кускам, вырезы
+          под окна и двери в расчёт не идут. Отход на раскрое учтён; брак и ошибки добавьте сверху 5–10%.
+        </div>
+      </Card>
+    </div>
+  );
+}
