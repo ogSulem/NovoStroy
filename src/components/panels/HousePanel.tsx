@@ -170,6 +170,41 @@ export default function HousePanel({ c }: { c: Computed }) {
         </div>
       </Card>
 
+      <Card
+        title="Склад: доступные длины"
+        desc="Выберите, что реально есть у поставщика — раскрой подберёт доски сам"
+        icon={<Boxes size={15} />}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {[2400, 3000, 4000, 4500, 5000, 6000, 9000, 12000].map((len) => {
+            const on = project.stockLengths.includes(len);
+            return (
+              <button
+                key={len}
+                onClick={() =>
+                  setProject((p) => {
+                    const has = p.stockLengths.includes(len);
+                    const next = has ? p.stockLengths.filter((x) => x !== len) : [...p.stockLengths, len];
+                    p.stockLengths = next.length ? next.sort((a, b) => a - b) : [6000];
+                  })
+                }
+                className="rounded-lg border px-2.5 py-1.5 text-[11.5px] font-bold transition-all"
+                style={{
+                  borderColor: on ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',
+                  background: on ? 'var(--accent-soft)' : 'transparent',
+                  color: on ? 'var(--accent)' : 'var(--text-dim)',
+                }}
+              >
+                {len / 1000} м
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+          Сейчас: {project.stockLengths.map((l) => `${l}`).join(', ')} мм · перебор комбинаций под минимальный отход
+        </div>
+      </Card>
+
       <Card title="Проверка геометрии" icon={<ArrowLeftRight size={15} />}>
         <ul className="space-y-1.5 text-[12px]">
           <li className="flex justify-between">

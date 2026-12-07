@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useStore } from '../store';
 import { ArrowRight, Box, FileText, Layers, Scissors, Sparkles, Zap, Moon, Maximize } from 'lucide-react';
 import { DEFAULT_PROJECT, PRESETS } from '../lib/calc';
 import type { Project } from '../lib/types';
@@ -56,6 +57,7 @@ const PRESET_HOUSES: { name: string; sub: string; patch: Partial<Project> & { me
 
 export default function Welcome({ onStart }: { onStart: (p: Project | null) => void }) {
   const [hover, setHover] = useState<number | null>(null);
+  const { saved } = useStore();
 
   return (
     <div className="relative z-10 min-h-full overflow-y-auto px-5 py-8 sm:px-10">
@@ -112,6 +114,27 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
                 <Box size={16} /> Новый проект с нуля
               </button>
             </div>
+
+            {saved.length > 0 && (
+              <div className="mt-6">
+                <div className="lbl mb-1.5">Продолжить</div>
+                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {saved.slice(0, 4).map((x) => (
+                    <button
+                      key={x.id}
+                      onClick={() => onStart(x.project)}
+                      className="flex min-w-[168px] flex-col rounded-xl border p-2.5 text-left transition-all hover:border-[var(--border-strong)]"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
+                      <span className="truncate text-[12px] font-extrabold">{x.name}</span>
+                      <span className="text-[10px]" style={{ color: 'var(--text-mute)' }}>
+                        {x.area.toFixed(0)} м² · {money(x.total)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="mt-7 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
@@ -185,6 +208,20 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
               <span style={{ color: 'var(--accent)' }}>{f.icon}</span>
               <div className="mt-1.5 text-[12.5px] font-extrabold">{f.t}</div>
               <div className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>{f.s}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 grid gap-2.5 sm:grid-cols-4">
+          {[
+            { t: 'Фундамент и пол', s: 'сваи, лента, УШП, прогон' },
+            { t: 'Тепло и нагрузки', s: 'R-value, снег, ветер, прогиб' },
+            { t: 'Варианты сметы', s: 'эконом / стандарт / премиум' },
+            { t: 'Чертёж плана', s: 'оси, проёмы, сваи' },
+          ].map((f) => (
+            <div key={f.t} className="rounded-xl border px-2.5 py-2" style={{ borderColor: 'var(--border)' }}>
+              <div className="text-[11.5px] font-extrabold">{f.t}</div>
+              <div className="text-[10px]" style={{ color: 'var(--text-mute)' }}>{f.s}</div>
             </div>
           ))}
         </div>

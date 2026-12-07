@@ -1,0 +1,122 @@
+import { ArrowDownToLine, Grid2x2, Layers, Ruler } from 'lucide-react';
+import { useStore } from '../../store';
+import { Card, NumField, Select, Stat, Toggle, Divider } from '../ui';
+import type { Computed } from '../../lib/calc';
+import type { FoundationType } from '../../lib/types';
+import { fmt } from '../../lib/cut';
+
+const FOUNDATION: { id: FoundationType; label: string; note: string }[] = [
+  { id: 'piles', label: 'Ж/б сваи 108 мм', note: 'Быстро, всесезонно, шаг 2 м' },
+  { id: 'screw', label: 'Винтовые сваи', note: 'Для пучинистых грунтов' },
+  { id: 'usp', label: 'УШП — утеплённая плита', note: 'Тёплый пол, нет мостиков холода' },
+  { id: 'strip', label: 'Ленточный фундамент', note: 'Классика под кирпич/тяжёлый дом' },
+  { id: 'none', label: 'Без фундамента', note: 'Только каркас и смета' },
+];
+
+export default function FloorPanel({ c }: { c: Computed }) {
+  const { project, setProject } = useStore();
+  const f = project.floor;
+  const fo = project.foundation;
+
+  return (
+    <div className="space-y-3">
+      <Card title="Фундамент" desc="Сваи или лента — точки и шаг считаются по габаритам" icon={<ArrowDownToLine size={15} />}>
+        <div className="grid gap-1.5">
+          {FOUNDATION.map((o) => {
+            const on = fo.type === o.id;
+            return (
+              <button
+                key={o.id}
+                onClick={() => setProject((p) => void (p.foundation.type = o.id))}
+                className="flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-all"
+                style={{
+                  borderColor: on ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'var(--border)',
+                  background: on ? 'var(--accent-soft)' : 'transparent',
+                }}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: on ? 'var(--accent)' : 'var(--text-mute)' }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12px] font-bold">{o.label}</span>
+                  <span className="block text-[10px]" style={{ color: 'var(--text-mute)' }}>{o.note}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {fo.type !== 'none' && fo.type !== 'strip' && (
+          <div className="mt-2.5">
+            <NumField label="Шаг свай, мм" value={fo.pileSpacing} min={1000} max={3000} step={100} onNum={(v) => setProject((p) => void (p.foundation.pileSpacing = v))} />
+          </div>
+        )}
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Stat
+            label={fo.type === 'strip' ? 'Длина ленты' : 'Свай'}
+            value={fo.type === 'strip' ? fmt(c.foundationInfo.length / 1000, 1) : String(c.foundationInfo.piles)}
+            unit={fo.type === 'strip' ? 'м' : 'шт'}
+            tone="accent"
+          />
+          <Stat
+            label={fo.type === 'strip' ? 'Бетон' : 'Шаг'}
+            value={fo.type === 'strip' ? fmt(c.foundationInfo.volumeConcrete, 2) : String(fo.pileSpacing)}
+            unit={fo.type === 'strip' ? 'м³' : 'мм'}
+            tone="muted"
+          />
+        </div>
+      </Card>
+
+      <Card
+        title="Пол первого этажа"
+        desc="Лаги, прогон, обшивка и утепление"
+        icon={<Grid2x2 size={15} />}
+        right={<button className="switch" data-on={f.enabled} onClick={() => setProject((p) => void (p.floor.enabled = !f.enabled))} aria-label="Пол" />}
+      >
+        <div className={f.enabled ? 'space-y-2.5' : 'pointer-events-none space-y-2.5 opacity-40'}>
+          <div className="grid grid-cols-2 gap-2.5">
+            <NumField label="Лаги: толщина" value={f.joistThickness} min={38} max={100} onNum={(v) => setProject((p) => void (p.floor.joistThickness = v))} />
+            <NumField label="Лаги: высота" value={f.joistHeight} min={100} max={300} step={10} onNum={(v) => setProject((p) => void (p.floor.joistHeight = v))} />
+            <NumField label="Шаг лаг, мм" value={f.spacing} min={300} max={1200} step={25} onNum={(v) => setProject((p) => void (p.floor.spacing = v))} />
+            <Select
+              label="Настил"
+              value={f.deck}
+              onChange={(v) => setProject((p) => void (p.floor.deck = v as typeof f.deck))}
+              options={[
+                { value: 'osb18', label: 'OSB 18 мм' },
+                { value: 'osb22', label: 'OSB 22 мм' },
+                { value: 'board', label: 'Доска пола' },
+                { value: 'none', label: 'Без настила' },
+              ]}
+            />
+          </div>
+          <Divider />
+          <Toggle
+            label="Утепление пола"
+            checked={f.insulation}
+            onChange={(v) => setProject((p) => void (p.floor.insulation = v))}
+            hint="Плитный утеплитель между лагами + пароизоляция"
+          />
+          {f.insulation && (
+            <NumField label="Толщина утепления, мм" value={f.insulationThickness} min={50} max={300} step={10} onNum={(v) => setProject((p) => void (p.floor.insulationThickness = v))} />
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label="Площадь пола" value={fmt(c.totals.floorArea, 1)} unit="м²" tone="muted" />
+            <Stat label="Прогиб лаг" value={fmt(c.loads.joistDeflection, 1)} unit={`/ ${fmt(c.loads.joistLimit, 0)} мм`} tone={c.loads.joistsOk ? 'good' : 'warn'} />
+          </div>
+          <div className="rounded-xl border p-2.5 text-[11px] leading-snug" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
+            <span className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--accent)' }}>
+              <Layers size={12} /> Подсказка
+            </span>
+            При ширине дома больше 4,5 м автоматически добавляется прогон по центру с опорами — иначе лаги 200 мм не
+            пройдут по прогибу. Уменьшить пролёт можно шагом лаг или высотой сечения.
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Цены основания" icon={<Ruler size={15} />}>
+        <div className="grid grid-cols-2 gap-2.5">
+          <NumField label="Свая, ₽" value={fo.unitPrice || 4200} min={0} max={50000} step={100} onNum={(v) => setProject((p) => void (p.foundation.unitPrice = v))} hint="Ж/б 108 мм с монтажом" />
+          <NumField label="Работы по полу, ₽/м²" value={project.prices.laborFloorM2} min={0} max={5000} step={50} onNum={(v) => setProject((p) => void (p.prices.laborFloorM2 = v))} />
+        </div>
+      </Card>
+    </div>
+  );
+}

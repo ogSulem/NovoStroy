@@ -1,6 +1,6 @@
 import { Calculator, TrendingUp, Wallet, Hammer, Truck, Percent } from 'lucide-react';
 import { useStore } from '../../store';
-import { Card, NumField, Slider, Stat, Divider } from '../ui';
+import { Card, NumField, Slider, Stat, Divider, Select } from '../ui';
 import type { Computed } from '../../lib/calc';
 import { fmt, money } from '../../lib/cut';
 
@@ -11,6 +11,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
   const budgetPct = p.budget > 0 ? Math.min(100, (c.cost.total / p.budget) * 100) : 0;
 
   const rows: { label: string; value: number; icon: React.ReactNode; color: string }[] = [
+    { label: 'Фундамент', value: c.cost.foundation, icon: <Hammer size={13} />, color: '#5b21b6' },
     { label: 'Пиломатериал', value: c.cost.lumber, icon: <Hammer size={13} />, color: 'var(--accent)' },
     { label: 'Обшивка листами', value: c.cost.sheets, icon: <Calculator size={13} />, color: '#8f52ff' },
     { label: 'Утепление и мембрана', value: c.cost.insulation, icon: <TrendingUp size={13} />, color: '#a880ff' },
@@ -108,6 +109,61 @@ export default function EstimatePanel({ c }: { c: Computed }) {
         </div>
         <div className="mt-3">
           <Slider label="Наценка" value={p.marginPct} min={0} max={50} onChange={(v) => set({ marginPct: v })} format={(v) => `${v}%`} />
+        </div>
+      </Card>
+
+      <Card title="Реквизиты в отчёте" desc="Попадут в PDF/печать и коммерческое предложение" icon={<Percent size={15} />}>
+        <div className="grid grid-cols-2 gap-2.5">
+          <label className="col-span-2 block">
+            <div className="lbl mb-1.5">Компания</div>
+            <input
+              className="field"
+              value={project.branding.company}
+              onChange={(e) => setProject((p) => void (p.branding.company = e.target.value))}
+            />
+          </label>
+          <label className="block">
+            <div className="lbl mb-1.5">Телефон</div>
+            <input className="field" value={project.branding.phone} onChange={(e) => setProject((p) => void (p.branding.phone = e.target.value))} />
+          </label>
+          <label className="block">
+            <div className="lbl mb-1.5">Сайт</div>
+            <input className="field" value={project.branding.site} onChange={(e) => setProject((p) => void (p.branding.site = e.target.value))} />
+          </label>
+          <label className="block">
+            <div className="lbl mb-1.5">Менеджер</div>
+            <input className="field" value={project.branding.manager} onChange={(e) => setProject((p) => void (p.branding.manager = e.target.value))} />
+          </label>
+          <label className="block">
+            <div className="lbl mb-1.5">Заказчик</div>
+            <input className="field" value={project.client} onChange={(e) => setProject((p) => void (p.client = e.target.value))} />
+          </label>
+          <label className="col-span-2 block">
+            <div className="lbl mb-1.5">Адрес объекта</div>
+            <input className="field" value={project.address} onChange={(e) => setProject((p) => void (p.address = e.target.value))} />
+          </label>
+        </div>
+      </Card>
+
+      <Card title="Покрытие кровли" icon={<TrendingUp size={15} />}>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Select
+            label="Тип"
+            value={project.coating.type}
+            onChange={(v) => setProject((p) => void (p.coating.type = v as typeof p.coating.type))}
+            options={[
+              { value: 'metal', label: 'Металлочерепица' },
+              { value: 'seam', label: 'Фальцевая' },
+              { value: 'shingle', label: 'Гибкая черепица' },
+              { value: 'ondulin', label: 'Ондулин' },
+              { value: 'none', label: 'Без покрытия' },
+            ]}
+          />
+          <NumField label="Цена, ₽/м²" value={project.coating.priceM2} min={0} max={5000} step={10} onNum={(v) => setProject((p) => void (p.coating.priceM2 = v))} />
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Stat label="Листов" value={String(c.coating.sheets)} unit="шт" tone="accent" />
+          <Stat label="Подрезка" value={fmt(c.coating.cutPct, 1)} unit="%" tone="muted" />
         </div>
       </Card>
 

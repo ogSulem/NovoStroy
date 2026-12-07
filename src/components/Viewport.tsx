@@ -21,7 +21,7 @@ import clsx from 'clsx';
 type ViewMode = 'house' | 'walls' | 'roof' | 'sheathing';
 
 export default function Viewport({ c }: { c: Computed }) {
-  const { project, theme, showLabels, set, view } = useStore();
+  const { project, theme, showLabels, showDimensions, set } = useStore();
   const [mode, setMode] = useState<ViewMode>('house');
   const [full, setFull] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
@@ -59,6 +59,7 @@ export default function Viewport({ c }: { c: Computed }) {
           theme={theme}
           view={mode}
           showLabels={showLabels}
+          showDimensions={showDimensions}
           showRoofSkin={project.roof.enabled}
           autoRotate={autoRotate}
           className="absolute inset-0"
@@ -174,7 +175,6 @@ export default function Viewport({ c }: { c: Computed }) {
           Выйти из полноэкранного
         </button>
       )}
-      {!full && view === 'cuts' && null}
     </div>
   );
 }

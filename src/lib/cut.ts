@@ -80,7 +80,79 @@ export function pack1D(
   };
 }
 
-export function cutGroups(pieces: PieceReq[], stock: number): CutGroup[] {
+/** Bin packing against several stock lengths — picks the cheapest combination. */
+function packMulti(
+  pieces: PieceReq[],
+  stocks: number[],
+  kerf = 4,
+  prices?: Record<number, number>,
+): { boards: Board[]; overlong: { len: number; role: string; count: number }[] } {
+  const sorted = [...stocks].sort((a, b) => a - b);
+  const priceOf = (l: number) => prices?.[l] ?? l;
+  const overlongMap = new Map<number, { len: number; role: string; count: number }>();
+  const work = pieces
+    .filter((p) => {
+      const max = sorted[sorted.length - 1];
+      if (p.len > max) {
+        const cur = overlongMap.get(p.len);
+        if (cur) cur.count++;
+        else overlongMap.set(p.len, { len: p.len, role: p.role, count: 1 });
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.len - a.len);
+
+  const boards: Board[] = [];
+  let index = 0;
+  const openBoards = () => boards;
+
+  for (const p of work) {
+    // 1) try to squeeze into an existing board (cheapest leftover first)
+    let best: Board | null = null;
+    let bestRest = Infinity;
+    for (const b of openBoards()) {
+      const rest = b.stock - b.used;
+      const need = p.len + (b.cuts.length ? kerf : 0);
+      if (need <= rest && rest < bestRest) {
+        best = b;
+        bestRest = rest;
+      }
+    }
+    if (best) {
+      best.used += p.len + (best.cuts.length ? kerf : 0);
+      best.cuts.push({ len: p.len, role: p.role, id: p.id });
+      continue;
+    }
+    // 2) otherwise open the smallest stock that fits, preferring better price/length value
+    const candidates = sorted.filter((l) => l >= p.len);
+    let chosen = candidates[0];
+    let bestScore = Infinity;
+    for (const l of candidates) {
+      // favour stock whose leftover after this piece is small, penalise price
+      const score = (l - p.len) / l + (priceOf(l) / l) * 0.5;
+      if (score < bestScore) {
+        bestScore = score;
+        chosen = l;
+      }
+    }
+    boards.push({
+      index: ++index,
+      cuts: [{ len: p.len, role: p.role, id: p.id }],
+      used: p.len,
+      stock: chosen,
+    });
+  }
+
+  return { boards, overlong: [...overlongMap.values()].sort((a, b) => a.len - b.len) };
+}
+
+export function cutGroups(
+  pieces: PieceReq[],
+  stock: number | number[],
+  prices?: Record<number, number>,
+): CutGroup[] {
+  const stocks = Array.isArray(stock) ? stock : [stock];
   const groups = new Map<string, PieceReq[]>();
   for (const p of pieces) {
     const key = `${p.section.thickness}x${p.section.width}`;
@@ -91,9 +163,33 @@ export function cutGroups(pieces: PieceReq[], stock: number): CutGroup[] {
   const out: CutGroup[] = [];
   for (const [key, list] of groups) {
     const section = list[0].section;
-    const stockLen = list.some((p) => p.len > stock) ? Math.max(stock, ...list.map((p) => p.len)) : stock;
+    const longest = Math.max(...list.map((p) => p.len));
+    let stockLen = 0;
+    if (stocks.length > 1) {
+      const maxStock = Math.max(...stocks);
+      stockLen = longest > maxStock ? Math.max(maxStock, longest) : maxStock;
+      const { boards, overlong } = packMulti(list, stocks, 4, prices);
+      const placedLength = boards.reduce((s, b) => s + b.cuts.reduce((x, c) => x + c.len, 0), 0);
+      const cap = boards.reduce((s, b) => s + b.stock, 0);
+      const cost = boards.reduce((s, b) => s + (prices?.[b.stock] ?? b.stock), 0);
+      out.push({
+        key,
+        section,
+        stock: 0,
+        boards,
+        totalPieces: list.length,
+        totalLength: placedLength,
+        volume:
+          (list.reduce((s, p) => s + p.len, 0) * section.thickness * section.width) / 1e9,
+        wastePct: cap ? ((cap - placedLength) / cap) * 100 : 0,
+        cost,
+        overlong,
+      });
+      continue;
+    }
+    stockLen = stocks.some((s) => longest > s) ? Math.max(...stocks, longest) : Math.max(...stocks);
     const { boards, overlong } = pack1D(list, stockLen);
-    const totalLength = list.reduce((s, p) => s + p.len, 0);
+    const totalLength = boards.reduce((s, b) => s + b.cuts.reduce((x, c) => x + c.len, 0), 0);
     const usedBoardLen = boards.reduce((s, b) => s + b.used, 0);
     out.push({
       key,
@@ -104,6 +200,7 @@ export function cutGroups(pieces: PieceReq[], stock: number): CutGroup[] {
       totalLength,
       volume: (totalLength * section.thickness * section.width) / 1e9,
       wastePct: usedBoardLen ? ((usedBoardLen - totalLength) / usedBoardLen) * 100 : 0,
+      cost: boards.reduce((s, b) => s + (prices?.[b.stock] ?? b.stock), 0),
       overlong,
     });
   }

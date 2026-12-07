@@ -67,6 +67,64 @@ export interface HouseConfig {
   wallHeight: number;
 }
 
+export interface FloorConfig {
+  enabled: boolean;
+  joistThickness: number;
+  joistHeight: number;
+  spacing: number;
+  /** обшивка пола */
+  deck: 'osb18' | 'osb22' | 'board' | 'none';
+  insulation: boolean;
+  insulationThickness: number;
+}
+
+export type FoundationType = 'piles' | 'screw' | 'strip' | 'usp' | 'none';
+
+export interface FoundationConfig {
+  type: FoundationType;
+  pileSpacing: number;
+  /** цена за сваю/метр, ₽ */
+  unitPrice: number;
+}
+
+export interface ThermalConfig {
+  /** город/регион для ГСОП */
+  region: string;
+  /** λ утеплителя, Вт/(м·К) */
+  lambda: number;
+  /** внутренняя температура, °C */
+  tIn: number;
+  vaporBarrier: boolean;
+}
+
+export interface LoadsConfig {
+  /** снеговой район I…VIII */
+  snowRegion: number;
+  /** ветровой район I…VII */
+  windRegion: number;
+  /** полезная нагрузка на перекрытие, кг/м² */
+  floorLive: number;
+}
+
+export type CoatingType = 'metal' | 'seam' | 'shingle' | 'ondulin' | 'none';
+
+export interface RoofCoating {
+  type: CoatingType;
+  priceM2: number;
+  /** размер листа, мм */
+  sheetW: number;
+  sheetL: number;
+  underlayment: boolean;
+}
+
+export interface Branding {
+  company: string;
+  phone: string;
+  site: string;
+  manager: string;
+  accent: string;
+}
+
 export interface PriceConfig {
   /** ₽ за м³ пиломатериала */
   lumberM3: number;
@@ -87,6 +145,14 @@ export interface PriceConfig {
   delivery: number;
   marginPct: number;
   budget: number;
+  /** цена за лист OSB 18 мм */
+  sheet18: number;
+  /** цена за лист фанеры 12 мм */
+  plywood12: number;
+  /** цена за м³ утеплителя? нет — за м² при толщине 150 */
+  laborRoofM2: number;
+  laborFloorM2: number;
+  foundationM: number;
 }
 
 export interface Project {
@@ -101,6 +167,14 @@ export interface Project {
   insulation: { enabled: boolean; thickness: number; density: number };
   roof: RoofConfig;
   prices: PriceConfig;
+  floor: FloorConfig;
+  foundation: FoundationConfig;
+  thermal: ThermalConfig;
+  loads: LoadsConfig;
+  coating: RoofCoating;
+  branding: Branding;
+  /** доступные длины доски на складе, мм */
+  stockLengths: number[];
 }
 
 export interface Section {
@@ -123,7 +197,15 @@ export type MemberKind =
   | 'sheathing'
   | 'roof'
   | 'glass'
-  | 'frame';
+  | 'frame'
+  | 'rim'
+  | 'block'
+  | 'beam'
+  | 'post'
+  | 'pile'
+  | 'foundation'
+  | 'skirt'
+  | 'ridgecap';
 
 export interface Member {
   id: string;
@@ -187,6 +269,7 @@ export interface CutGroup {
   volume: number;
   wastePct: number;
   overlong: { len: number; role: string; count: number }[];
+  cost?: number;
 }
 
 export interface PackedPiece {
@@ -227,6 +310,18 @@ export interface SheetMaterial {
   layout: Pack2DResult;
 }
 
+export interface TierVariant {
+  id: string;
+  name: string;
+  note: string;
+  total: number;
+  perM2: number;
+  volume: number;
+  sheets: number;
+  delta: number;
+  config: Project;
+}
+
 export interface MaterialRow {
   key: string;
   label: string;
@@ -239,5 +334,5 @@ export interface MaterialRow {
   area?: number;
   price: number;
   sum: number;
-  group: 'lumber' | 'sheet' | 'insulation' | 'roof' | 'consumables';
+  group: 'lumber' | 'sheet' | 'insulation' | 'roof' | 'foundation' | 'consumables';
 }

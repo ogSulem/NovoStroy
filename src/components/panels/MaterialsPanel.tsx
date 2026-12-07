@@ -11,6 +11,7 @@ const GROUP_META: Record<MaterialRow['group'], { label: string; icon: React.Reac
   sheet: { label: 'Листовые материалы', icon: <Layers size={13} /> },
   insulation: { label: 'Утепление', icon: <Wind size={13} /> },
   roof: { label: 'Кровля', icon: <Triangle size={13} /> },
+  foundation: { label: 'Фундамент', icon: <Layers size={13} /> },
   consumables: { label: 'Крепёж и расходники', icon: <Wrench size={13} /> },
 };
 
@@ -98,7 +99,7 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
           <Stat label="Пол" value={fmt(c.totals.floorArea, 1)} unit="м²" tone="muted" />
         </div>
         <div className="mt-2 rounded-xl border p-2.5 text-[11px] leading-snug" style={{ borderColor: 'var(--border)', color: 'var(--text-dim)' }}>
-          Доски — раскрой по длине {project.board.stockLength} мм с пропилом 4 мм. Листы — раскладка по кускам, вырезы
+          Доски — раскрой по складу {project.stockLengths.join(' / ')} мм с пропилом 4 мм. Листы — раскладка по кускам, вырезы
           под окна и двери в расчёт не идут. Отход на раскрое учтён; брак и ошибки добавьте сверху 5–10%.
         </div>
       </Card>

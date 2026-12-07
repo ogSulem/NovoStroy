@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react';
+import { ArrowDown, CheckCircle2, Command, Grid2x2, Keyboard, Undo2, X } from 'lucide-react';
+
+const KEY = 'novostroy-hints-v1';
+
+/** Короткий онбординг: что можно делать и как ускориться. */
+export default function Hints() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!localStorage.getItem(KEY)) {
+      const t = setTimeout(() => setOpen(true), 1600);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  const close = () => {
+    localStorage.setItem(KEY, '1');
+    setOpen(false);
+  };
+
+  if (!open) return null;
+
+  const items = [
+    { icon: <ArrowDown size={14} />, t: 'Меняйте параметры справа', s: '3D, раскрой и смета пересчитываются мгновенно — без кнопки «Рассчитать».' },
+    { icon: <Grid2x2 size={14} />, t: 'Смотрите режимы 3D', s: 'Дом / Каркас / Обшивка / Крыша — каждая деталь видна отдельно.' },
+    { icon: <Undo2 size={14} />, t: 'Ошиблись — отмените', s: '⌘Z / Ctrl+Z на любое изменение, ⇧⌘Z вернёт обратно.' },
+    { icon: <Command size={14} />, t: 'Команды по ⌘K', s: 'Перейти в раздел, сохранить, распечатать, экспортировать — без мышки.' },
+    { icon: <Keyboard size={14} />, t: 'Цифры 1…9', s: 'Быстрое переключение между разделами.' },
+  ];
+
+  return (
+    <div className="no-print fixed inset-0 z-[65] grid place-items-center p-4" style={{ background: 'rgba(8,6,16,.55)', backdropFilter: 'blur(7px)' }} onClick={close}>
+      <div className="card w-full max-w-[420px] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between px-4 pb-1 pt-4">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <CheckCircle2 size={15} style={{ color: 'var(--accent)' }} />
+              <h2 className="text-[15px] font-extrabold tracking-tight">Как этим пользоваться</h2>
+            </div>
+            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>30 секунд — и вы уже профи</p>
+          </div>
+          <button className="btn btn-ghost btn-sm !p-1" onClick={close}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="space-y-2 px-4 py-3">
+          {items.map((i) => (
+            <div key={i.t} className="flex gap-2.5">
+              <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{i.icon}</span>
+              <div>
+                <div className="text-[12px] font-bold">{i.t}</div>
+                <div className="text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>{i.s}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="px-4 pb-4">
+          <button className="btn btn-primary w-full" onClick={close}>Понятно, к делу</button>
+        </div>
+      </div>
+    </div>
+  );
+}

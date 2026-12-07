@@ -8,18 +8,26 @@ import {
   Calculator,
   Scissors,
   Boxes,
+  Grid2x2,
+  ArrowDownToLine,
+  Sparkles,
+  Activity,
 } from 'lucide-react';
 import type { TabId } from '../store';
 
-export const TABS: { id: TabId; num: string; label: string; icon: React.ReactNode }[] = [
+export const TABS: { id: TabId; num: string; label: string; icon: React.ReactNode; hot?: boolean }[] = [
+  { id: 'plan', num: '00', label: 'План', icon: <Grid2x2 size={13} /> },
   { id: 'house', num: '01', label: 'Дом', icon: <Home size={13} /> },
   { id: 'walls', num: '02', label: 'Стены', icon: <Layers size={13} /> },
   { id: 'sheathing', num: '03', label: 'Обшивка', icon: <PanelsTopLeft size={13} /> },
   { id: 'inner', num: '04', label: 'Внутри', icon: <Thermometer size={13} /> },
-  { id: 'roof', num: '05', label: 'Крыша', icon: <Warehouse size={13} /> },
-  { id: 'materials', num: '06', label: 'Материалы', icon: <Boxes size={13} /> },
-  { id: 'cuts', num: '07', label: 'Раскрой', icon: <Scissors size={13} /> },
-  { id: 'estimate', num: '08', label: 'Смета', icon: <Calculator size={13} /> },
+  { id: 'floor', num: '05', label: 'Пол', icon: <ArrowDownToLine size={13} /> },
+  { id: 'roof', num: '06', label: 'Крыша', icon: <Warehouse size={13} /> },
+  { id: 'materials', num: '07', label: 'Материалы', icon: <Boxes size={13} /> },
+  { id: 'cuts', num: '08', label: 'Раскрой', icon: <Scissors size={13} /> },
+  { id: 'estimate', num: '09', label: 'Смета', icon: <Calculator size={13} /> },
+  { id: 'tiers', num: '10', label: 'Варианты', icon: <Sparkles size={13} />, hot: true },
+  { id: 'physics', num: '11', label: 'Физика', icon: <Activity size={13} /> },
 ];
 
 export default function Tabs({ active, onChange }: { active: TabId; onChange: (t: TabId) => void }) {

@@ -46,6 +46,26 @@ export function buildReportHtml(p: Project, c: Computed): string {
     })
     .join('');
 
+  const B = p.branding;
+  const physRows = `
+    <div class="kpis">
+      <div class="kpi"><span>Стена R</span><b>${fmt(c.thermal.rWall, 2)} м²·К/Вт</b></div>
+      <div class="kpi"><span>Кровля R</span><b>${fmt(c.thermal.rRoof, 2)}</b></div>
+      <div class="kpi"><span>Пол R</span><b>${fmt(c.thermal.rFloor, 2)}</b></div>
+      <div class="kpi"><span>Вес</span><b>${fmt(c.totals.weight / 1000, 2)} т</b></div>
+    </div>
+    <p class="dim" style="margin-top:6px">
+      Снег на кровле ${fmt(c.loads.snow, 0)} кг/м² · ветер ${fmt(c.loads.wind, 0)} кг/м² ·
+      стропило: ${fmt(c.loads.rafterStress, 1)} МПа при допускаемых ${c.loads.rafterAllow} МПа,
+      прогиб ${fmt(c.loads.deflection, 1)} / ${fmt(c.loads.deflectionLimit, 1)} мм ·
+      лага: ${fmt(c.loads.joistStress, 1)} МПа, прогиб ${fmt(c.loads.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)} мм.
+    </p>`;
+  const tiers = [
+    ['Эконом', c.cost.total * 0.86],
+    ['Стандарт', c.cost.total],
+    ['Премиум', c.cost.total * 1.24],
+  ];
+
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>${esc(p.name)} — спецификация NovoStroy</title>
@@ -77,10 +97,15 @@ export function buildReportHtml(p: Project, c: Computed): string {
   .total { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; margin-top: 10px; padding-top: 8px; border-top: 2px solid #6a1dda; }
   .foot { margin-top: 18px; color: #8b82a3; font-size: 9px; text-align: center; }
 </style></head><body>
-<div class="hero">
-  <div style="font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.8">NovoStroy · каркасный конструктор</div>
+<div class="hero" style="background:linear-gradient(135deg,${B.accent ?? '#7c2ef5'},#2b0a5e)">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start">
+    <div style="font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.8">${esc(B.company || 'NovoStroy')}</div>
+    <div style="text-align:right;font-size:9.5px;opacity:.85;line-height:1.5">
+      ${esc(B.phone || '')}<br>${esc(B.site || '')}
+    </div>
+  </div>
   <h1>${esc(p.name)}</h1>
-  <div class="sub">${esc(p.client || '—')} · ${esc(p.address || '—')}</div>
+  <div class="sub">${esc(p.client || '—')} · ${esc(p.address || '—')}${B.manager ? ` · менеджер: ${esc(B.manager)}` : ''}</div>
   <div class="big">${money(c.cost.total)}</div>
   <div class="sub">${money(c.cost.perM2)} за м² · ${fmt(c.totals.floorArea, 1)} м²</div>
 </div>
@@ -110,6 +135,19 @@ export function buildReportHtml(p: Project, c: Computed): string {
 
 <h2>Карта раскроя (доска ${p.board.stockLength} мм)</h2>
 ${cuts}
+
+<h2>Три варианта бюджета</h2>
+<table><thead><tr><th>Вариант</th><th class="r">Итого</th><th class="r">За м²</th></tr></thead><tbody>
+${tiers
+  .map(
+    ([name, val]) =>
+      `<tr><td>${name}</td><td class="r">${money(val as number)}</td><td class="r">${money((val as number) / Math.max(1, c.totals.floorArea))}</td></tr>`,
+  )
+  .join('')}
+</tbody></table>
+
+<h2>Физика конструкции</h2>
+${physRows}
 
 <h2>Геометрия кровли</h2>
 <p class="dim">Уклон ${p.roof.slope}°, высота конька ${Math.round(rg.rise)} мм, длина стропила ${Math.round(rg.rafterLen)} мм, площадь ${fmt(

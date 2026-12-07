@@ -145,6 +145,49 @@ export function audit(p: Project, c: Computed): Issue[] {
     });
   }
 
+  // теплотехника
+  if (c.thermal.rWall < c.thermal.req.wall) {
+    out.push({
+      level: 'warn',
+      title: 'Стена не дотягивает до норматива по теплу',
+      detail: `R = ${c.thermal.rWall.toFixed(2)} против ${c.thermal.req.wall} для ${p.thermal.region}. Вырастут счета на отопление и риск конденсата.`,
+      fix: 'Увеличьте толщину утеплителя или ширину стойки (200 мм вместо 160).',
+    });
+  } else {
+    out.push({
+      level: 'ok',
+      title: 'Теплотехника стены в норме',
+      detail: `R = ${c.thermal.rWall.toFixed(2)} м²·К/Вт при норме ${c.thermal.req.wall} для ${p.thermal.region}.`,
+    });
+  }
+
+  // прочность
+  if (!c.loads.raftersOk) {
+    out.push({
+      level: 'error',
+      title: 'Стропила не проходят по прочности/прогибу',
+      detail: `Напряжение ${c.loads.rafterStress.toFixed(1)} МПа (допустимо ${c.loads.rafterAllow}), прогиб ${c.loads.deflection.toFixed(1)} мм при лимите ${c.loads.deflectionLimit.toFixed(1)} мм.`,
+      fix: 'Увеличьте высоту стропила, уменьшите шаг или пролёт (ригели).',
+    });
+  }
+  if (!c.loads.joistsOk) {
+    out.push({
+      level: 'error',
+      title: 'Лаги пола не проходят по прогибу',
+      detail: `Прогиб ${c.loads.joistDeflection.toFixed(1)} мм при лимите ${c.loads.joistLimit.toFixed(1)} мм. Пол будет «играть» под мебелью.`,
+      fix: 'Добавьте прогон по центру, увеличьте сечение лаг или уменьшите шаг.',
+    });
+  }
+
+  // склад
+  if (p.stockLengths.length === 1) {
+    out.push({
+      level: 'info',
+      title: 'Одна длина доски на складе',
+      detail: 'Добавьте 4 м и 3 м — раскрой подберёт комбинацию с меньшим отходом и дешевле.',
+    });
+  }
+
   if (!out.some((i) => i.level === 'error' || i.level === 'warn')) {
     out.push({
       level: 'ok',

@@ -376,6 +376,7 @@ export function sheathingPieces(
   frame: WallFrame,
   H: number,
   cfg: { short: number; long: number; minPiece: number; orientation: 'vertical' | 'horizontal' },
+  xOffset = 0,
 ): RectPiece[] {
   const vertical = cfg.orientation === 'vertical';
   const colW = Math.min(vertical ? cfg.short : cfg.long, frame.length);
@@ -388,9 +389,11 @@ export function sheathingPieces(
     const x0 = c * colW;
     const w = Math.min(colW, frame.length - x0);
     for (let r = 0; r < rows; r++) {
-      const z0 = r * rowH;
+      const z0 = Math.max(0, r * rowH - (cfg.orientation === 'horizontal' && r % 2 === 1 ? rowH / 2 : 0));
       const h = Math.min(rowH, H - z0);
+      if (h < 60) continue;
       let cells: Rect[] = [{ x: x0, z: z0, w, h }];
+      void xOffset;
       for (const op of frame.openRects) {
         cells = cells.flatMap((cell) => subtract(cell, op));
       }
@@ -402,4 +405,172 @@ export function sheathingPieces(
     }
   }
   return pieces.filter((p) => Math.min(p.w, p.h) >= Math.min(cfg.minPiece, 120) || Math.min(p.w, p.h) > 200);
+}
+
+export interface ExtraBuilder {
+  members: Member[];
+}
+
+/** Половое перекрытие: лаги с шагом, обвязка по периметру, обшивка, утепление. */
+export function buildFloor(h: HouseConfig, floor: { joistThickness: number; joistHeight: number; spacing: number }): Member[] {
+  const out: Member[] = [];
+  const L = h.lengthX;
+  const W = h.widthY;
+  const n = Math.max(1, Math.round(L / floor.spacing));
+  const sec: Section = { thickness: floor.joistThickness, width: floor.joistHeight };
+  for (let i = 0; i <= n; i++) {
+    const x = -L / 2 + (i * L) / n;
+    out.push({
+      id: uid('fj'),
+      kind: 'joist',
+      c: [x, -floor.joistHeight / 2, 0],
+      s: [floor.joistThickness, floor.joistHeight, W],
+      lumber: { section: sec, length: W },
+    });
+  }
+  // rim joists (обвязка по периметру)
+  for (const z of [-W / 2, W / 2]) {
+    out.push({
+      id: uid('rim'),
+      kind: 'rim',
+      c: [0, -floor.joistHeight / 2, z],
+      s: [L, floor.joistHeight, floor.joistThickness],
+      lumber: { section: sec, length: L },
+    });
+  }
+  for (const x of [-L / 2, L / 2]) {
+    out.push({
+      id: uid('rim'),
+      kind: 'rim',
+      c: [x, -floor.joistHeight / 2, 0],
+      s: [floor.joistThickness, floor.joistHeight, W],
+      lumber: { section: sec, length: W },
+    });
+  }
+  // прогон (балка) по центру, если пролёт лаг больше 4,5 м
+  if (W > 4500) {
+    out.push({
+      id: uid('beam'),
+      kind: 'beam',
+      c: [0, -floor.joistHeight - 90, 0],
+      s: [L, 180, 100],
+      lumber: { section: { thickness: 100, width: 180 }, length: L },
+    });
+    const posts = Math.max(2, Math.round(L / 2500) + 1);
+    for (let i = 0; i < posts; i++) {
+      const x = -L / 2 + (i * L) / (posts - 1);
+      out.push({
+        id: uid('post'),
+        kind: 'block',
+        c: [x, -floor.joistHeight - 180, 0],
+        s: [100, 100, 100],
+        lumber: { section: { thickness: 100, width: 100 }, length: 100 },
+      });
+    }
+  }
+
+  // blocking (перемычки между лагами) каждые ~2 м
+  const blocks = Math.round(W / 2000);
+  for (let i = 1; i <= blocks; i++) {
+    const z = -W / 2 + (i * W) / (blocks + 1);
+    out.push({
+      id: uid('blk'),
+      kind: 'block',
+      c: [0, -floor.joistHeight / 2, z],
+      s: [L, floor.joistHeight - 10, floor.joistThickness],
+      lumber: { section: sec, length: L },
+    });
+  }
+  // deck (обшивка пола) — визуально
+  out.push({
+    id: uid('deck'),
+    kind: 'frame',
+    c: [0, 10, 0],
+    s: [L, 20, W],
+    opacity: 0.55,
+  });
+  return out;
+}
+
+export interface FoundationPlan {
+  members: Member[];
+  piles: number;
+  points: { x: number; z: number }[];
+  length: number;
+  volumeConcrete: number;
+}
+
+/** Свайный / ленточный фундамент: точки, сваи, ростверк. */
+export function buildFoundation(
+  h: HouseConfig,
+  type: string,
+  spacing: number,
+): FoundationPlan {
+  const out: Member[] = [];
+  const L = h.lengthX;
+  const W = h.widthY;
+  const points: { x: number; z: number }[] = [];
+  if (type === 'none') return { members: out, piles: 0, points, length: 0, volumeConcrete: 0 };
+
+  if (type === 'strip') {
+    const t = 300;
+    const hgt = 500;
+    for (const z of [-W / 2, W / 2]) {
+      out.push({ id: uid('fs'), kind: 'foundation', c: [0, -hgt / 2, z], s: [L + t * 2, hgt, t] });
+    }
+    for (const x of [-L / 2, L / 2]) {
+      out.push({ id: uid('fs'), kind: 'foundation', c: [x, -hgt / 2, 0], s: [t, hgt, W + t * 2] });
+    }
+    const length = 2 * (L + W) + 4 * t;
+    return { members: out, piles: 0, points, length, volumeConcrete: (length * t * hgt) / 1e9 };
+  }
+
+  const nx = Math.max(2, Math.round(L / spacing) + 1);
+  const nz = Math.max(2, Math.round(W / spacing) + 1);
+  for (let i = 0; i < nx; i++) {
+    for (let j = 0; j < nz; j++) {
+      const edge = i === 0 || i === nx - 1 || j === 0 || j === nz - 1;
+      if (!edge) {
+        // внутренние сваи только если пролёт большой
+        if (L > 8000 && W > 8000 && i % 2 === 0 && j % 2 === 0) {
+          /* keep */
+        } else continue;
+      }
+      const x = -L / 2 + (i * L) / (nx - 1);
+      const z = -W / 2 + (j * W) / (nz - 1);
+      points.push({ x, z });
+      const pileH = type === 'usp' ? 400 : 1800;
+      out.push({
+        id: uid('pile'),
+        kind: 'pile',
+        c: [x, -pileH / 2 - 100, z],
+        s: [type === 'usp' ? 300 : 108, pileH, type === 'usp' ? 300 : 108],
+      });
+    }
+  }
+  // ростверк (обвязочный брус по сваям)
+  const rim = 100;
+  for (const z of [-W / 2, W / 2]) {
+    out.push({ id: uid('gr'), kind: 'foundation', c: [0, -80 - rim / 2, z], s: [L + 200, rim, 150] });
+  }
+  for (const x of [-L / 2, L / 2]) {
+    out.push({ id: uid('gr'), kind: 'foundation', c: [x, -80 - rim / 2, 0], s: [150, rim, W + 200] });
+  }
+  return { members: out, piles: points.length, points, length: 0, volumeConcrete: 0 };
+}
+
+/** Покрытие кровли листами: считаем листы и раскладку по скатам. */
+export function coatingLayout(
+  rg: { rafterLen: number; ridgeLen: number },
+  sheetW: number,
+  sheetL: number,
+): { sheets: number; area: number; rows: number; perRow: number; cutPct: number } {
+  const slopeLen = rg.rafterLen;
+  const rows = Math.ceil(slopeLen / sheetL);
+  const perRow = Math.ceil(rg.ridgeLen / sheetW);
+  const perSlope = rows * perRow;
+  const sheets = perSlope * 2;
+  const area = (sheets * sheetW * sheetL) / 1e6;
+  const needed = (2 * slopeLen * rg.ridgeLen) / 1e6;
+  return { sheets, area, rows, perRow, cutPct: area > 0 ? ((area - needed) / area) * 100 : 0 };
 }

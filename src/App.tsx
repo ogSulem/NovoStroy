@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileJson, FileSpreadsheet, FileText, X, Box } from 'lucide-react';
-import { useStore } from './store';
+import { useStore, type TabId } from './store';
 import { computeProject } from './lib/calc';
 import { Header } from './components/Header';
 import Tabs from './components/Tabs';
@@ -12,6 +12,14 @@ import RoofPanel from './components/panels/RoofPanel';
 import MaterialsPanel from './components/panels/MaterialsPanel';
 import CutsPanel from './components/panels/CutsPanel';
 import EstimatePanel from './components/panels/EstimatePanel';
+import FloorPanel from './components/panels/FloorPanel';
+import PhysicsPanel from './components/panels/PhysicsPanel';
+import TiersPanel from './components/panels/TiersPanel';
+import PlanPanel from './components/panels/PlanPanel';
+import CommandPalette from './components/CommandPalette';
+import ProjectGallery from './components/ProjectGallery';
+import Toasts from './components/Toasts';
+import Hints from './components/Hints';
 import { buildReportHtml, downloadBlob, toCsv, toJson } from './lib/report';
 import { exportGlb } from './lib/glb';
 import AuditPanel from './components/AuditPanel';
@@ -30,10 +38,12 @@ function loadFromHash(): Project | null {
 }
 
 export default function App() {
-  const { project, theme, tab, setTab, set, load } = useStore();
+  const { project, theme, tab, setTab, load, undo, redo } = useStore();
   const [exportOpen, setExportOpen] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [started, setStarted] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [gallery, setGallery] = useState(false);
 
   const start = (p: Project | null) => {
     if (p) load(p);
@@ -60,12 +70,7 @@ export default function App() {
         /* ignore */
       }
     }
-    try {
-      const savedTheme = JSON.parse(localStorage.getItem('novostroy-v1') ?? '{}')?.state?.theme;
-      if (savedTheme && savedTheme !== useStore.getState().theme) set({ theme: savedTheme });
-    } catch {
-      /* ignore */
-    }
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -81,20 +86,44 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExportOpen(false);
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (e.key === 'Escape') {
+        setExportOpen(false);
+        setGallery(false);
+        setPalette(false);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setExportOpen((v) => !v);
+        setPalette((v) => !v);
+        return;
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        useStore.getState().saveCurrent();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        setGallery(true);
+        return;
+      }
+      if (typing || e.metaKey || e.ctrlKey) return;
+      const ids = ['plan', 'house', 'walls', 'sheathing', 'inner', 'floor', 'roof', 'materials', 'cuts', 'estimate', 'tiers', 'physics'] as const;
       const idx = Number(e.key);
-      if (!e.metaKey && !e.ctrlKey && idx >= 1 && idx <= 8) {
-        const ids = ['house', 'walls', 'sheathing', 'inner', 'roof', 'materials', 'cuts', 'estimate'] as const;
-        setTab(ids[idx - 1]);
-      }
+      if (idx >= 1 && idx <= ids.length) setTab(ids[idx - 1]);
+      if (e.key === '?') setPalette(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setTab]);
+  }, [setTab, undo, redo]);
 
   const c = useMemo(() => computeProject(project), [project]);
 
@@ -111,10 +140,14 @@ export default function App() {
         return <HousePanel c={c} />;
       case 'walls':
         return <WallsPanel c={c} />;
+      case 'plan':
+        return <PlanPanel c={c} />;
       case 'sheathing':
         return <SheathingPanel c={c} />;
       case 'inner':
         return <SheathingCard inner c={c} />;
+      case 'floor':
+        return <FloorPanel c={c} />;
       case 'roof':
         return <RoofPanel c={c} />;
       case 'materials':
@@ -123,6 +156,10 @@ export default function App() {
         return <CutsPanel c={c} />;
       case 'estimate':
         return <EstimatePanel c={c} />;
+      case 'tiers':
+        return <TiersPanel c={c} />;
+      case 'physics':
+        return <PhysicsPanel c={c} />;
     }
   };
 
@@ -141,6 +178,8 @@ export default function App() {
         onExport={() => setExportOpen(true)}
         onPrint={print}
         onHome={() => setStarted(false)}
+        onGallery={() => setGallery(true)}
+        onPalette={() => setPalette(true)}
       />
 
       <div className="app-shell relative flex min-h-0 flex-1">
@@ -148,8 +187,8 @@ export default function App() {
         <aside className="no-print hidden w-[54px] shrink-0 flex-col items-center gap-1.5 border-r py-3 md:flex" style={{ borderColor: 'var(--border)' }}>
           <button
             className="btn btn-ghost btn-sm !p-2"
-            onClick={() => set({ view: '3d' })}
-            title="3D-модель"
+            onClick={() => setTab('plan')}
+            title="План и 3D"
             style={{ color: 'var(--accent)' }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -159,19 +198,23 @@ export default function App() {
           </button>
           <div className="my-1 h-px w-6" style={{ background: 'var(--border)' }} />
           {[
+            { id: 'plan', label: 'План', icon: '▣' },
             { id: 'house', label: 'Дом', icon: '◱' },
             { id: 'walls', label: 'Стены', icon: '▤' },
             { id: 'sheathing', label: 'Обшивка', icon: '▥' },
             { id: 'inner', label: 'Внутри', icon: '◧' },
+            { id: 'floor', label: 'Пол', icon: '▁' },
             { id: 'roof', label: 'Крыша', icon: '△' },
             { id: 'materials', label: 'Материалы', icon: '▦' },
             { id: 'cuts', label: 'Раскрой', icon: '✂' },
             { id: 'estimate', label: 'Смета', icon: '₽' },
+            { id: 'tiers', label: 'Варианты', icon: '✦' },
+            { id: 'physics', label: 'Физика', icon: '∿' },
           ].map((t) => (
             <button
               key={t.id}
               title={t.label}
-              onClick={() => setTab(t.id as never)}
+              onClick={() => setTab(t.id as TabId)}
               className="grid h-9 w-9 place-items-center rounded-xl text-[15px] font-bold transition-all"
               style={{
                 background: tab === t.id ? 'var(--accent-soft)' : 'transparent',
@@ -206,6 +249,11 @@ export default function App() {
           </div>
         </section>
       </div>
+
+      <Toasts />
+      <Hints />
+      <CommandPalette open={palette} onClose={() => setPalette(false)} onPrint={print} onExport={() => setExportOpen(true)} />
+      <ProjectGallery open={gallery} onClose={() => setGallery(false)} />
 
       {/* mobile sheet */}
       {mobile && (

@@ -222,6 +222,7 @@ function Scene({
   view,
   showLabels,
   showRoofSkin,
+  showDimensions,
   autoRotate,
 }: {
   project: Project;
@@ -230,6 +231,7 @@ function Scene({
   view: 'house' | 'walls' | 'roof' | 'sheathing';
   showLabels: boolean;
   showRoofSkin: boolean;
+  showDimensions: boolean;
   autoRotate: boolean;
 }) {
   const { house, roof, wallSheathing } = project;
@@ -237,7 +239,8 @@ function Scene({
   const rg = roofGeometry(house, project.board, roof);
 
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
-  const roofMembers = members.filter((m) => !m.wall);
+  const roofMembers = members.filter((m) => !m.wall && m.kind !== 'pile' && m.kind !== 'foundation');
+  const foundationMembers = members.filter((m) => m.kind === 'pile' || m.kind === 'foundation');
   const roofSkin = roofMembers.filter((m) => m.kind === 'roof');
   const roofFrame = roofMembers.filter((m) => m.kind !== 'roof');
   const wallSheets = roofSkin.filter((m) => m.kind === 'roof');
@@ -333,6 +336,16 @@ function Scene({
           resolution={1024}
           color={isDark ? '#000000' : '#4a2b8f'}
         />
+        {foundationMembers.length > 0 && (
+          <group>
+            {foundationMembers.map((m) => (
+              <mesh key={m.id} position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]} receiveShadow>
+                <boxGeometry args={[m.s[0] * S, m.s[1] * S, m.s[2] * S]} />
+                <meshStandardMaterial color={isDark ? '#3a3560' : '#b9b3d6'} roughness={0.9} metalness={0.05} />
+              </mesh>
+            ))}
+          </group>
+        )}
         {showWalls && (
           <group>
             {wallMembers.map((m) => (
@@ -388,7 +401,7 @@ function Scene({
         )}
 
         {/* dimensions */}
-        <group>
+        {showDimensions && <group>
           <DimensionLine
             from={[(-house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
             to={[(house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
@@ -407,7 +420,7 @@ function Scene({
             label={`${house.wallHeight} мм`}
             color={dimSoft}
           />
-        </group>
+        </group>}
       </group>
 
       <OrbitControls
@@ -441,6 +454,7 @@ export default function HouseModel({
   view,
   showLabels = true,
   showRoofSkin = true,
+  showDimensions = true,
   autoRotate = false,
   className,
 }: {
@@ -450,6 +464,7 @@ export default function HouseModel({
   view: 'house' | 'walls' | 'roof' | 'sheathing';
   showLabels?: boolean;
   showRoofSkin?: boolean;
+  showDimensions?: boolean;
   autoRotate?: boolean;
   className?: string;
 }) {
@@ -471,6 +486,7 @@ export default function HouseModel({
             view={view}
             showLabels={showLabels}
             showRoofSkin={showRoofSkin}
+            showDimensions={showDimensions}
             autoRotate={autoRotate}
           />
         </Suspense>
