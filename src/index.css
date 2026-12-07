@@ -449,6 +449,8 @@ button {
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
+    /* последняя карточка панели должна целиком выходить из-под плавающей навигации */
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
     /* панель настроек — на светлом фоне-подложке, 3D живёт сверху */
     background: var(--bg);
   }
@@ -478,8 +480,10 @@ button {
   }
   .app-panel-scroll {
     overflow: visible !important;
-    /* нижний отступ — под плавающую навигацию, чтобы последняя карточка читалась целиком */
-    padding: 14px 14px calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    /* отступ под плавающую навигацию задаём на самом скроллере (.app-shell):
+       панель тянется flex-ом, контент вылезает из неё, и padding-bottom внутри
+       панели в прокрутку не попадал — аудит уезжал под навигацию на 70 px */
+    padding: 14px !important;
   }
   .app-panel {
     display: flex;

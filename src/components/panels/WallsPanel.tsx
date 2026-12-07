@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DoorOpen, Grid2x2, Plus, Trash2, Ruler } from 'lucide-react';
 import { useStore } from '../../store';
-import { Card, Checkbox, Divider, NumField, Select, Stat } from '../ui';
+import { Card, Divider, NumField, Select, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
 import type { Opening, WallId } from '../../lib/types';
 import { autoHeader, openingRect } from '../../lib/geometry';
@@ -117,44 +117,47 @@ export default function WallsPanel({ c }: { c: Computed }) {
           {wallOps.map((o) => {
             const r = openingRect(o, frame);
             const on = selectedOpening === o.id;
+            // выбор проёма и удаление — две соседние кнопки, а не одна внутри другой:
+            // вложенная кнопка ломает и разметку, и озвучку скринридером
             return (
-              <button
+              <div
                 key={o.id}
-                onClick={() => set({ selectedOpening: on ? null : o.id })}
-                aria-pressed={on}
-                className="flex min-h-[52px] w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors hover:bg-[var(--panel-2)]"
+                className="flex items-stretch gap-1 rounded-xl border transition-colors"
                 style={{
                   borderColor: on ? 'color-mix(in oklab, var(--accent) 55%, transparent)' : 'var(--border)',
                   background: on ? 'var(--accent-soft)' : 'transparent',
                 }}
               >
-                <span
-                  className="grid h-7 w-7 place-items-center rounded-lg"
-                  style={{ background: 'var(--panel-2)', color: 'var(--accent)' }}
+                <button
+                  onClick={() => set({ selectedOpening: on ? null : o.id })}
+                  aria-pressed={on}
+                  aria-label={`${KIND_LABEL[o.kind]} на стене ${o.wall}, линия ${o.line}, выбрать`}
+                  className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 rounded-l-xl px-3 py-2 text-left hover:bg-[var(--panel-2)]"
                 >
-                  <DoorOpen size={13} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[12.5px] font-bold">
-                    {KIND_LABEL[o.kind]} · линия {o.line}–{o.line + o.bays}
+                  <span
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
+                    style={{ background: 'var(--panel-2)', color: 'var(--accent)' }}
+                  >
+                    <DoorOpen size={13} />
                   </span>
-                  <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                    {Math.round(r.w)} × {Math.round(r.h)} мм · низ {o.bottom} мм
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[12.5px] font-bold">
+                      {KIND_LABEL[o.kind]} · линия {o.line}–{o.line + o.bays}
+                    </span>
+                    <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
+                      {Math.round(r.w)} × {Math.round(r.h)} мм · низ {o.bottom} мм
+                    </span>
                   </span>
-                </span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    remove(o.id);
-                  }}
-                  className="rounded-md p-1.5"
+                </button>
+                <button
+                  onClick={() => remove(o.id)}
+                  aria-label={`Удалить: ${KIND_LABEL[o.kind]} на стене ${o.wall}`}
+                  className="grid w-11 shrink-0 place-items-center rounded-r-xl hover:bg-[var(--panel-2)]"
                   style={{ color: 'var(--text-mute)' }}
                 >
-                  <Trash2 size={13} />
-                </span>
-              </button>
+                  <Trash2 size={14} />
+                </button>
+              </div>
             );
           })}
         </div>
@@ -184,8 +187,8 @@ export default function WallsPanel({ c }: { c: Computed }) {
             <NumField label="Ширина, мм" value={sel.width} min={400} max={frame.length} step={10} onNum={(v) => update(sel.id, { width: v })} />
             <div className="col-span-2 rounded-lg px-2.5 py-1.5 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)', color: 'var(--text-mute)' }}>
               Отступ от угла: {Math.round(openingRect(sel, frame).x)} мм, свободно справа:{' '}
-              {Math.round(frame.length - openingRect(sel, frame).x - sel.width)} мм. Проёмы на одной стене
-              автоматически разводятся, если начнут пересекаться.
+              {Math.round(frame.length - openingRect(sel, frame).x - openingRect(sel, frame).w)} мм. Проёмы
+              на одной стене автоматически разводятся, если начнут пересекаться.
             </div>
             <NumField label="Низ, мм" value={sel.bottom} min={0} max={project.house.wallHeight - 300} step={10} onNum={(v) => update(sel.id, { bottom: Math.min(v, sel.top - 300) })} />
             <NumField label="Верх, мм" value={sel.top} min={600} max={project.house.wallHeight - 100} step={10} onNum={(v) => update(sel.id, { top: Math.max(v, sel.bottom + 300) })} />
@@ -193,12 +196,10 @@ export default function WallsPanel({ c }: { c: Computed }) {
             <NumField label="Опорных стоек" value={sel.supports} min={0} max={3} onNum={(v) => update(sel.id, { supports: Math.round(v) })} />
           </div>
           <Divider />
-          <Checkbox
-            label="Перемычка из двух досок"
-            checked={sel.supports >= 1}
-            onChange={(v) => update(sel.id, { supports: v ? 1 : 0 })}
-            hint="Двойная перемычка увеличивает несущую способность"
-          />
+          <div className="text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+            «Опорных стоек» — сколько пар стоек усиления стоит у проёма: 0 для узкого окна, 1–2 для
+            широкого проёма или ворот. Перемычку над проёмом программа подбирает сама по пролёту.
+          </div>
         </Card>
       )}
     </div>

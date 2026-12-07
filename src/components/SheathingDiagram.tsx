@@ -1,4 +1,5 @@
 import { sheathingPieces } from '../lib/geometry';
+import { plural } from '../lib/plural';
 import type { WallFrame } from '../lib/geometry';
 import type { SheathingConfig } from '../lib/types';
 
@@ -32,7 +33,7 @@ export default function SheathingDiagram({
       className="w-full"
       preserveAspectRatio="xMidYMid meet"
       role="img"
-      aria-label={`Раскладка обшивки, стена ${frame.id}: ${pieces.length} кусков`}
+      aria-label={`Раскладка обшивки, стена ${frame.id}: ${pieces.length} ${plural(pieces.length, 'кусок', 'куска', 'кусков')}`}
     >
       <defs>
         <clipPath id={`wc-${frame.id}`}>
@@ -106,7 +107,7 @@ export default function SheathingDiagram({
       </g>
 
       <text x={frame.length / 2} y={height + fs * 1.6} textAnchor="middle" fontSize={fs * 0.8} fontWeight={800} fill="var(--accent)">
-        Стена {frame.id} · {pieces.length} кусков, целых {whole}
+        Стена {frame.id} · {pieces.length} {plural(pieces.length, 'кусок', 'куска', 'кусков')}, целых {whole}
         {narrow ? `, узких ${narrow}` : ''}
       </text>
       <text x={frame.length / 2} y={height + fs * 2.5} textAnchor="middle" fontSize={fs * 0.55} fontWeight={600} fill="var(--text-mute)">

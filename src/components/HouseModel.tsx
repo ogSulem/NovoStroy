@@ -347,11 +347,14 @@ function Scene({
 
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
   const glassMembers = members.filter((m) => m.kind === 'glass');
-  const roofMembers = members.filter((m) => !m.wall && m.kind !== 'pile' && m.kind !== 'foundation');
-  const foundationMembers = members.filter((m) => m.kind === 'pile' || m.kind === 'foundation');
+  // Детали разложены по узлам явной меткой: иначе лаги пола (kind 'joist')
+  // попадали в «Крышу» и висели под скатом вместо потолочных балок.
+  const roofMembers = members.filter((m) => m.layer === 'roof' || (!m.wall && !m.layer && m.kind !== 'pile' && m.kind !== 'foundation'));
+  const foundationMembers = members.filter((m) => m.layer === 'foundation' || m.kind === 'pile' || m.kind === 'foundation');
   // в готовом доме фундамент виден только по краю цоколя: «ножки» сквозь сетку выглядят как опоры
   const foundationVisible = view === 'walls' || view === 'roof';
   const roofFrame = roofMembers.filter((m) => m.kind !== 'roof');
+  const floorMembers = members.filter((m) => m.layer === 'floor');
 
   // «Дом» — то, что увидит заказчик: обшивка, окна, кровля; каркас в разрезе только в «Каркас».
   // «Каркас» — все доски, включая стропила и перекрытие.
@@ -455,6 +458,7 @@ function Scene({
             {/* стропила, конёк и ригели — только в разрезах «Каркас» и «Крыша».
                 В готовом доме они не должны «просвечивать» сквозь кровлю
                 пунктирной дорожкой торчащих досок. */}
+            {showFrame && view === 'walls' && floorMembers.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
             {showFrame &&
               roofFrame.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
             {showRoofSkin && <RoofSlab p={project} theme={theme} />}

@@ -3,6 +3,7 @@ import { AlertTriangle, Check, ChevronDown, Info, ShieldCheck } from 'lucide-rea
 import { audit } from '../lib/audit';
 import type { Project } from '../lib/types';
 import type { Computed } from '../lib/calc';
+import { plural } from '../lib/plural';
 
 /**
  * Инженерный аудит. По умолчанию — одна спокойная строка со статусом:
@@ -46,11 +47,14 @@ export default function AuditPanel({
       >
         <span style={{ color: tone }}>{bad ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}</span>
         <span className="min-w-0 flex-1">
+          {/* без дубля «Проверки пройдены · 5 проверок»: заголовок и факт, а не два раза одно */}
           <span className="block text-[12.5px] font-bold" style={{ color: bad ? 'var(--warn)' : 'var(--text)' }}>
-            {bad ? `${problems.length} ${problems.length === 1 ? 'замечание' : 'замечания'} по конструкции` : 'Проверки пройдены'}
+            {bad ? `${problems.length} ${plural(problems.length, 'замечание', 'замечания', 'замечаний')} по конструкции` : 'Замечаний нет'}
           </span>
           <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
-            {bad ? 'нажмите, чтобы увидеть и исправить' : `${passed.length} проверок: шаг, утеплитель, тепло, нагрузки`}
+            {bad
+              ? 'нажмите, чтобы увидеть и исправить'
+              : `${passed.length} ${plural(passed.length, 'проверка', 'проверки', 'проверок')} пройдено: шаг, утеплитель, тепло, нагрузки`}
           </span>
         </span>
         <ChevronDown size={15} style={{ color: 'var(--text-mute)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />

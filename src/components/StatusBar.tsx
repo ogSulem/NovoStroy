@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Cloud, HardDrive, Layers, Ruler, Timer, Undo2, Weight } from 'lucide-react';
 import { useStore } from '../store';
 import type { Computed } from '../lib/calc';
+import { plural } from '../lib/plural';
 import { fmt } from '../lib/cut';
 
 /** Нижняя строка: всегда видно, что считается и всё ли сохранено. */
@@ -20,12 +21,13 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
     if (s < 10) return 'только что';
     if (s < 60) return `${s} с назад`;
     const m = Math.round(s / 60);
-    if (m < 60) return `${m} мин назад`;
-    return `${Math.round(m / 60)} ч назад`;
+    if (m < 60) return `${m} ${plural(m, 'минуту', 'минуты', 'минут')} назад`;
+    const h = Math.round(m / 60);
+    return `${h} ${plural(h, 'час', 'часа', 'часов')} назад`;
   })();
 
   const items = [
-    { icon: <Layers size={11} />, v: `${c.totals.lumber} досок · ${c.totals.sheets} листов` },
+    { icon: <Layers size={11} />, v: `${c.totals.lumber} ${plural(c.totals.lumber, 'доска', 'доски', 'досок')} · ${c.totals.sheets} ${plural(c.totals.sheets, 'лист', 'листа', 'листов')}` },
     { icon: <Ruler size={11} />, v: `${fmt(c.totals.volumeWithWaste, 2)} м³` },
     { icon: <Weight size={11} />, v: `${fmt(c.totals.weight / 1000, 2)} т` },
     { icon: <Timer size={11} />, v: `${ms} мс`, title: 'Время пересчёта' },

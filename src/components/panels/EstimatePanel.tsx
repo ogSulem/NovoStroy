@@ -167,7 +167,8 @@ export default function EstimatePanel({ c }: { c: Computed }) {
               onChange={(e) => setProject((p) => void (p.branding.company = e.target.value))}
             />
           </label>
-          <label className="block">
+          {/* номер длиннее половины строки на телефоне — даём ему всю ширину */}
+          <label className="col-span-2 block sm:col-span-1">
             <div className="lbl mb-1.5">Телефон</div>
             <input className="field" value={project.branding.phone} onChange={(e) => setProject((p) => void (p.branding.phone = e.target.value))} />
           </label>
@@ -191,7 +192,8 @@ export default function EstimatePanel({ c }: { c: Computed }) {
       </Card>
 
       <Card title="Покрытие кровли" icon={<TrendingUp size={15} />}>
-        <div className="grid grid-cols-2 gap-2.5">
+        {/* на телефоне «Металлочерепица» не влезала в половину строки */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <Select
             label="Тип"
             value={project.coating.type}
