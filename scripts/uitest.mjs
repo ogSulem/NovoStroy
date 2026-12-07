@@ -211,6 +211,11 @@ section('разделы (десктоп 1440)');
   const vpCls = String(vpRoot?.className ?? '');
   check('3D-сцена растянута по контейнеру', /absolute/.test(vpCls) && /inset-0/.test(vpCls), vpCls.slice(0, 60));
   check('без WebGL показана схема каркаса', stageText.includes('Схема каркаса'));
+  // «Дом» рисует оболочку, а не доски: проверяем, что сцена переключает режимы
+  const modeButtons = [...doc.querySelectorAll('.app-stage button[aria-label]')].filter((b) =>
+    ['Дом', 'Каркас', 'Обшивка', 'Крыша'].includes(b.getAttribute('aria-label')),
+  );
+  check('все четыре режима сцены доступны', modeButtons.length === 4, `${modeButtons.length}`);
 
   // один поиск
   const searchButtons = [...doc.querySelectorAll('header button')].filter((b) => /поиск|найти/i.test(elName(b)));

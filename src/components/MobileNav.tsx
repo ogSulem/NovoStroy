@@ -118,6 +118,7 @@ export default function MobileNav({ active, onChange }: { active: TabId; onChang
                       return (
                         <button
                           key={s.id}
+                          data-section={s.id}
                           onClick={() => go(s.id)}
                           className="flex min-h-[52px] w-full items-center gap-3 px-3 py-3 text-left transition-colors"
                           style={{

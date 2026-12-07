@@ -276,13 +276,19 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
   for (let i = 0; i <= positions; i++) {
     const p = (i / positions - 0.5) * (alongX ? h.lengthX : h.widthY);
     for (const side of [-1, 1]) {
+      // середина стропила — по середине ската: от конька (topOfWall + rise)
+      // вниз до карниза, поэтому по высоте это rise минус половина подъёма ската
+      const midY = topOfWall + rise - (rafterLen / 2) * Math.sin(slope);
+      const midSpan = (side * (run + eave)) / 2;
       out.push({
         id: uid('r'),
         kind: 'rafter',
-        c: alongX ? [p, topOfWall + rise / 2, (side * (run + eave)) / 2] : [(side * (run + eave)) / 2, topOfWall + rise / 2, p],
+        c: alongX ? [p, midY, midSpan] : [midSpan, midY, p],
+        // длина стропила — по направлению ската (ось Z при коньке вдоль X),
+        // иначе поворот вокруг X «ставит» доску вертикально и она торчит над кровлей
         s: alongX
-          ? [rafterSec.width, rafterLen, rafterSec.thickness]
-          : [rafterLen, rafterSec.width, rafterSec.thickness],
+          ? [rafterSec.width, rafterSec.thickness, rafterLen]
+          : [rafterLen, rafterSec.thickness, rafterSec.width],
         rot: alongX
           ? { axis: [1, 0, 0], angle: side * slope }
           : { axis: [0, 0, 1], angle: -side * slope },
