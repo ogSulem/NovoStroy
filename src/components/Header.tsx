@@ -6,7 +6,7 @@ import {
   Download,
   FolderOpen,
   Moon,
-  MoreVertical,
+  MoreHorizontal,
   Printer,
   Redo2,
   Pencil,
@@ -209,15 +209,16 @@ export function Header({
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
         </button>
 
-        {/* на телефоне всё «редкое» прячем в меню */}
+        {/* на телефоне всё «редкое» прячем в меню: кнопка подписана,
+            чтобы «три точки» не выглядели загадкой */}
         <button
-          className="btn btn-sm sm:hidden"
+          className="btn btn-sm sm:hidden !px-2.5"
           onClick={() => setMenu(true)}
-          title="Ещё"
+          title="Ещё: сохранить, проекты, ссылка, печать"
           aria-label="Дополнительные действия"
-          style={{ paddingInline: 9 }}
         >
-          <MoreVertical size={16} />
+          <MoreHorizontal size={16} />
+          <span className="text-[12px] font-bold">Ещё</span>
         </button>
       </div>
 

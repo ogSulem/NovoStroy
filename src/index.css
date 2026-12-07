@@ -218,6 +218,8 @@ button {
   border-radius: 11px;
   padding: 10px 12px;
   font-size: 13.5px;
+  /* строка не «дышит» на всю высоту поля: значение стоит по центру */
+  line-height: 1.35;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
