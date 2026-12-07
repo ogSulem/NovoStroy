@@ -155,9 +155,14 @@ export function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) 
   // половина длины скатa по горизонтали — от конька до края свеса
   const S = 0.001; // мм -> м
   const runOut = Math.cos(slope) * rg.rafterLen * S;
-  // поднимаем плоскость ската чуть выше стропил: иначе доски торчат сквозь кровлю.
-  // зазор маленький — иначе крыша «парит» и внутри видна щель
-  const lift = (p.roof.rafterHeight / 2 + 6) * S;
+  // поднимаем плоскость ската ровно на половину высоты стропила ПО НОРМАЛИ к скату
+  // (в вертикали это больше на 1/cos уклона) плюс 6 мм зазора. Раньше подъём считался
+  // по вертикали, и верхние кромки стропил проклёвывались сквозь кровлю —
+  // на скате появлялась пунктирная дорожка торчащих досок.
+  // + половина толщины самого листа кровли (24 мм): верх стропила должен лежать
+  // НИЖЕ нижней плоскости листа, иначе концы досок проклёвываются сквозь скат
+  // ровным пунктиром.
+  const lift = ((p.roof.rafterHeight / 2) / Math.cos(slope) + 24 / 2 + 6) * S;
   const yMid = (rg.topOfWall + rg.rise) * S - (Math.sin(slope) * rg.rafterLen * S) / 2 + lift;
   const isDark = theme === 'dark';
 
@@ -447,9 +452,11 @@ function Scene({
         {sheetPanels}
         {showRoof && (
           <group>
-            {roofFrame.map((m) => (
-              <MemberMesh key={m.id} m={m} theme={theme} />
-            ))}
+            {/* стропила, конёк и ригели — только в разрезах «Каркас» и «Крыша».
+                В готовом доме они не должны «просвечивать» сквозь кровлю
+                пунктирной дорожкой торчащих досок. */}
+            {showFrame &&
+              roofFrame.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
             {showRoofSkin && <RoofSlab p={project} theme={theme} />}
           </group>
         )}

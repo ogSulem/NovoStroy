@@ -128,8 +128,11 @@ export function buildFraming(
       option: { glass?: boolean; opacity?: number; skipLumber?: boolean } = {},
     ) => {
       if (along < 15 || vert < 15) return;
+      // Мировые размеры детали: X — вдоль стены, Y — вверх, Z — толщина стены.
+      // Раньше для стен A/C (они идут вдоль X) толщина и высота были перепутаны:
+      // стойки выходили «лежачими» и торчали из стены на пол-этажа.
       const s: [number, number, number] =
-        axis === 'x' ? [along, across, vert] : [across, vert, along];
+        axis === 'x' ? [along, vert, across] : [across, vert, along];
       members.push({
         id: uid('m'),
         kind,
@@ -284,22 +287,25 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
         id: uid('r'),
         kind: 'rafter',
         c: alongX ? [p, midY, midSpan] : [midSpan, midY, p],
-        // длина стропила — по направлению ската (ось Z при коньке вдоль X),
-        // иначе поворот вокруг X «ставит» доску вертикально и она торчит над кровлей
+        // стропило стоит «на ребро»: 50 мм по фронтону и 200 мм по высоте ската.
+        // Раньше толщина и высота были перепутаны — доска лежала плашмя и торчала
+        // из кровли широкой лопатой.
         s: alongX
-          ? [rafterSec.width, rafterSec.thickness, rafterLen]
-          : [rafterLen, rafterSec.thickness, rafterSec.width],
+          ? [rafterSec.thickness, rafterSec.width, rafterLen]
+          : [rafterLen, rafterSec.width, rafterSec.thickness],
         rot: alongX
           ? { axis: [1, 0, 0], angle: side * slope }
           : { axis: [0, 0, 1], angle: -side * slope },
         lumber: { section: rafterSec, length: rafterLen },
       });
     }
-    // ceiling joist / tie
+    // Потолочная балка (затяжка): верх заподлицо с обвязкой стены. Раньше она
+    // лежала ПОВЕРХ стены, и у карниза, где высота чердака нулевая, концы балок
+    // торчали сквозь кровлю ровным пунктиром.
     out.push({
       id: uid('j'),
       kind: 'joist',
-      c: alongX ? [p, topOfWall + joistSec.width / 2, 0] : [0, topOfWall + joistSec.width / 2, p],
+      c: alongX ? [p, topOfWall - joistSec.width / 2, 0] : [0, topOfWall - joistSec.width / 2, p],
       s: alongX
         ? [joistSec.thickness, joistSec.width, span]
         : [span, joistSec.width, joistSec.thickness],
@@ -307,15 +313,22 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
     });
     const addCollar = roof.collars === 'always' || (roof.collars === 'auto' && rafterLen > 4500);
     if (addCollar) {
-      const zc = topOfWall + rise * 0.55;
-      const collarLen = span * 0.45;
-      out.push({
-        id: uid('c'),
-        kind: 'collar',
-        c: alongX ? [p, zc, 0] : [0, zc, p],
-        s: alongX ? [60, 160, collarLen] : [collarLen, 160, 60],
-        lumber: { section: { thickness: 60, width: 160 }, length: collarLen },
-      });
+      // Ригель ставим так, чтобы его концы упирались в стропила и НЕ протыкали
+      // скат: высота конца считается по той же геометрии, что и плоскость кровли.
+      const halfSpan = span * 0.225; // половина ригеля по горизонтали
+      const endY = topOfWall + rise - Math.tan(slope) * halfSpan;
+      const collarH = 160;
+      const zc = endY - collarH / 2 - roof.rafterHeight / Math.cos(slope) / 2 - 10;
+      const collarLen = halfSpan * 2;
+      if (zc > topOfWall + collarH) {
+        out.push({
+          id: uid('c'),
+          kind: 'collar',
+          c: alongX ? [p, zc, 0] : [0, zc, p],
+          s: alongX ? [60, collarH, collarLen] : [collarLen, collarH, 60],
+          lumber: { section: { thickness: 60, width: collarH }, length: collarLen },
+        });
+      }
     }
   }
 

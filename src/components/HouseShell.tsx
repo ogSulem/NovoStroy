@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Project } from '../lib/types';
 import { openingRect, wallFrames } from '../lib/geometry';
+import { wallOutlines } from '../lib/shell';
 
 const S = 0.001;
 const THICK = 48; // мм: толщина оболочки (ОСП + фасад)
@@ -23,45 +24,38 @@ export default function HouseShell({
 }) {
   const meshes = useMemo(() => {
     const { house, openings, roof } = project;
-    const H = house.wallHeight;
-    const span = roof.ridge === 'X' ? house.widthY : house.lengthX;
-    const rise = roof.enabled ? (span / 2) * Math.tan((roof.slope * Math.PI) / 180) : 0;
-    const gables = roof.enabled ? (roof.ridge === 'X' ? ['B', 'D'] : ['A', 'C']) : [];
     const out: THREE.Mesh[] = [];
 
-    for (const f of wallFrames(house)) {
+    for (const o of wallOutlines(house, roof, openings, openingRect)) {
+      const f = wallFrames(house).find((x) => x.id === o.id)!;
       const shape = new THREE.Shape();
-      shape.moveTo(0, 0);
-      shape.lineTo(f.length, 0);
-      shape.lineTo(f.length, H);
-      if (gables.includes(f.id)) {
-        shape.lineTo(f.length / 2, H + rise);
-        shape.lineTo(0, H);
-      }
+      o.points.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)));
       shape.closePath();
-
-      for (const o of openings.filter((op) => op.wall === f.id)) {
-        const r = openingRect(o, f);
-        const hole = new THREE.Path();
-        hole.moveTo(r.x, r.z);
-        hole.lineTo(r.x + r.w, r.z);
-        hole.lineTo(r.x + r.w, r.z + r.h);
-        hole.lineTo(r.x, r.z + r.h);
-        hole.closePath();
-        shape.holes.push(hole);
+      // Проёмы вырезаются прямоугольниками, уже поджатыми внутрь контура:
+      // общая вершина с контуром или с соседним проёмом рвёт триангуляцию,
+      // и стена «исчезает» — в готовом доме это выглядело дырой под кровлей.
+      for (const hole of o.holes) {
+        const path = new THREE.Path();
+        path.moveTo(hole.x, hole.y);
+        path.lineTo(hole.x + hole.w, hole.y);
+        path.lineTo(hole.x + hole.w, hole.y + hole.h);
+        path.lineTo(hole.x, hole.y + hole.h);
+        path.closePath();
+        shape.holes.push(path);
       }
 
       const geo = new THREE.ExtrudeGeometry(shape, { depth: THICK, bevelEnabled: false });
-      geo.scale(S, S, S);
 
       // оси стены: X — вдоль стены, Y — вверх, Z — нормаль к стене (outward)
       const X = new THREE.Vector3(...f.dir);
       const Y = new THREE.Vector3(0, 1, 0);
       const Z = new THREE.Vector3().crossVectors(X, Y);
       const outward = new THREE.Vector3(...f.normal).dot(Z) > 0;
+      geo.scale(S, S, S);
 
       const m = new THREE.Mesh(geo);
       m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+      // геометрия начинается в угле стены (local x = 0) — ставим её ровно в этот угол
       m.position.set(f.origin[0] * S, 0, f.origin[2] * S);
       // оболочка всегда снаружи каркаса: наружу — от плоскости, внутрь — сдвигом на толщину
       if (!outward) m.position.add(Z.clone().multiplyScalar(-THICK * S));
