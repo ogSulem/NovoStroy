@@ -39,6 +39,16 @@ for (const t of HOUSE_TEMPLATES) {
   ok(`шаблон «${t.name}»`, errs.length === 0 && tc.cost.total > 0, `${errs.length} ошибок, ${Math.round(tc.cost.total / 1000)} тыс ₽`);
 }
 
+// 4б. утеплитель не должен оставаться дороже, чем позволяет полость:
+// плита глубже лаги/стропила не увеличивает R, а деньги за неё считаются
+for (const t of HOUSE_TEMPLATES) {
+  const tp = normalizeProject(t.make());
+  const overflow =
+    (tp.insulation.enabled ? Math.max(0, tp.insulation.thickness - tp.board.width) : 0) +
+    (tp.floor.insulation ? Math.max(0, tp.floor.insulationThickness - tp.floor.joistHeight) : 0);
+  ok(`шаблон «${t.name}» — утеплитель по сечению`, overflow === 0, overflow > 0 ? `${overflow} мм лишних` : 'заполнение точное');
+}
+
 // 5. производительность
 const big = structuredClone(DEFAULT_PROJECT);
 big.house = { ...big.house, lengthX: 24000, widthY: 14000, sectionsX: 40, sectionsY: 24 };
@@ -166,6 +176,19 @@ for (const t of HOUSE_TEMPLATES) {
     clashes.length === 0,
     clashes.length ? `${clashes.length}: ${[...new Set(clashes)].slice(0, 4).join(', ')}` : `${parts.length} деталей`,
   );
+  // конёк обязан опираться на стойки фронтонов: иначе прогон висит в воздухе
+  const ridgeOK = (() => {
+    if (!tp.roof.enabled) return { ok: true, msg: 'кровля выключена' };
+    const gables: string[] = tp.roof.ridge === 'X' ? ['B', 'D'] : ['A', 'C'];
+    const rise = ((tp.roof.ridge === 'X' ? tp.house.widthY : tp.house.lengthX) / 2) * Math.tan((tp.roof.slope * Math.PI) / 180);
+    const top = tp.house.wallHeight + rise - 200;
+    const supports = tc.members.filter(
+      (m) => m.wall && gables.includes(m.wall) && m.kind === 'stud' && Math.abs(m.c[1] + m.s[1] / 2 - top) < 5,
+    );
+    return { ok: supports.length >= gables.length, msg: `${supports.length} стоек под коньком` };
+  })();
+  ok(`геометрия «${t.name}»: конёк опирается на фронтоны`, ridgeOK.ok, ridgeOK.msg);
+
   // стойки считаются по одной на позицию: нет двух стоек в одной точке
   const studs = tc.members.filter((m) => m.kind === 'stud' || m.kind === 'king' || m.kind === 'corner');
   const spots = new Set(studs.map((m) => `${Math.round(m.c[0] / 10)}:${Math.round(m.c[1] / 10)}:${Math.round(m.c[2] / 10)}`));

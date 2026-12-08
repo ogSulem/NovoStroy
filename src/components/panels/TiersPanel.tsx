@@ -48,8 +48,18 @@ export default function TiersPanel({ c }: { c: Computed }) {
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   {[
-                    { k: 'R стены', v: fmt(t.rWall, 2), bad: t.rWall < c.thermal.req.wall, hint: 'норма ' + fmt(c.thermal.req.wall, 2) },
-                    { k: 'R кровли', v: fmt(t.rRoof, 2), bad: t.rRoof < c.thermal.req.roof, hint: 'норма ' + fmt(c.thermal.req.roof, 2) },
+                    {
+                      k: 'R стены',
+                      v: fmt(t.rWall, 2),
+                      bad: project.insulation.enabled && t.rWall < c.thermal.req.wall,
+                      hint: project.insulation.enabled ? 'норма ' + fmt(c.thermal.req.wall, 2) : 'без нормы',
+                    },
+                    {
+                      k: 'R кровли',
+                      v: fmt(t.rRoof, 2),
+                      bad: project.insulation.enabled && t.rRoof < c.thermal.req.roof,
+                      hint: project.insulation.enabled ? 'норма ' + fmt(c.thermal.req.roof, 2) : 'без нормы',
+                    },
                     { k: 'Прогиб лаг', v: `${fmt(t.joistDeflection, 1)} / ${fmt(c.loads.joistLimit, 1)}`, bad: !t.ok },
                     { k: 'Стоек', v: String(t.studs), bad: false },
                   ].map((x) => (
@@ -111,7 +121,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
               ['Обшивка', (p: Project) => `${p.wallSheathing.thickness} мм`],
               ['Стропило', (p: Project) => `${p.roof.rafterThickness}×${p.roof.rafterHeight}`],
               ['Пол', (p: Project) => `${p.floor.joistThickness}×${p.floor.joistHeight}`],
-              ['Кровля', (p: Project) => (p.coating.type === 'seam' ? 'фальц' : p.coating.type === 'metal' ? 'металл' : p.coating.type === 'shingle' ? 'черепица' : 'нет')],
+              ['Кровля', (p: Project) => ({ metal: 'металл', seam: 'фальц', shingle: 'черепица', ondulin: 'ондулин', none: 'нет' }[p.coating.type as string] ?? p.coating.type)],
               ['Шаг стропил', (p: Project) => `${p.roof.spacing} мм`],
               ['Уклон', (p: Project) => `${p.roof.slope}°`],
               ['Фундамент', (p: Project) => ({ usp: 'УШП', strip: 'лента', piles: 'сваи', screw: 'винтовые', none: 'нет' }[p.foundation.type as string] ?? p.foundation.type)],

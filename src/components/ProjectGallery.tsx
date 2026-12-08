@@ -1,7 +1,7 @@
 import { Clock, Cloud, Copy, FolderOpen, Layers, Plus, Trash2, X, Search, FileJson, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { DEFAULT_PROJECT, computeProject } from '../lib/calc';
+import { DEFAULT_PROJECT } from '../lib/calc';
 import { HOUSE_TEMPLATES, templateSummary } from '../lib/templates';
 import { money } from '../lib/cut';
 
@@ -20,8 +20,6 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
   const openDemo = () => {
     const p = structuredClone(DEFAULT_PROJECT);
     p.name = `Новый проект ${saved.length + 1}`;
-    const c = computeProject(p);
-    void c;
     load(p);
     toast('Создан новый проект', 'ok');
     onClose();

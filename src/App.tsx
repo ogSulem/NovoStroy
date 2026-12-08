@@ -412,7 +412,9 @@ export default function App() {
                     setExportOpen(false);
                     try {
                       const { exportGlb } = await import('./lib/glb');
-                      (exportGlb as typeof ExportGlbFn)(project, c.members, `${project.name}.glb`);
+                      // сборка модели может занять секунду — показываем, что идёт работа
+                      await (exportGlb as typeof ExportGlbFn)(project, c.members, `${project.name}.glb`);
+                      useStore.getState().toast('3D-модель сохранена в GLB', 'ok');
                     } catch {
                       useStore.getState().toast('Не удалось собрать GLB — попробуйте на компьютере', 'warn');
                     }
@@ -423,9 +425,22 @@ export default function App() {
                   title: 'Ссылка на проект',
                   desc: 'Поделиться конфигурацией',
                   run: async () => {
+                    // весь проект целиком может не влезть в адресную строку —
+                    // тогда честно предлагаем облачную ссылку вместо битой
                     const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
-                    await navigator.clipboard.writeText(`${location.origin}${location.pathname}#p=${data}`);
-                    useStore.getState().toast('Ссылка скопирована — откройте на телефоне или отправьте заказчику', 'ok');
+                    const url = `${location.origin}${location.pathname}#p=${data}`;
+                    if (url.length > 60000) {
+                      useStore.getState().toast('Проект слишком большой для ссылки — сохраните в облаке и отправьте /share/…', 'warn');
+                      setExportOpen(false);
+                      return;
+                    }
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      useStore.getState().toast('Ссылка скопирована — откройте на телефоне или отправьте заказчику', 'ok');
+                    } catch {
+                      useStore.getState().toast('Браузер не дал доступ к буферу — скопируйте из адресной строки', 'warn');
+                      window.prompt('Ссылка на проект:', url);
+                    }
                     setExportOpen(false);
                   },
                 },

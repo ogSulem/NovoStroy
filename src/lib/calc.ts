@@ -127,7 +127,6 @@ export const DEFAULT_PROJECT: Project = {
     sheet15: 1180,
     sheet12: 890,
     insulationM2: 640,
-    roofM2: 720,
     membraneM2: 95,
     fastenersM3: 3200,
     laborM2: 4200,
@@ -135,10 +134,14 @@ export const DEFAULT_PROJECT: Project = {
     marginPct: 12,
     budget: 1500000,
     sheet18: 1450,
-    plywood12: 980,
+    sheet22: 1780,
+    deckBoardM: 1100,
+    concreteM3: 9500,
     laborRoofM2: 900,
     laborFloorM2: 650,
     foundationM: 0,
+    ridgeM: 420,
+    underlayM2: 120,
   },
   floor: {
     enabled: true,
@@ -318,7 +321,7 @@ export function normalizeProject(input: Project): Project {
   b.width = Math.round(num(b.width, base.board.width, 60, 400));
   b.spacing = Math.round(num(b.spacing, base.board.spacing, 200, 1200));
   b.stockLength = Math.round(num(b.stockLength, base.board.stockLength, 1200, 12000));
-  b.stagger = Boolean(b.stagger);
+  if (!['stack', 'flush'].includes(b.corner)) b.corner = base.board.corner;
   b.autoSpacing = Boolean(b.autoSpacing);
 
   p.roof.slope = num(p.roof.slope, base.roof.slope, 0, 55);
@@ -424,15 +427,18 @@ export function normalizeProject(input: Project): Project {
   pr.sheet15 = price(pr.sheet15, base.prices.sheet15, 100_000);
   pr.sheet12 = price(pr.sheet12, base.prices.sheet12, 100_000);
   pr.sheet18 = price(pr.sheet18, base.prices.sheet18, 100_000);
-  pr.plywood12 = price(pr.plywood12, base.prices.plywood12, 100_000);
+  pr.sheet22 = price(pr.sheet22, base.prices.sheet22, 100_000);
   pr.insulationM2 = price(pr.insulationM2, base.prices.insulationM2, 100_000);
-  pr.roofM2 = price(pr.roofM2, base.prices.roofM2, 100_000);
   pr.membraneM2 = price(pr.membraneM2, base.prices.membraneM2, 100_000);
   pr.fastenersM3 = price(pr.fastenersM3, base.prices.fastenersM3, 1_000_000);
   pr.laborM2 = price(pr.laborM2, base.prices.laborM2, 1_000_000);
   pr.laborRoofM2 = price(pr.laborRoofM2, base.prices.laborRoofM2, 1_000_000);
   pr.laborFloorM2 = price(pr.laborFloorM2, base.prices.laborFloorM2, 1_000_000);
   pr.foundationM = price(pr.foundationM, base.prices.foundationM, 1_000_000);
+  pr.ridgeM = price(pr.ridgeM, base.prices.ridgeM, 100_000);
+  pr.underlayM2 = price(pr.underlayM2, base.prices.underlayM2, 100_000);
+  pr.deckBoardM = price(pr.deckBoardM, base.prices.deckBoardM, 100_000);
+  pr.concreteM3 = price(pr.concreteM3, base.prices.concreteM3, 1_000_000);
   pr.delivery = price(pr.delivery, base.prices.delivery, 10_000_000);
   pr.budget = price(pr.budget, base.prices.budget, 1_000_000_000);
   pr.marginPct = num(pr.marginPct, base.prices.marginPct, -50, 200);
@@ -704,8 +710,8 @@ export function computeProject(input: Project): Computed {
       unit: 'м.п.',
       qty: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4),
       pieces: 0,
-      price: 420,
-      sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * 420,
+      price: p.prices.ridgeM,
+      sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * p.prices.ridgeM,
       group: 'roof',
     });
     if (p.coating.underlayment) {
@@ -717,8 +723,8 @@ export function computeProject(input: Project): Computed {
         qty: Math.ceil((rg.area / 1e6) * 1.12),
         pieces: 0,
         area: (rg.area / 1e6) * 1.12,
-        price: 120,
-        sum: Math.ceil((rg.area / 1e6) * 1.12) * 120,
+        price: p.prices.underlayM2,
+        sum: Math.ceil((rg.area / 1e6) * 1.12) * p.prices.underlayM2,
         group: 'roof',
       });
     }
@@ -726,8 +732,9 @@ export function computeProject(input: Project): Computed {
   if (p.foundation.type !== 'none') {
     const price =
       p.foundation.type === 'strip'
-        ? foundation.volumeConcrete * 9500
-        : foundation.piles * (p.foundation.type === 'usp' ? 7200 : p.foundation.type === 'screw' ? 4800 : 4200);
+        ? foundation.volumeConcrete * p.prices.concreteM3
+        : foundation.piles *
+          (p.foundation.unitPrice || (p.foundation.type === 'usp' ? 7200 : p.foundation.type === 'screw' ? 4800 : 4200));
     materials.push({
       key: 'foundation',
       label:
@@ -752,18 +759,34 @@ export function computeProject(input: Project): Computed {
   }
   if (p.floor.enabled) {
     const deckArea = floorArea;
-    if (p.floor.deck !== 'none') {
-      const deckQty = Math.ceil((deckArea * 1.1) / ((1250 * 2500) / 1e6));
+    if (p.floor.deck === 'board') {
+      // доску пола считаем в м²: шпунт продают площадью, а не «листами 1250×2500»
+      const qty = Math.ceil(deckArea * 1.1);
       materials.push({
         key: 'deck',
-        label: p.floor.deck === 'board' ? 'Шпунтованная доска пола' : `OSB ${p.floor.deck === 'osb22' ? 22 : 18} мм на пол`,
-        size: p.floor.deck === 'board' ? 'половая доска' : 'лист 1250×2500',
+        label: 'Шпунтованная доска пола',
+        size: 'доска 28 мм, запас 10%',
+        unit: 'м²',
+        qty,
+        pieces: 0,
+        area: deckArea * 1.1,
+        price: p.prices.deckBoardM,
+        sum: qty * p.prices.deckBoardM,
+        group: 'sheet',
+      });
+    } else if (p.floor.deck !== 'none') {
+      const deckQty = Math.ceil((deckArea * 1.1) / ((1250 * 2500) / 1e6));
+      const price = p.floor.deck === 'osb22' ? p.prices.sheet22 : p.prices.sheet18;
+      materials.push({
+        key: 'deck',
+        label: `OSB ${p.floor.deck === 'osb22' ? 22 : 18} мм на пол`,
+        size: 'лист 1250×2500',
         unit: 'лист',
         qty: deckQty,
         pieces: deckQty,
         area: deckQty * ((1250 * 2500) / 1e6),
-        price: p.floor.deck === 'board' ? 1100 : p.prices.sheet18,
-        sum: deckQty * (p.floor.deck === 'board' ? 1100 : p.prices.sheet18),
+        price,
+        sum: deckQty * price,
         group: 'sheet',
       });
     }
@@ -801,8 +824,14 @@ export function computeProject(input: Project): Computed {
   const roofCost = materials.filter((m) => m.group === 'roof').reduce((s, m) => s + m.sum, 0);
   const consCost = materials.filter((m) => m.group === 'consumables').reduce((s, m) => s + m.sum, 0);
   const foundCost = materials.filter((m) => m.group === 'foundation').reduce((s, m) => s + m.sum, 0);
+  const foundationLabor =
+    p.prices.foundationM > 0 && p.foundation.type !== 'none'
+      ? (p.foundation.type === 'strip' ? foundation.length / 1000 : (p.house.lengthX + p.house.widthY) * 2 / 1000) *
+        p.prices.foundationM
+      : 0;
   const labor =
     floorArea * p.prices.laborM2 +
+    foundationLabor +
     (p.roof.enabled ? (rg.area / 1e6) * p.prices.laborRoofM2 : 0) +
     (p.floor.enabled ? floorArea * p.prices.laborFloorM2 : 0);
   const subtotal =

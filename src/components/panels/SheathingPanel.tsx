@@ -138,7 +138,8 @@ export function SheathingCard({
         </Card>
       )}
 
-      {!inner && (
+      {/* утеплитель — это раздел «Утепление и отделка», а не «Обшивка фасада» */}
+      {inner && (
         <Card title="Утепление и мембрана" icon={<Wind size={15} />}>
           <Toggle
             label="Утеплитель в стены"

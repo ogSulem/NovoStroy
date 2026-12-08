@@ -144,8 +144,6 @@ export interface PriceConfig {
   sheet12: number;
   /** ₽ за м² утеплителя */
   insulationM2: number;
-  /** ₽ за м² кровельного покрытия */
-  roofM2: number;
   /** ₽ за м² мембраны */
   membraneM2: number;
   /** ₽ за м³ на крепёж */
@@ -157,12 +155,20 @@ export interface PriceConfig {
   budget: number;
   /** цена за лист OSB 18 мм */
   sheet18: number;
-  /** цена за лист фанеры 12 мм */
-  plywood12: number;
-  /** цена за м³ утеплителя? нет — за м² при толщине 150 */
+  /** цена за лист OSB 22 мм */
+  sheet22: number;
+  /** ₽ за м² кровельных работ */
   laborRoofM2: number;
   laborFloorM2: number;
   foundationM: number;
+  /** ₽ за м погонный коньковых и торцевых планок */
+  ridgeM: number;
+  /** ₽ за м² подкладочного ковра / гидроизоляции под кровлей */
+  underlayM2: number;
+  /** ₽ за м² шпунтованной доски пола */
+  deckBoardM: number;
+  /** ₽ за м³ бетона ленточного фундамента (с арматурой и опалубкой) */
+  concreteM3: number;
 }
 
 export interface Project {

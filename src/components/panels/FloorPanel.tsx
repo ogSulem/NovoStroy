@@ -56,10 +56,11 @@ export default function FloorPanel({ c }: { c: Computed }) {
             unit={fo.type === 'strip' ? 'м' : 'шт'}
             tone="accent"
           />
+          {/* «шаг» уже есть полем выше — здесь вторая цифра должна давать новое */}
           <Stat
-            label={fo.type === 'strip' ? 'Бетон' : 'Шаг'}
-            value={fo.type === 'strip' ? fmt(c.foundationInfo.volumeConcrete, 2) : String(fo.pileSpacing)}
-            unit={fo.type === 'strip' ? 'м³' : 'мм'}
+            label={fo.type === 'strip' ? 'Бетон' : 'Свая держит'}
+            value={fo.type === 'strip' ? fmt(c.foundationInfo.volumeConcrete, 2) : fmt(c.loads.pile.allow, 0)}
+            unit={fo.type === 'strip' ? 'м³' : 'кН'}
             tone="muted"
           />
         </div>
@@ -96,7 +97,14 @@ export default function FloorPanel({ c }: { c: Computed }) {
             hint="Плитный утеплитель между лагами + пароизоляция"
           />
           {f.insulation && (
-            <NumField label="Толщина утепления, мм" value={f.insulationThickness} min={50} max={300} step={10} onNum={(v) => setProject((p) => void (p.floor.insulationThickness = v))} />
+            <>
+              <NumField label="Толщина утепления, мм" value={f.insulationThickness} min={50} max={300} step={10} onNum={(v) => setProject((p) => void (p.floor.insulationThickness = v))} />
+              {f.insulationThickness > f.joistHeight && (
+                <p className="text-[11px] leading-snug" style={{ color: 'var(--warn)' }}>
+                  Плита толще лаги {f.joistHeight} мм: запас сверх сечения не работает — R пола не вырастет.
+                </p>
+              )}
+            </>
           )}
           <div className="grid grid-cols-2 gap-2">
             <Stat label="Площадь пола" value={fmt(c.totals.floorArea, 1)} unit="м²" tone="muted" />
@@ -114,7 +122,29 @@ export default function FloorPanel({ c }: { c: Computed }) {
 
       <Card title="Цены основания" icon={<Ruler size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
-          <NumField label="Свая, ₽" value={fo.unitPrice || 4200} min={0} max={50000} step={100} onNum={(v) => setProject((p) => void (p.foundation.unitPrice = v))} hint="Ж/б 108 мм с монтажом" />
+          {fo.type === 'strip' ? (
+            <NumField
+              label="Бетон, ₽/м³"
+              value={project.prices.concreteM3}
+              min={0}
+              max={100000}
+              step={250}
+              onNum={(v) => setProject((p) => void (p.prices.concreteM3 = v))}
+              hint="с арматурой и опалубкой"
+            />
+          ) : fo.type === 'none' ? (
+            <span />
+          ) : (
+            <NumField
+              label="Свая, ₽"
+              value={fo.unitPrice || (fo.type === 'usp' ? 7200 : fo.type === 'screw' ? 4800 : 4200)}
+              min={0}
+              max={50000}
+              step={100}
+              onNum={(v) => setProject((p) => void (p.foundation.unitPrice = v))}
+              hint="0 — цена по типу фундамента"
+            />
+          )}
           <NumField label="Работы по полу, ₽/м²" value={project.prices.laborFloorM2} min={0} max={5000} step={50} onNum={(v) => setProject((p) => void (p.prices.laborFloorM2 = v))} />
         </div>
       </Card>

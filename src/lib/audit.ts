@@ -67,6 +67,27 @@ export function audit(p: Project, c: Computed): Issue[] {
     }
   }
 
+  // утеплитель кровли против стропила: между плитой и обшивкой нужен вентзазор
+  if (p.insulation.enabled && p.roof.enabled && p.insulation.roofThickness > p.roof.rafterHeight - 20) {
+    out.push({
+      level: 'warn',
+      title: 'Утеплитель кровли не оставляет вентзазор',
+      detail: `Плита ${p.insulation.roofThickness} мм в стропиле ${p.roof.rafterHeight} мм: на вентзазор остаётся ${p.roof.rafterHeight - p.insulation.roofThickness} мм при нужных 20 мм — настил будет намокать изнутри.`,
+      fix: `Поставьте ${Math.max(50, p.roof.rafterHeight - 20)} мм утеплителя или поднимите стропило до ${p.insulation.roofThickness + 20} мм.`,
+    });
+  }
+
+  // утеплитель пола против лаги: та же логика, что для стены — плита не должна
+  // быть толще полости, иначе низ лаги промёрзнет и R не вырастет
+  if (p.insulation.enabled && p.floor.enabled && p.floor.insulation && p.floor.insulationThickness > p.floor.joistHeight) {
+    out.push({
+      level: 'warn',
+      title: 'Утеплитель пола толще лаги',
+      detail: `Плита ${p.floor.insulationThickness} мм в лаге ${p.floor.joistHeight} мм: запас сверх сечения не работает, R пола не растёт.`,
+      fix: `Поставьте ${p.floor.joistHeight} мм или поднимите лагу — расчёт R пола сразу покажет эффект.`,
+    });
+  }
+
   // openings checks
   for (const o of p.openings) {
     const f = c.frames.find((x) => x.id === o.wall);
@@ -183,15 +204,13 @@ export function audit(p: Project, c: Computed): Issue[] {
     // считать надо именно сращиваемые детали (они уже нарезаны на сегменты),
     // иначе в тексте выходило «0 дет. длиннее 6000 мм» — цифра, которая пугает
     // и противоречит сама себе
-    const longOnes = c.cuts.reduce(
-      (s, g) => s + (g.spliced ?? []).reduce((x, o) => x + o.count, 0),
-      0,
-    );
+    const splicedParts = c.cuts.flatMap((g) => g.spliced ?? []);
+    const longOnes = splicedParts.reduce((x, o) => x + o.count, 0);
     out.push({
-      level: 'warn',
-      title: 'Есть длинномеры — нужно сращивание',
-      detail: `${longOnes} ${plural(longOnes, 'деталь', 'детали', 'деталей')} длиннее ${maxStock} мм (самая длинная — ${Math.round(maxPiece)} мм): обвязка и прогон идут составными по стойкам.`,
-      fix: 'Это норма для длинных стен: стык ставьте над стойкой, добавляйте накладки 600–1000 мм.',
+      level: 'info',
+      title: 'Длинномеры составные — стыки уже в раскрое',
+      detail: `${longOnes} ${plural(longOnes, 'деталь', 'детали', 'деталей')} длиннее ${maxStock} мм (самая длинная — ${Math.round(maxPiece)} мм) ${longOnes === 1 ? 'нарезана' : 'нарезаны'} на сегменты до ${maxStock} мм со стыком над стойкой.`,
+      fix: 'Стык усиливайте накладкой 600–1000 мм — в спецификации такие детали помечены «(стык 1/2)».',
     });
   }
 
@@ -350,11 +369,20 @@ export function audit(p: Project, c: Computed): Issue[] {
         fix: 'Поднимите сечение стропила на ступень или уменьшите шаг до 600 мм.',
       });
     } else if (util < 0.55) {
+      // сечение ниже утеплителя даст мостик холода — советуем только безопасный шаг
+      const minByInsulation = p.insulation.enabled && p.roof.enabled ? p.insulation.roofThickness : 0;
+      const lower = Math.max(minByInsulation, Math.min(p.roof.rafterHeight - 40, 200));
       out.push({
         level: 'info',
         title: 'Стропила с большим запасом',
-        detail: `Загрузка всего ${Math.round(util * 100)}% — сечение можно уменьшить и сэкономить на пиломатериале.`,
-        fix: `Попробуйте ${p.roof.rafterThickness}×${Math.max(100, p.roof.rafterHeight - 40)} мм: пересчёт мгновенный.`,
+        detail:
+          lower < p.roof.rafterHeight
+            ? `Загрузка всего ${Math.round(util * 100)}% — сечение можно уменьшить и сэкономить на пиломатериале.`
+            : `Загрузка всего ${Math.round(util * 100)}%, но сечение уже минимально допустимое: ниже ${p.roof.rafterHeight} мм не влезет утеплитель кровли ${p.insulation.roofThickness} мм.`,
+        fix:
+          lower < p.roof.rafterHeight
+            ? `Попробуйте ${p.roof.rafterThickness}×${lower} мм: пересчёт мгновенный.`
+            : 'Экономию ищите в шаге стропил и толщине обшивки, а не в высоте сечения — она задана утеплителем.',
       });
     }
   }

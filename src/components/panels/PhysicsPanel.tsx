@@ -122,17 +122,30 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             { label: 'Кровля', r: T.rRoof, req: T.req.roof },
             { label: 'Пол', r: T.rFloor, req: T.req.floor },
           ].map((row) => {
+            // Неотапливаемое строение (гараж, навес) по СП 50.13330 не нормируется:
+            // красная «двойка» у неутеплённой стены пугала и была неправдой
             const ok = row.r >= row.req;
+            const normed = project.insulation.enabled;
             return (
               <div key={row.label}>
                 <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px]">
                   <span className="font-bold">{row.label}</span>
-                  <span className="tnum flex items-center gap-1.5 font-extrabold" style={{ color: ok ? 'var(--good)' : 'var(--bad)' }}>
-                    R = {fmt(row.r, 2)} <span style={{ color: 'var(--text-mute)', fontWeight: 600 }}>/ {fmt(row.req, 2)}</span>
-                    {ok ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                  <span
+                    className="tnum flex items-center gap-1.5 font-extrabold"
+                    style={{ color: !normed ? 'var(--text-dim)' : ok ? 'var(--good)' : 'var(--bad)' }}
+                  >
+                    R = {fmt(row.r, 2)}
+                    <span style={{ color: 'var(--text-mute)', fontWeight: 600 }}>
+                      {normed ? `/ ${fmt(row.req, 2)}` : '· без нормы'}
+                    </span>
+                    {normed && (ok ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />)}
                   </span>
                 </div>
-                <Ratio value={row.r} limit={row.req} />
+                {normed ? (
+                  <Ratio value={row.r} limit={row.req} />
+                ) : (
+                  <div className="h-2 rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 14%, transparent)' }} />
+                )}
               </div>
             );
           })}
@@ -153,11 +166,18 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
           <Stat label="ГСОП" value={fmt(T.gsop, 0)} unit="°С·сут" tone="muted" />
           <Stat label="Однородность" value={fmt(T.homogeneity, 2)} tone="muted" />
         </div>
-        {T.rWall < T.req.wall && (
-          <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--warn) 12%, transparent)', color: 'var(--warn)' }}>
-            Стена холоднее норматива для этого региона. R растёт почти линейно по толщине полости каркаса: +50 мм утеплителя
-            дают примерно +1,3 м²·°С/Вт.
+        {!project.insulation.enabled ? (
+          <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
+            Утеплитель выключен — здание считается неотапливаемым, требования к теплозащите не применяются. Включите
+            утепление в разделе «Утепление и отделка», чтобы получить проверку по СП 50.13330.
           </p>
+        ) : (
+          T.rWall < T.req.wall && (
+            <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--warn) 12%, transparent)', color: 'var(--warn)' }}>
+              Стена холоднее норматива для этого региона. R растёт почти линейно по толщине полости каркаса: +50 мм
+              утеплителя дают примерно +1,3 м²·°С/Вт.
+            </p>
+          )
         )}
       </Card>
 

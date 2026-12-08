@@ -67,6 +67,7 @@ export default function RoofPanel({ c }: { c: Computed }) {
               min={50}
               max={Math.max(50, r.rafterHeight - 20)}
               step={10}
+              hint="20 мм остаётся на вентзазор под обшивкой"
               onNum={(v) => setProject((p) => void (p.insulation.roofThickness = v))}
             />
             <div className="flex items-end pb-0.5">

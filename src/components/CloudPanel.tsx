@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { useStore } from '../store';
 import { cloud, cloudAvailable, type CloudProject, type Snapshot } from '../lib/cloud';
-import { computeProject } from '../lib/calc';
 import { money } from '../lib/cut';
 
 type Tab = 'projects' | 'team' | 'history';
@@ -358,9 +357,7 @@ export default function CloudPanel({
                     <button
                       className="btn btn-sm"
                       onClick={() => {
-                        const c = computeProject(project);
                         void navigator.clipboard?.writeText(JSON.stringify({ app: 'NovoStroy', project }, null, 2));
-                        void c;
                         toast('JSON проекта в буфере', 'ok');
                       }}
                     >
