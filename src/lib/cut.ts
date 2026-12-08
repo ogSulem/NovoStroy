@@ -78,10 +78,13 @@ function packMulti(
   pieces: PieceReq[],
   stocks: number[],
   kerf = 4,
-  prices?: Record<number, number>,
+  section?: Section,
+  priceM3 = 0,
 ): { boards: Board[]; overlong: { len: number; role: string; count: number }[] } {
   const sorted = [...stocks].sort((a, b) => a - b);
-  const priceOf = (l: number) => prices?.[l] ?? l;
+  // цена доски пропорциональна её длине: «дешевле за метр» — то же самое, что короче
+  const priceOf = (l: number) =>
+    section && priceM3 > 0 ? (l * section.thickness * section.width * priceM3) / 1e9 : l;
   const overlongMap = new Map<number, { len: number; role: string; count: number }>();
   const work = pieces
     .filter((p) => {
@@ -178,18 +181,18 @@ function spliceOverlong(
 }
 
 /**
- * Цена одной доски. `prices` — стоимость доски по её длине (её считает calc из
- * цены за м³); если её нет, падаем на погонные метры, чтобы группы всегда были
- * в одних и тех же деньгах.
+ * Цена одной доски: объём × цена за м³. Сечение — своё у группы (стропило 60×220
+ * стоит не как стойка 60×160), поэтому цена не может считаться по сечению каркаса.
  */
-function boardPrice(stock: number, section: Section, prices?: Record<number, number>) {
-  return prices?.[stock] ?? (stock * section.thickness * section.width) / 1e9;
+function boardPrice(stock: number, section: Section, priceM3: number) {
+  return (stock * section.thickness * section.width * priceM3) / 1e9;
 }
 
 export function cutGroups(
   pieces: PieceReq[],
   stock: number | number[],
-  prices?: Record<number, number>,
+  /** цена пиломатериала за м³ — доска считается по своему сечению и длине */
+  lumberPriceM3 = 0,
   step = 50,
 ): CutGroup[] {
   const stocks = Array.isArray(stock) ? stock : [stock];
@@ -213,10 +216,10 @@ export function cutGroups(
     if (stocks.length > 1) {
       const maxStock = Math.max(...stocks);
       stockLen = longest > maxStock ? Math.max(maxStock, longest) : maxStock;
-      const { boards, overlong } = packMulti(list, stocks, 4, prices);
+      const { boards, overlong } = packMulti(list, stocks, 4, section, lumberPriceM3);
       const placedLength = boards.reduce((s, b) => s + b.cuts.reduce((x, c) => x + c.len, 0), 0);
       const cap = boards.reduce((s, b) => s + b.stock, 0);
-      const cost = boards.reduce((s, b) => s + boardPrice(b.stock, section, prices), 0);
+      const cost = boards.reduce((s, b) => s + boardPrice(b.stock, section, lumberPriceM3), 0);
       out.push({
         key,
         section,
@@ -246,7 +249,7 @@ export function cutGroups(
       totalLength,
       volume: (totalLength * section.thickness * section.width) / 1e9,
       wastePct: usedBoardLen ? ((usedBoardLen - totalLength) / usedBoardLen) * 100 : 0,
-      cost: boards.reduce((s, b) => s + boardPrice(b.stock, section, prices), 0),
+      cost: boards.reduce((s, b) => s + boardPrice(b.stock, section, lumberPriceM3), 0),
       overlong,
       spliced: groupSpliced.get(key) ?? [],
     });

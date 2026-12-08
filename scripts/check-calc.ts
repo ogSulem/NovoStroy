@@ -1,7 +1,8 @@
-import { DEFAULT_PROJECT, computeProject, normalizeProject } from '../src/lib/calc';
+import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } from '../src/lib/calc';
 import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
+import type { Project } from '../src/lib/types';
 
 /**
  * Инженерные проверки расчёта: смета сходится, шаблоны без ошибок аудита,
@@ -252,6 +253,54 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   // все цены листов — из поставляемого ряда, значит толщина после нормализации в нём
   const thick = [p2.wallSheathing.thickness, p2.innerSheathing.thickness];
   ok(`«${tpl.name}»: толщина обшивки из ряда 9/12/15/18/22`, thick.every((v) => [9, 12, 15, 18, 22].includes(v)), thick.join(' / '));
+}
+
+// 14. устаревшие ключи старых проектов не должны переезжать в новую схему
+{
+  const oldProject: any = {
+    schema: 3,
+    board: { thickness: 50, width: 150, spacing: 625, autoSpacing: true, stockLength: 6000, topStrapping: 1, corner: 'stack' },
+    roof: { enabled: true, sheathing: true, slope: 30 },
+  };
+  const migrated = normalizeProject(structuredClone(oldProject));
+  ok('схема обновлена до актуальной', migrated.schema === SCHEMA_VERSION, String(migrated.schema));
+  ok('устаревшая длина доски вычищена', !('stockLength' in migrated.board));
+  ok('устаревший флаг обрешётки вычищен', !('sheathing' in migrated.roof));
+  ok('после чистки проект считается без ошибок', audit(migrated, computeProject(migrated)).filter((i) => i.level === 'error').length === 0);
+}
+
+// 15. раскрой: доски не переполнены, детали размещены все, цена группы по её сечению
+{
+  const cases: [string, Project][] = [
+    ...HOUSE_TEMPLATES.map((t) => [t.name, normalizeProject(t.make())] as [string, Project]),
+    ['склад 3/4/6 м', normalizeProject({ ...structuredClone(DEFAULT_PROJECT), stockLengths: [3000, 4000, 6000] })],
+    ['один склад 3 м', normalizeProject({ ...structuredClone(DEFAULT_PROJECT), stockLengths: [3000] })],
+    ['ручной шаг 400', normalizeProject({ ...structuredClone(DEFAULT_PROJECT), board: { ...DEFAULT_PROJECT.board, autoSpacing: false, spacing: 400 } })],
+  ];
+  for (const [name, cp] of cases) {
+    const cc = computeProject(cp);
+    const kerf = 4;
+    const over = cc.cuts.filter((g) =>
+      g.boards.some(
+        (b) => b.cuts.reduce((s2, x) => s2 + x.len, 0) + Math.max(0, b.cuts.length - 1) * kerf > b.stock + 0.001,
+      ),
+    );
+    ok(`раскрой «${name}»: доски не переполнены`, over.length === 0, over.map((g) => g.key).join(', '));
+    const placed = cc.cuts.reduce((s2, g) => s2 + g.boards.reduce((x, b) => x + b.cuts.length, 0), 0);
+    const expected = cc.members
+      .filter((m) => m.lumber)
+      .reduce((s2, m) => s2 + Math.max(1, Math.ceil(m.lumber!.length / Math.max(...cp.stockLengths))), 0);
+    ok(`раскрой «${name}»: все детали размещены`, placed === expected, `${placed} / ${expected}`);
+    // цена группы = объём её досок × цена за м³: считалась по сечению каркаса, а не группы
+    const costOk = cc.cuts.every((g) => {
+      const expect = g.boards.reduce((s2, b) => s2 + (b.stock * g.section.thickness * g.section.width) / 1e9, 0) * cp.prices.lumberM3;
+      return Math.abs(expect - g.cost) < 1;
+    });
+    ok(`раскрой «${name}»: цена групп по своему сечению`, costOk);
+    const groupSum = cc.cuts.reduce((s2, g) => s2 + g.cost, 0);
+    const matSum = cc.materials.filter((m) => m.group === 'lumber').reduce((s2, m) => s2 + m.sum, 0);
+    ok(`раскрой «${name}»: группы сходятся со спецификацией`, Math.abs(groupSum - matSum) < 1, `${Math.round(groupSum)} / ${Math.round(matSum)}`);
+  }
 }
 
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись

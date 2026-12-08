@@ -41,9 +41,7 @@ interface State {
   project: Project;
   theme: Theme;
   tab: TabId;
-  selectedWall: string | null;
   selectedOpening: string | null;
-  selectedMember: string | null;
   showLabels: boolean;
   showDimensions: boolean;
   history: { past: Project[]; future: Project[] };
@@ -100,9 +98,7 @@ export const useStore = create<State>()(
       project: DEFAULT_PROJECT,
       theme: 'dark',
       tab: 'house',
-      selectedWall: null,
       selectedOpening: null,
-      selectedMember: null,
       showLabels: true,
       showDimensions: true,
       history: { past: [], future: [] },
@@ -372,7 +368,10 @@ export const useStore = create<State>()(
     }),
     {
       name: 'novostroy-v1',
-      version: 3,
+      // 4: из состояния убраны неиспользуемые selectedWall/selectedMember,
+      // из проекта — board.stockLength и roof.sheathing (устаревшие ключи
+      // в хранилище больше не нужны)
+      version: 4,
       // страховка от повреждённого хранилища: проект всегда есть, история и списки — массивы
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;

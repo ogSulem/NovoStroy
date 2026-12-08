@@ -297,7 +297,9 @@ export function audit(p: Project, c: Computed): Issue[] {
         level: 'error',
         title: 'Кровля не дотягивает до норматива по теплу',
         detail: `R = ${c.thermal.rRoof.toFixed(2)} против ${c.thermal.req.roof} для ${p.thermal.region} (СП 50.13330, табл. 3): тёплый воздух уходит через скат, на подшивке выпадает конденсат.`,
-        fix: `Заполните стропило целиком: ${p.roof.rafterHeight} мм сечения дают R ≈ ${(p.roof.rafterHeight / 1000 / p.thermal.lambda).toFixed(1)} — этого хватает для нормы.`,
+        // R считаем так же, как в расчёте: толщина утеплителя в полости, а не всё
+      // сечение стропила (20 мм уходят на вентзазор), плюс норма для региона
+      fix: `Заполните полость стропила: ${p.insulation.roofThickness} мм утеплителя дают R ≈ ${(p.insulation.roofThickness / 1000 / p.thermal.lambda).toFixed(1)} при норме ${c.thermal.req.roof} для ${p.thermal.region}.`,
       });
     } else {
       out.push({

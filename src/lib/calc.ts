@@ -276,7 +276,7 @@ export interface Computed {
  * so the app never breaks on a partial config.
  */
 /** Актуальная версия формата проекта. Старые файлы доводит normalizeProject(). */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export function normalizeProject(input: Project): Project {
   const base = DEFAULT_PROJECT;
@@ -292,6 +292,10 @@ export function normalizeProject(input: Project): Project {
   for (const key of ['prices', 'floor', 'foundation', 'thermal', 'loads', 'coating', 'branding', 'house', 'board', 'roof', 'insulation', 'wallSheathing', 'innerSheathing'] as const) {
     p[key] = { ...(base as any)[key], ...(p[key] && typeof p[key] === 'object' ? p[key] : {}) };
   }
+  // устаревшие ключи старых проектов и ссылки выкидываем: в схеме 4 их нет,
+  // иначе они тянулись бы через все сохранения и сбивали сравнение проектов
+  delete p.board.stockLength;
+  delete p.roof.sheathing;
   if (!Array.isArray(p.openings)) p.openings = structuredClone(base.openings);
   if (!Array.isArray(p.stockLengths) || !p.stockLengths.length) p.stockLengths = structuredClone(base.stockLengths);
   p.schema = SCHEMA_VERSION;
@@ -511,9 +515,8 @@ export function computeProject(input: Project): Computed {
     });
   }
   const stocks = p.stockLengths;
-  const pricePerLength: Record<number, number> = {};
-  for (const l of stocks) pricePerLength[l] = (l * p.board.thickness * p.board.width * p.prices.lumberM3) / 1e9;
-  const cuts = cutGroups(reqs, stocks, pricePerLength, p.board.spacing);
+  // цена за м³: стоимость доски считается по сечению её группы (стойка, стропило, конёк…)
+  const cuts = cutGroups(reqs, stocks, p.prices.lumberM3, p.board.spacing);
 
   // ---- sheathing panels
   const sheetMaterials: SheetMaterial[] = [];
