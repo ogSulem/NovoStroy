@@ -143,3 +143,26 @@ ok('Якутск: норма выше петербургской', cc.thermal.re
 
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);
+
+// 11. подписи 3D: размерные линии снаружи свеса, координаты — в метрах, а не в мм
+import { axisAnchors, dimensionAnchors, roofRise } from '../src/lib/shell';
+for (const t of HOUSE_TEMPLATES) {
+  const hp = normalizeProject(t.make());
+  const dims = dimensionAnchors(hp.house, hp.roof);
+  const halfL = hp.house.lengthX * 0.001 / 2;
+  const halfW = hp.house.widthY * 0.001 / 2;
+  const eave = hp.roof.eaveOverhang * 0.001;
+  const metersOk =
+    Math.abs(dims.length.z) < 100 &&
+    Math.abs(dims.width.x) < 100 &&
+    Math.abs(dims.height.x) < 100 &&
+    Math.abs(dims.height.z) < 100;
+  ok(`3D «${t.name}»: размеры в метрах`, metersOk, `z ${dims.length.z.toFixed(2)} · x ${dims.width.x.toFixed(2)}`);
+  ok(`3D «${t.name}»: линия длины за свесом`, dims.length.z > halfW + eave * 0.6, `${dims.length.z.toFixed(2)} > ${(halfW + eave * 0.6).toFixed(2)}`);
+  ok(`3D «${t.name}»: линия ширины за свесом`, dims.width.x > halfL, `${dims.width.x.toFixed(2)} > ${halfL.toFixed(2)}`);
+  ok(`3D «${t.name}»: линия высоты перед фасадом`, dims.height.z > halfW, `${dims.height.z.toFixed(2)} > ${halfW.toFixed(2)}`);
+  const axes = axisAnchors(hp.house);
+  ok(`3D «${t.name}»: четыре оси по углам`, axes.length === 4 && axes.every((a) => Math.abs(a.pos[0]) < 100 && Math.abs(a.pos[2]) < 100));
+  const rise = roofRise(hp.house, hp.roof);
+  ok(`3D «${t.name}»: высота конька конечна`, Number.isFinite(rise) && rise >= 0, `${Math.round(rise)} мм`);
+}

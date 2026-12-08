@@ -11,6 +11,7 @@ import {
 import * as THREE from 'three';
 import type { Member, Project, WallId } from '../lib/types';
 import { roofGeometry } from '../lib/geometry';
+import { axisAnchors, dimensionAnchors } from '../lib/shell';
 import HouseShell from './HouseShell';
 
 const S = 0.001; // mm -> m
@@ -77,35 +78,35 @@ function FitCamera({ radius, center, onDistance }: { radius: number; center: [nu
 /** Материалы создаём один раз: 300 деталей — это 300 мешей, а не 900 материалов. */
 // фундамент — бетон: нейтральный серый, а не фиолетовый
 const MAT = {
-  lumberA: new THREE.MeshStandardMaterial({ color: '#c8a97e', roughness: 0.82, metalness: 0.04 }),
-  lumberB: new THREE.MeshStandardMaterial({ color: '#bda076', roughness: 0.82, metalness: 0.04 }),
-  roofFrame: new THREE.MeshStandardMaterial({ color: '#b39670', roughness: 0.82, metalness: 0.04 }),
-  // остекление: лёгкая голубая дымка, а не яркая фиолетовая плита
-  deck: new THREE.MeshStandardMaterial({ color: '#cfc4b4', roughness: 0.92, metalness: 0.02 }),
+  // сосна: тёплый, но не «оранжевый» тон — читается и на светлом, и на тёмном фоне
+  lumberA: new THREE.MeshStandardMaterial({ color: '#c9a97c', roughness: 0.86, metalness: 0.02 }),
+  lumberB: new THREE.MeshStandardMaterial({ color: '#bd9d72', roughness: 0.86, metalness: 0.02 }),
+  roofFrame: new THREE.MeshStandardMaterial({ color: '#b99a70', roughness: 0.86, metalness: 0.02 }),
+  deck: new THREE.MeshStandardMaterial({ color: '#cfc2ad', roughness: 0.92, metalness: 0.02 }),
+  // остекление: голубая дымка с отражением, но без «пластиковой плёнки»
   glass: new THREE.MeshPhysicalMaterial({
-    color: '#9fc4ff',
+    color: '#8fb4e8',
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.5,
     roughness: 0.06,
-    metalness: 0.2,
-    transmission: 0.6,
-    thickness: 0.3,
+    metalness: 0.1,
     side: THREE.DoubleSide,
   }),
+  // кровля: металл с характерным блеском; тёмная тема — графит, светлая — цинк
   roofDark: new THREE.MeshStandardMaterial({
-    color: '#3d3168',
-    roughness: 0.55,
-    metalness: 0.25,
+    color: '#6f6c7e',
+    roughness: 0.34,
+    metalness: 0.55,
     side: THREE.DoubleSide,
   }),
   roofLight: new THREE.MeshStandardMaterial({
-    color: '#a78bfa',
-    roughness: 0.55,
-    metalness: 0.25,
+    color: '#9aa1b2',
+    roughness: 0.36,
+    metalness: 0.5,
     side: THREE.DoubleSide,
   }),
-  foundation: new THREE.MeshStandardMaterial({ color: '#b3aeb8', roughness: 0.95, metalness: 0.02 }),
-  foundationDark: new THREE.MeshStandardMaterial({ color: '#39363d', roughness: 0.95, metalness: 0.02 }),
+  foundation: new THREE.MeshStandardMaterial({ color: '#a9a6ae', roughness: 0.95, metalness: 0.02 }),
+  foundationDark: new THREE.MeshStandardMaterial({ color: '#4a4752', roughness: 0.95, metalness: 0.02 }),
 };
 
 function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
@@ -149,7 +150,16 @@ function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
   );
 }
 
-export function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) {
+export function RoofSlab({
+  p,
+  theme,
+  ghost = false,
+}: {
+  p: Project;
+  theme: 'dark' | 'light';
+  /** полупрозрачная кровля: стропильная система должна читаться сквозь скат */
+  ghost?: boolean;
+}) {
   const rg = roofGeometry(p.house, p.board, p.roof);
   const slope = (p.roof.slope * Math.PI) / 180;
   // половина длины скатa по горизонтали — от конька до края свеса
@@ -170,20 +180,25 @@ export function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) 
   // горизонтальной оси наклоняет его ровно по геометрии крыши
   const flap = (side: 1 | -1) => (
     <group key={side} position={[0, yMid, (side * runOut) / 2]} rotation={[side * slope, 0, 0]}>
-      {/* верхнее покрытие */}
-      <mesh position={[0, 0.012, 0]} castShadow receiveShadow>
+      {/* лист кровли: сверху металл, снизу — матовый подшивочный слой */}
+      <mesh position={[0, 0.012, 0]} castShadow={!ghost} receiveShadow>
         <boxGeometry args={[rg.ridgeLen * S, 0.024, rg.rafterLen * S]} />
         <meshStandardMaterial
-          color={isDark ? '#4a4658' : '#8d8798'}
-          roughness={0.62}
-          metalness={0.18}
+          color={isDark ? '#6f6c7e' : '#9aa1b2'}
+          roughness={0.34}
+          metalness={0.55}
+          side={THREE.DoubleSide}
+          transparent={ghost}
+          opacity={ghost ? 0.22 : 1}
+          depthWrite={!ghost}
         />
       </mesh>
-      {/* подшивка снизу: тёмная, чтобы сквозь свес не «светилась» яркая изнанка */}
-      <mesh position={[0, -0.012, 0]} receiveShadow>
-        <boxGeometry args={[rg.ridgeLen * S, 0.02, rg.rafterLen * S]} />
-        <meshStandardMaterial color={isDark ? '#2a2733' : '#bdb7c9'} roughness={0.95} />
-      </mesh>
+      {!ghost && (
+        <mesh position={[0, -0.012, 0]} receiveShadow>
+          <boxGeometry args={[rg.ridgeLen * S, 0.02, rg.rafterLen * S]} />
+          <meshStandardMaterial color={isDark ? '#2a2833' : '#b3aec4'} roughness={0.95} metalness={0.02} />
+        </mesh>
+      )}
     </group>
   );
 
@@ -191,7 +206,7 @@ export function RoofSlab({ p, theme }: { p: Project; theme: 'dark' | 'light' }) 
   const cap = (
     <mesh position={[0, (rg.topOfWall + rg.rise) * S + 0.02, 0]} castShadow>
       <boxGeometry args={[rg.ridgeLen * S, 0.07, 0.36]} />
-      <meshStandardMaterial color={isDark ? '#5b5768' : '#767082'} roughness={0.5} metalness={0.3} />
+      <meshStandardMaterial color={isDark ? '#4b4956' : '#6f7280'} roughness={0.45} metalness={0.4} />
     </mesh>
   );
 
@@ -239,25 +254,42 @@ function Outlines({ members, color }: { members: Member[]; color: string }) {
   );
 }
 
-function Label({ position, text, tone = 'violet' }: { position: [number, number, number]; text: string; tone?: string }) {
-  // размер в пикселях постоянный: подпись читается и вблизи, и издалека,
-  // но никогда не раздувается на пол-экрана
+function Label({
+  position,
+  text,
+  tone = 'violet',
+  soft = false,
+}: {
+  position: [number, number, number];
+  text: string;
+  tone?: 'violet' | 'dark';
+  /** приглушённая подпись осей: не спорит с моделью */
+  soft?: boolean;
+}) {
+  const dark = tone === 'violet';
+  const color = soft ? 'var(--text-mute)' : dark ? '#f6f2ff' : '#1a1526';
+  const bg = soft
+    ? 'color-mix(in oklab, var(--panel-solid) 82%, transparent)'
+    : dark
+      ? 'rgba(96,62,208,0.92)'
+      : 'rgba(248,245,255,0.94)';
   return (
     <Html position={position} center zIndexRange={[0, 1]} style={{ pointerEvents: 'none' }}>
       <div
         style={{
-          padding: '1px 6px',
-          borderRadius: 5,
+          padding: soft ? '0 5px' : '1px 7px',
+          borderRadius: 6,
           fontSize: 11,
           fontWeight: 700,
-          letterSpacing: '0.04em',
-          lineHeight: 1.4,
-          color: tone === 'violet' ? '#f4efff' : 'rgba(15,12,24,0.92)',
-          background: tone === 'violet' ? 'rgba(90,58,200,0.82)' : 'rgba(238,233,250,0.92)',
-          border: '1px solid rgba(190,175,235,0.5)',
-          boxShadow: '0 2px 8px -4px rgba(0,0,0,0.6)',
+          letterSpacing: '0.06em',
+          lineHeight: 1.5,
+          color,
+          background: bg,
+          border: `1px solid ${soft ? 'var(--border)' : 'rgba(190,175,235,0.5)'}`,
+          boxShadow: soft ? 'none' : '0 2px 10px -4px rgba(0,0,0,0.55)',
           whiteSpace: 'nowrap',
           userSelect: 'none',
+          textTransform: soft ? 'none' : 'none',
         }}
       >
         {text}
@@ -287,26 +319,28 @@ function DimensionLine({
   const mid: [number, number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
   return (
     <group>
-      <primitive object={new THREE.Line(line, new THREE.LineBasicMaterial({ color }))} />
+      <primitive object={new THREE.Line(line, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }))} />
+      {/* засечки на концах: линия читается как размер, а не как провод */}
       <mesh position={from}>
-        <sphereGeometry args={[0.035, 8, 8]} />
-        <meshBasicMaterial color={color} />
+        <boxGeometry args={[0.16, 0.012, 0.012]} />
+        <meshBasicMaterial color={color} transparent opacity={0.85} />
       </mesh>
       <mesh position={to}>
-        <sphereGeometry args={[0.035, 8, 8]} />
-        <meshBasicMaterial color={color} />
+        <boxGeometry args={[0.16, 0.012, 0.012]} />
+        <meshBasicMaterial color={color} transparent opacity={0.85} />
       </mesh>
       <Html position={mid} center zIndexRange={[0, 1]} style={{ pointerEvents: 'none' }}>
         <div
           style={{
-            padding: '1px 6px',
-            borderRadius: 5,
+            padding: '1px 7px',
+            borderRadius: 6,
             fontSize: 11,
             fontWeight: 700,
-            lineHeight: 1.4,
+            lineHeight: 1.5,
             color,
-            background: 'rgba(12,10,22,0.72)',
-            border: `1px solid ${color}66`,
+            background: 'color-mix(in oklab, var(--panel-solid) 90%, transparent)',
+            border: `1px solid ${color}55`,
+            boxShadow: '0 2px 10px -4px rgba(0,0,0,0.5)',
             whiteSpace: 'nowrap',
             fontVariantNumeric: 'tabular-nums',
           }}
@@ -368,57 +402,61 @@ function Scene({
   // с проёмами, чтобы было видно и листы, и каркас под ними
   const sheetPanels = showSheets ? <HouseShell project={project} theme={theme} ghost /> : null;
 
-  const dim = isDark ? '#a880ff' : '#6a1dda';
-  const dimSoft = isDark ? 'rgba(168,128,255,0.5)' : 'rgba(106,29,218,0.45)';
+  const dimSoft = isDark ? '#b49cff' : '#6733e0';
+  const dims = dimensionAnchors(house, roof);
 
   return (
     <>
-      <color attach="background" args={[isDark ? '#0b0913' : '#f4f1fd']} />
-      <fog attach="fog" args={[isDark ? '#0b0913' : '#f4f1fd', 16, 46]} />
+      {/* фон совпадает с подложкой вьюпорта: без «шва» по краям сцены */}
+      <color attach="background" args={[isDark ? '#181622' : '#e7e1f6']} />
+      <fog attach="fog" args={[isDark ? '#181622' : '#e7e1f6', 30, 66]} />
 
+      {/* трёхточечный свет: ключевой сверху-справа, заполняющий слева, мягкий
+          «небесный» сверху. Тени светлее, чтобы дом не выглядел вырезанным */}
       <hemisphereLight
-        intensity={isDark ? 0.75 : 1.0}
-        color={isDark ? '#e8e4f6' : '#ffffff'}
-        groundColor={isDark ? '#1b1729' : '#cdc6e0'}
+        intensity={isDark ? 1.75 : 0.95}
+        color={isDark ? '#cfd2ff' : '#ffffff'}
+        groundColor={isDark ? '#2c2938' : '#d6d0e6'}
       />
       <directionalLight
-        position={[7, 12, 6]}
-        intensity={isDark ? 1.5 : 2.0}
-        color={isDark ? '#fffdf8' : '#fff8ef'}
+        position={[6.5, 9, 5.5]}
+        intensity={isDark ? 2.9 : 2.2}
+        color={isDark ? '#fff6e8' : '#fff8ef'}
         castShadow={!lite}
-        shadow-mapSize={lite ? [512, 512] : [2048, 2048]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
-        shadow-bias={-0.0006}
+        shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]}
+        shadow-camera-left={-14}
+        shadow-camera-right={14}
+        shadow-camera-top={14}
+        shadow-camera-bottom={-14}
+        shadow-bias={-0.0008}
+        shadow-normalBias={0.02}
       />
-      {/* подсветка нейтральная: фиолетовые лампы красили дерево в розовый, а кровлю в синий */}
-      <directionalLight position={[-8, 6, -7]} intensity={isDark ? 0.42 : 0.5} color={isDark ? '#b9b2e8' : '#ffffff'} />
-      <pointLight position={[0, 2.4, 0]} intensity={isDark ? 3.2 : 2.2} color={isDark ? '#cfc6ff' : '#fff6ec'} distance={14} />
+      <directionalLight position={[-7, 4.5, -6]} intensity={isDark ? 0.85 : 0.9} color={isDark ? '#a8b4ff' : '#eef2ff'} />
+      <pointLight position={[0, 1.6, 0]} intensity={isDark ? 6 : 4} color={isDark ? '#d8ccff' : '#fff2e0'} distance={16} />
 
       <group position={[0, 0, 0]}>
         <Grid
           args={[60, 60]}
           cellSize={0.5}
           cellThickness={0.5}
-          cellColor={isDark ? '#2a2246' : '#d8cff2'}
+          cellColor={isDark ? '#2b2739' : '#d5cdea'}
           sectionSize={2.5}
           sectionThickness={1}
-          sectionColor={isDark ? '#4a3a7d' : '#b7a4e6'}
-          fadeDistance={28}
-          fadeStrength={1.4}
+          sectionColor={isDark ? '#453a63' : '#b3a5da'}
+          fadeDistance={34}
+          fadeStrength={1.1}
           infiniteGrid
           position={[0, -0.002, 0]}
         />
+        {/* мягкая тень под домом: заземляет модель, не «съедая» светлый фон */}
         <ContactShadows
-          position={[0, 0.001, 0]}
-          opacity={isDark ? 0.6 : 0.35}
-          scale={26}
+          position={[0, 0.004, 0]}
+          opacity={isDark ? 0.55 : 0.22}
+          scale={Math.max(18, Math.max(house.lengthX, house.widthY) * 0.001 * 2.4)}
           blur={2.6}
-          far={6}
-          resolution={1024}
-          color={isDark ? '#000000' : '#4a2b8f'}
+          far={9}
+          resolution={lite ? 512 : 1024}
+          color={isDark ? '#000000' : '#5b3aa8'}
         />
         {foundationVisible && foundationMembers.length > 0 && (
           <group>
@@ -461,38 +499,41 @@ function Scene({
             {showFrame && view === 'walls' && floorMembers.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
             {showFrame &&
               roofFrame.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
-            {showRoofSkin && <RoofSlab p={project} theme={theme} />}
+            {showRoofSkin && <RoofSlab p={project} theme={theme} ghost={view !== 'house'} />}
           </group>
         )}
 
         {/* буквы осей — только на большом экране: на телефоне они перекрывают дом */}
         {showLabels && !lite && (
           <group>
-            <Label position={[0, 0.12, (-house.widthY / 2 - 0.55) * 1]} text="A" />
-            <Label position={[(-house.lengthX / 2 - 0.55) * 1, 0.12, 0]} text="B" />
-            <Label position={[0, 0.12, (house.widthY / 2 + 0.55) * 1]} text="C" />
-            <Label position={[(house.lengthX / 2 + 0.55) * 1, 0.12, 0]} text="D" />
-            <Label position={[0.9, house.wallHeight * S + rg.rise * S + 0.35, 0]} text="КОНЁК" tone="dark" />
+            {axisAnchors(house).map((a) => (
+              <Label key={a.text} position={a.pos} text={a.text} soft />
+            ))}
+            <Label
+              position={[0, house.wallHeight * S + rg.rise * S + 0.24, 0]}
+              text="конёк"
+              tone="dark"
+            />
           </group>
         )}
 
         {/* dimensions */}
         {showDimensions && !lite && <group>
           <DimensionLine
-            from={[(-house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
-            to={[(house.lengthX / 2) * S, 0, (house.widthY / 2 + 0.9) * 1]}
+            from={[-house.lengthX * S / 2, 0, dims.length.z]}
+            to={[house.lengthX * S / 2, 0, dims.length.z]}
             label={`${house.lengthX} мм`}
             color={dimSoft}
           />
           <DimensionLine
-            from={[(house.lengthX / 2 + 0.9) * 1, 0, (-house.widthY / 2) * S]}
-            to={[(house.lengthX / 2 + 0.9) * 1, 0, (house.widthY / 2) * S]}
+            from={[dims.width.x, 0, -house.widthY * S / 2]}
+            to={[dims.width.x, 0, house.widthY * S / 2]}
             label={`${house.widthY} мм`}
             color={dimSoft}
           />
           <DimensionLine
-            from={[(-house.lengthX / 2 - 0.4) * 1, 0, -house.widthY / 2 * S]}
-            to={[(-house.lengthX / 2 - 0.4) * 1, house.wallHeight * S, -house.widthY / 2 * S]}
+            from={[dims.height.x, 0, dims.height.z]}
+            to={[dims.height.x, house.wallHeight * S, dims.height.z]}
             label={`${house.wallHeight} мм`}
             color={dimSoft}
           />
@@ -521,7 +562,7 @@ function Scene({
           />
         </GizmoHelper>
       )}
-      <directionalLight position={[0, 20, 0]} intensity={0.4} color={dim} />
+      <directionalLight position={[0, 20, 0]} intensity={0.35} color={isDark ? '#ffffff' : '#fffaf2'} />
     </>
   );
 }
