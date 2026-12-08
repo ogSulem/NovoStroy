@@ -39,6 +39,8 @@ export interface Toast {
 
 interface State {
   project: Project;
+  /** опорная конфигурация для «Эконом / Стандарт / Премиум»: снимается при открытии проекта */
+  tierBase: Project | null;
   theme: Theme;
   tab: TabId;
   selectedOpening: string | null;
@@ -74,6 +76,8 @@ interface State {
   setTheme: (t: Theme) => void;
   reset: () => void;
   load: (p: Project) => void;
+  /** применить вариант комплектации: опорная конфигурация сравнения не сбрасывается */
+  applyTier: (p: Project) => void;
   pasteJson: (text: string) => boolean;
   undo: () => void;
   redo: () => void;
@@ -96,6 +100,7 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       project: DEFAULT_PROJECT,
+      tierBase: DEFAULT_PROJECT,
       theme: 'dark',
       tab: 'house',
       selectedOpening: null,
@@ -138,14 +143,23 @@ export const useStore = create<State>()(
       reset: () =>
         set((state) => ({
           project: structuredClone(DEFAULT_PROJECT),
+          tierBase: structuredClone(DEFAULT_PROJECT),
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
         })),
 
       // смена открытого документа: облачная привязка сбрасывается, иначе автосейв
       // запишет локальный/чужой проект поверх облачного
+      applyTier: (project) =>
+        set((state) => ({
+          project: normalizeProject(structuredClone(project)),
+          history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
+          lastSavedAt: Date.now(),
+        })),
+
       load: (project) =>
         set((state) => ({
           project: normalizeProject(structuredClone(project)),
+          tierBase: normalizeProject(structuredClone(project)),
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
           openCloudId: null,
           cloudRev: 0,
@@ -379,6 +393,13 @@ export const useStore = create<State>()(
           ...current,
           ...p,
           project: p.project ? normalizeProject(p.project as Project) : DEFAULT_PROJECT,
+          // опорная конфигурация вариантов: если её нет (старое хранилище),
+          // берём текущий проект — панель просто пересоберёт сравнение от него
+          tierBase: p.tierBase
+            ? normalizeProject(p.tierBase as Project)
+            : p.project
+              ? normalizeProject(p.project as Project)
+              : DEFAULT_PROJECT,
           saved: Array.isArray(p.saved) ? p.saved : [],
           tab: p.tab ?? current.tab,
           theme: p.theme === 'light' ? 'light' : 'dark',
@@ -391,7 +412,15 @@ export const useStore = create<State>()(
         if (!Array.isArray(state.saved)) state.saved = [];
         return state as State;
       },
-      partialize: (s) => ({ project: s.project, theme: s.theme, saved: s.saved, savedId: s.savedId, openCloudId: s.openCloudId, cloudRev: s.cloudRev }),
+      partialize: (s) => ({
+        project: s.project,
+        tierBase: s.tierBase,
+        theme: s.theme,
+        saved: s.saved,
+        savedId: s.savedId,
+        openCloudId: s.openCloudId,
+        cloudRev: s.cloudRev,
+      }),
     },
   ),
 );

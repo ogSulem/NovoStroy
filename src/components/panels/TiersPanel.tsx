@@ -4,7 +4,7 @@ import { useStore } from '../../store';
 import { Card } from '../ui';
 import type { Computed } from '../../lib/calc';
 import type { Project } from '../../lib/types';
-import { buildTiers } from '../../lib/tiers';
+import { buildTiers, sameTierConfig, withTierBase } from '../../lib/tiers';
 import { fmt, money } from '../../lib/cut';
 import { plural } from '../../lib/plural';
 
@@ -12,13 +12,22 @@ export { buildTiers };
 
 /** Сравнение трёх сценариев: цена, тепло и прочность рядом. */
 export default function TiersPanel({ c }: { c: Computed }) {
-  const { project, load, toast } = useStore();
-  const tiers = useMemo(() => buildTiers(project), [project]);
-  const activeId = tiers.reduce((best, t) => (Math.abs(t.total - c.cost.total) < Math.abs(best.total - c.cost.total) ? t : best), tiers[1]).id;
+  const { project, tierBase, applyTier, toast } = useStore();
+  const tiers = useMemo(() => buildTiers(withTierBase(project, tierBase ?? project)), [project, tierBase]);
+  // активный вариант — тот, чья конструкция совпадает с текущей; если ни один
+  // не совпал (правили вручную), подсвечиваем ближайший по цене
+  const matched = tiers.find((t) => sameTierConfig(t.config, project));
+  const activeId = matched?.id ?? tiers.reduce((best, t) => (Math.abs(t.total - c.cost.total) < Math.abs(best.total - c.cost.total) ? t : best), tiers[1]).id;
 
   return (
     <div className="space-y-3">
       <Card title="Три варианта в один клик" desc="Сравните стоимость и выберите сценарий для заказчика" icon={<Sparkles size={15} />}>
+        {!matched && (
+          <p className="mb-2 rounded-lg px-2.5 py-2 text-[11px] leading-snug" style={{ background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
+            В проекте своя конструкция — она не совпадает ни с одним вариантом. Сравнение считается от исходной
+            конфигурации, менять её не обязательно.
+          </p>
+        )}
         <div className="space-y-2">
           {tiers.map((t) => {
             const active = t.id === activeId;
@@ -87,7 +96,7 @@ export default function TiersPanel({ c }: { c: Computed }) {
                   <button
                     className={active ? 'btn btn-sm min-h-9' : 'btn btn-primary btn-sm min-h-9'}
                     onClick={() => {
-                      load(t.config);
+                      applyTier(t.config);
                       toast(`Применён вариант «${t.name}»`, 'ok');
                     }}
                   >

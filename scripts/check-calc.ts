@@ -130,6 +130,26 @@ for (const tpl of HOUSE_TEMPLATES) {
   }
 }
 
+// 8b. варианты комплектации: премиум теплее стандарта, эконом дешевле обоих.
+// Инверсия ловится на «Скандинавском» — там стандарт уже 48×198.
+for (const tpl of HOUSE_TEMPLATES) {
+  const [econ, std, prem] = buildTiers(normalizeProject(tpl.make()));
+  const ce = computeProject(normalizeProject(econ.config));
+  const cs = computeProject(normalizeProject(std.config));
+  const cp = computeProject(normalizeProject(prem.config));
+  // холодный гараж теплотехнику не сравнивает: там утеплителя нет вовсе
+  if (normalizeProject(std.config).insulation.enabled) {
+    ok(`${tpl.name}: премиум теплее стандарта по стене`, cp.thermal.rWall > cs.thermal.rWall, `${cp.thermal.rWall.toFixed(2)} > ${cs.thermal.rWall.toFixed(2)}`);
+    ok(`${tpl.name}: премиум теплее стандарта по кровле`, cp.thermal.rRoof > cs.thermal.rRoof, `${cp.thermal.rRoof.toFixed(2)} > ${cs.thermal.rRoof.toFixed(2)}`);
+    ok(`${tpl.name}: премиум теплее стандарта по полу`, cp.thermal.rFloor > cs.thermal.rFloor, `${cp.thermal.rFloor.toFixed(2)} > ${cs.thermal.rFloor.toFixed(2)}`);
+    ok(`${tpl.name}: эконом теплее нормы или равен`, ce.thermal.rWall >= ce.thermal.req.wall, `${ce.thermal.rWall.toFixed(2)} / ${ce.thermal.req.wall}`);
+    ok(`${tpl.name}: премиум теплее эконома`, cp.thermal.rWall > ce.thermal.rWall && cp.thermal.rRoof >= ce.thermal.rRoof, `${cp.thermal.rWall.toFixed(2)} > ${ce.thermal.rWall.toFixed(2)}`);
+    ok(`${tpl.name}: премиум проходит УШП по сваям`, cp.loads.pilesOk, `${cp.loads.pile.load.toFixed(1)} / ${cp.loads.pile.allow.toFixed(1)} кН`);
+  }
+  ok(`${tpl.name}: цены вариантов растут`, econ.total < std.total && std.total < prem.total, `${Math.round(econ.total)} < ${Math.round(std.total)} < ${Math.round(prem.total)}`);
+  ok(`${tpl.name}: премиум дороже на м²`, prem.perM2 > std.perM2 && std.perM2 > econ.perM2, `${Math.round(econ.perM2)} / ${Math.round(std.perM2)} / ${Math.round(prem.perM2)}`);
+}
+
 // 9. монотонность: толще утеплитель → выше R, но не выше однородной конструкции
 const mono = normalizeProject(HOUSE_TEMPLATES[2].make());
 let prevR = 0;

@@ -60,13 +60,26 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 let probe: Promise<boolean> | null = null;
+let probeFailedAt = 0;
+/** Отрицательный ответ живёт недолго: бэкенд могли поднять уже после открытия вкладки. */
+const PROBE_RETRY_MS = 15_000;
 
-/** Есть ли на этом хосте бэкенд. Кэшируем: один запрос на сессию. */
+/**
+ * Есть ли на этом хосте бэкенд. Успех кэшируем на сессию, отказ — на 15 секунд,
+ * иначе «облако недоступно» залипнет, если сервер подняли с задержкой.
+ */
 export function cloudAvailable(): Promise<boolean> {
-  if (!probe) {
+  if (!probe || (probeFailedAt && Date.now() - probeFailedAt > PROBE_RETRY_MS)) {
+    probeFailedAt = 0;
     probe = fetch(`${base}/health`, { credentials: 'same-origin' })
-      .then((r) => r.ok)
-      .catch(() => false);
+      .then((r) => {
+        if (!r.ok) probeFailedAt = Date.now();
+        return r.ok;
+      })
+      .catch(() => {
+        probeFailedAt = Date.now();
+        return false;
+      });
   }
   return probe;
 }
