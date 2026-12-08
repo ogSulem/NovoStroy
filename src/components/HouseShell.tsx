@@ -69,8 +69,10 @@ export default function HouseShell({
       new THREE.MeshStandardMaterial({
         // светлый фасад в обеих темах: дом должен читаться как дом,
         // а не растворяться в тёмном фоне сцены
-        color: theme === 'dark' ? '#ded7ee' : '#f2edfb',
-        roughness: 0.9,
+        // в светлой теме фасад чуть темнее фона: стена должна читаться силуэтом,
+        // а не растворяться в подложке
+        color: theme === 'dark' ? '#e8e2f6' : '#fdfbff',
+        roughness: 0.88,
         metalness: 0.02,
         side: THREE.DoubleSide,
         transparent: ghost,

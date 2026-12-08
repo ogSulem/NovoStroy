@@ -83,3 +83,43 @@ export function polygonArea(points: [number, number][]): number {
 export function outlineNetArea(o: WallOutline): number {
   return polygonArea(o.points) - o.holes.reduce((sum, h) => sum + h.w * h.h, 0);
 }
+
+/**
+ * Точки привязки размеров для 3D: где ставить размерную линию и подпись.
+ * Считаем в метрах 3D-сцены (мм → м), чтобы подписи не улетали за модель.
+ */
+export function dimensionAnchors(
+  house: HouseConfig,
+  roof: { enabled: boolean; slope: number; eaveOverhang?: number },
+): {
+  length: { x: number; z: number };
+  width: { x: number; z: number };
+  height: { x: number; y: number; z: number };
+} {
+  const L = house.lengthX * 0.001;
+  const W = house.widthY * 0.001;
+  const H = house.wallHeight * 0.001;
+  const eave = (roof.eaveOverhang ?? 0) * 0.001;
+  const front = W / 2 + Math.max(0.9, eave + 0.5);
+  const side = L / 2 + Math.max(0.9, eave * 0.6 + 0.55);
+  return {
+    // спереди и справа, строго за пределами свеса кровли
+    length: { x: 0, z: front },
+    width: { x: side, z: 0 },
+    // высоту вешаем у переднего угла, но ещё дальше от стены: подпись не липнет к крыше
+    height: { x: -L / 2 - 0.75, y: H / 2, z: front + 0.15 },
+  };
+}
+
+/** Подписи осей A…D: на земле в углах, чуть снаружи дома. Координаты — метры. */
+export function axisAnchors(house: HouseConfig): { text: string; pos: [number, number, number] }[] {
+  const L = house.lengthX * 0.001;
+  const W = house.widthY * 0.001;
+  const d = 0.45;
+  return [
+    { text: 'A', pos: [-L / 2 - d, 0.04, -W / 2 - d] },
+    { text: 'D', pos: [L / 2 + d, 0.04, -W / 2 - d] },
+    { text: 'B', pos: [-L / 2 - d, 0.04, W / 2 + d] },
+    { text: 'C', pos: [L / 2 + d, 0.04, W / 2 + d] },
+  ];
+}

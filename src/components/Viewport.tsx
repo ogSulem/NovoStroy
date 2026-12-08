@@ -80,7 +80,7 @@ export default function Viewport({ c }: { c: Computed }) {
         full && 'fixed inset-0 z-[70] rounded-none sm:inset-3 sm:rounded-2xl',
       )}
       style={{
-        background: theme === 'dark' ? 'radial-gradient(120% 100% at 50% 0%, #16142a 0%, #08070f 62%)' : 'radial-gradient(120% 100% at 50% 0%, #ffffff 0%, #eceaf5 65%)',
+        background: theme === 'dark' ? 'radial-gradient(135% 110% at 50% 0%, #201e2e 0%, #16141f 58%, #131120 100%)' : 'radial-gradient(135% 110% at 50% 0%, #fbf9ff 0%, #eee9fb 55%, #e3ddf3 100%)',
         border: full ? '1px solid var(--border-strong)' : 'none',
         boxShadow: full ? '0 40px 90px -30px rgba(0,0,0,.7)' : 'none',
       }}
