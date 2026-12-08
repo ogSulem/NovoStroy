@@ -340,7 +340,11 @@ export function normalizeProject(input: Project): Project {
   for (const k of ['wallSheathing', 'innerSheathing'] as const) {
     p[k].short = Math.round(num(p[k].short, base[k].short, 600, 3000));
     p[k].long = Math.round(num(p[k].long, base[k].long, 600, 3000));
-    p[k].thickness = Math.round(num(p[k].thickness, base[k].thickness, 6, 40));
+    // толщина листа — из поставляемого ряда (9/12/15/18/22 мм): по ней считается
+    // цена, и произвольные 13–14 мм давали «чужой» прайс
+    const shelf = [9, 12, 15, 18, 22];
+    const t0 = num(p[k].thickness, base[k].thickness, 6, 40);
+    p[k].thickness = shelf.reduce((best, t) => (Math.abs(t - t0) < Math.abs(best - t0) ? t : best), 15);
     p[k].minPiece = Math.round(num(p[k].minPiece, base[k].minPiece, 100, 1500));
     p[k].enabled = Boolean(p[k].enabled);
     if (p[k].orientation !== 'horizontal') p[k].orientation = 'vertical';
@@ -490,7 +494,7 @@ export function computeProject(input: Project): Computed {
   const { members } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
   const roofMembers = buildRoof(p.house, p.roof);
   const floorMembers = p.floor.enabled ? buildFloor(p.house, p.floor) : [];
-  const foundation = buildFoundation(p.house, p.foundation.type, p.foundation.pileSpacing);
+  const foundation = buildFoundation(p.house, p.foundation.type, p.foundation.pileSpacing, p.foundation.frostDepth);
   const allMembers = [...members, ...roofMembers, ...floorMembers, ...foundation.members];
 
   // ---- lumber cut requests
@@ -621,8 +625,11 @@ export function computeProject(input: Project): Computed {
     }
   }
   for (const s of sheetMaterials) {
+    // цена по ближайшей поставляемой толщине: 12 / 15 / 18 / 22 мм.
+    // Раньше 13–14 и 16–17 мм молча считались по цене 15 мм, а 19–21 — по 18 мм,
+    // и человек видел не ту наценку, что заложил.
     const sheetPrice =
-      s.thickness >= 18 ? p.prices.sheet18 : s.thickness >= 15 ? p.prices.sheet15 : s.thickness <= 12 ? p.prices.sheet12 : p.prices.sheet15;
+      s.thickness <= 12 ? p.prices.sheet12 : s.thickness <= 15 ? p.prices.sheet15 : s.thickness <= 18 ? p.prices.sheet18 : p.prices.sheet22;
     const price = s.count * sheetPrice;
     materials.push({
       key: s.key,

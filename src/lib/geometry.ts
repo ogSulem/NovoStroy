@@ -672,6 +672,8 @@ export function buildFoundation(
   h: HouseConfig,
   type: string,
   spacing: number,
+  /** глубина промерзания, м: пятно сваи должно быть ниже неё (СП 24.13330) */
+  frostDepth = 1.4,
 ): FoundationPlan {
   const out: Member[] = [];
   const L = h.lengthX;
@@ -706,7 +708,9 @@ export function buildFoundation(
       const x = -L / 2 + (i * L) / (nx - 1);
       const z = -W / 2 + (j * W) / (nz - 1);
       points.push({ x, z });
-      const pileH = type === 'usp' ? 400 : 1800;
+      // ствол сваи уходит ниже глубины промерзания (+300 мм на несущий слой);
+      // при глубоком промерзании 1,8 м перестало быть «заглушкой»
+      const pileH = type === 'usp' ? 400 : Math.max(1800, Math.round(frostDepth * 1000) + 300);
       out.push({
         id: uid('pile'),
         kind: 'pile',

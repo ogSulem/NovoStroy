@@ -148,7 +148,7 @@ export function buildReportHtml(p: Project, c: Computed): string {
 <div class="kpis">
   <div class="kpi"><span>Габариты</span><b>${p.house.lengthX} × ${p.house.widthY}</b></div>
   <div class="kpi"><span>Стойки</span><b>${p.board.thickness} × ${p.board.width}</b></div>
-  <div class="kpi"><span>Шаг</span><b>${Math.round(p.house.lengthX / p.house.sectionsX)} мм</b></div>
+  <div class="kpi"><span>Шаг</span><b>${Math.round(c.frames[0]?.spacing ?? p.board.spacing)} мм</b></div>
   <div class="kpi"><span>Высота стен</span><b>${p.house.wallHeight} мм</b></div>
 </div>
 <div class="kpis">
@@ -239,20 +239,21 @@ export function toCsv(p: Project, c: Computed) {
   lines.push(`Адрес;${p.address}`);
   lines.push(`Габариты;${p.house.lengthX}x${p.house.widthY} мм`);
   lines.push(`Высота стен;${p.house.wallHeight} мм`);
-  lines.push(`Шаг стоек;${Math.round(p.house.lengthX / p.house.sectionsX)} мм`);
+  lines.push(`Шаг стоек;${Math.round(c.frames[0]?.spacing ?? p.board.spacing)} мм`);
   lines.push('');
   lines.push('Материал;Размер;Купить;Ед.;Деталей;Сумма, ₽');
   for (const m of c.materials) {
     lines.push(`${m.label};${m.size};${m.qty};${m.unit};${m.pieces};${Math.round(m.sum)}`);
   }
   lines.push('');
-  lines.push('Проёмы;Стена;Тип;Линии;Ширина;Высота;Низ;Перемычка');
+  lines.push('Стена;Тип;Линии;Ширина;Высота;Низ;Перемычка');
   for (const o of p.openings) {
-  const f = c.frames.find((x) => x.id === o.wall);
-  if (!f) continue;
-  const r = openingRect(o, f);
-  const header = o.header > 0 ? o.header : autoHeader(r.w);
-  lines.push(`;${o.wall};${o.kind};${o.line}-${o.line + o.bays};${Math.round(r.w)};${Math.round(r.h)};${Math.round(r.z)};${header}`);
+    const f = c.frames.find((x) => x.id === o.wall);
+    if (!f) continue;
+    const r = openingRect(o, f);
+    const header = o.header > 0 ? o.header : autoHeader(r.w);
+    const kind = o.kind === 'window' ? 'Окно' : o.kind === 'door' ? 'Дверь' : 'Ворота';
+    lines.push(`${o.wall};${kind};${o.line}-${o.line + o.bays};${Math.round(r.w)};${Math.round(r.h)};${Math.round(r.z)};${header}`);
   }
   lines.push('');
   lines.push('Проверка;Уровень;Описание');

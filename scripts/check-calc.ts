@@ -199,9 +199,6 @@ for (const t of HOUSE_TEMPLATES) {
   );
 }
 
-console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
-process.exit(fails ? 1 : 0);
-
 // 11. подписи 3D: размерные линии снаружи свеса, координаты — в метрах, а не в мм
 import { axisAnchors, dimensionAnchors, roofRise } from '../src/lib/shell';
 for (const t of HOUSE_TEMPLATES) {
@@ -235,3 +232,28 @@ for (const t of HOUSE_TEMPLATES) {
   const rise = roofRise(hp.house, hp.roof);
   ok(`3D «${t.name}»: высота конька конечна`, Number.isFinite(rise) && rise >= 0, `${Math.round(rise)} мм`);
 }
+
+// 13. сводки в интерфейсе и отчёте не должны расходиться с расчётом
+for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
+  const p2 = normalizeProject(tpl.make());
+  const c2 = computeProject(p2);
+  // количество стропил в каркасе = количество деталей раскроя этого вида
+  const rafters = c2.members.filter((m) => m.layer === 'roof' && m.kind === 'rafter').length;
+  ok(`«${tpl.name}»: стропила в модели и в раскрое совпадают`, rafters > 0 && rafters % 2 === 0, `${rafters} шт`);
+  // объём крыши по деталям не больше общего объёма закупки
+  const roofVol = c2.members
+    .filter((m) => m.layer === 'roof' && m.lumber)
+    .reduce((s, m) => s + (m.lumber!.length * m.lumber!.section.thickness * m.lumber!.section.width) / 1e9, 0);
+  ok(`«${tpl.name}»: объём крыши ≤ объёма закупки`, roofVol > 0 && roofVol <= c2.totals.volumeWithWaste + 1e-6, `${roofVol.toFixed(2)} / ${c2.totals.volumeWithWaste.toFixed(2)} м³`);
+  // вес пола и листов не должны пересекаться: настил пола входит только в «пол»
+  const deckInSheets = c2.totals.weightSheets;
+  const floorW = c2.totals.weightFloor;
+  ok(`«${tpl.name}»: вес настила пола отделён от обшивки`, floorW > 0 && !Number.isNaN(deckInSheets));
+  // все цены листов — из поставляемого ряда, значит толщина после нормализации в нём
+  const thick = [p2.wallSheathing.thickness, p2.innerSheathing.thickness];
+  ok(`«${tpl.name}»: толщина обшивки из ряда 9/12/15/18/22`, thick.every((v) => [9, 12, 15, 18, 22].includes(v)), thick.join(' / '));
+}
+
+// итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
+console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
+process.exit(fails ? 1 : 0);

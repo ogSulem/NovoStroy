@@ -167,6 +167,15 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
       p.name = 'Скандинавский дом 10×7';
       p.house = { ...p.house, lengthX: 10000, widthY: 7000, sectionsX: 16, sectionsY: 12, wallHeight: 2750 };
       p.board = { ...p.board, thickness: 48, width: 198, spacing: 600 };
+      // дом без проёмов — это не шаблон дома: входная группа, окна гостиной и спальни
+      p.openings = [
+        { id: 'n1', wall: 'A', kind: 'door', line: 7, bays: 2, width: 1000, bottom: 0, top: 2100, header: 0, supports: 1 },
+        { id: 'n2', wall: 'A', kind: 'window', line: 2, bays: 2, width: 1500, bottom: 800, top: 2200, header: 0, supports: 0 },
+        { id: 'n3', wall: 'A', kind: 'window', line: 12, bays: 2, width: 1500, bottom: 800, top: 2200, header: 0, supports: 0 },
+        { id: 'n4', wall: 'B', kind: 'window', line: 3, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 0 },
+        { id: 'n5', wall: 'B', kind: 'window', line: 8, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 0 },
+        { id: 'n6', wall: 'C', kind: 'door', line: 6, bays: 2, width: 900, bottom: 0, top: 2100, header: 0, supports: 0 },
+      ];
       p.roof = { ...p.roof, slope: 40, rafterThickness: 48, rafterHeight: 248, eaveOverhang: 600, gableOverhang: 400 };
       fitInsulation(p, 200, 40);
       p.prices = { ...p.prices, laborM2: 4800, marginPct: 15 };
@@ -175,7 +184,7 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
   },
 ];
 
-/** Готовые сметные наборы — переиспользуемые цены материалов и работ. */
+/** Короткая сводка шаблона для карточки на стартовом экране. */
 export function templateSummary(t: HouseTemplate) {
   const c = computeProject(t.make());
   return {

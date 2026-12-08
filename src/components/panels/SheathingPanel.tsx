@@ -59,7 +59,19 @@ export function SheathingCard({
           <div className="mt-2.5 grid grid-cols-2 gap-2.5">
             <NumField label="Короткая, мм" value={cfg.short} min={500} max={3000} step={10} onNum={(v) => set({ short: v })} />
             <NumField label="Длинная, мм" value={cfg.long} min={1000} max={4000} step={10} onNum={(v) => set({ long: v })} />
-            <NumField label="Толщина, мм" value={cfg.thickness} min={8} max={25} onNum={(v) => set({ thickness: v })} />
+            {/* толщина из поставляемого ряда: цена считается по ней, дробные мм дали бы «чужой» прайс */}
+            <Select
+              label="Толщина, мм"
+              value={String(cfg.thickness)}
+              onChange={(v) => set({ thickness: Number(v) })}
+              options={[
+                { value: '9', label: '9 мм · под сайдинг' },
+                { value: '12', label: '12 мм · внутри' },
+                { value: '15', label: '15 мм · фасад' },
+                { value: '18', label: '18 мм · прочно' },
+                { value: '22', label: '22 мм · пол' },
+              ]}
+            />
             <NumField
               label="Мин. кусок, мм"
               value={cfg.minPiece}
