@@ -98,7 +98,10 @@ export default function WallsPanel({ c }: { c: Computed }) {
               onSelect={(id) => set({ selectedOpening: id })}
               gableRise={
                 project.roof.enabled && (project.roof.ridge === 'X' ? wall === 'B' || wall === 'D' : wall === 'A' || wall === 'C')
-                  ? (project.house.widthY / 2) * Math.tan((project.roof.slope * Math.PI) / 180)
+                  // фронтон встаёт над стеной, поперёк которой идёт скат: пролёт берём по
+                  // направлению ската, а не всегда по ширине дома
+                  ? ((project.roof.ridge === 'X' ? project.house.widthY : project.house.lengthX) / 2) *
+                    Math.tan((project.roof.slope * Math.PI) / 180)
                   : 0
               }
             />

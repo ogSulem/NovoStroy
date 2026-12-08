@@ -1,6 +1,6 @@
 import { Triangle, Warehouse, Ruler } from 'lucide-react';
 import { useStore } from '../../store';
-import { Card, Checkbox, Select, Slider, Stat, NumField, Divider } from '../ui';
+import { Card, Select, Slider, Stat, NumField, Divider } from '../ui';
 import type { Computed } from '../../lib/calc';
 import { fmt } from '../../lib/cut';
 
@@ -11,6 +11,13 @@ export default function RoofPanel({ c }: { c: Computed }) {
   const angle = (r.slope * Math.PI) / 180;
   const span = r.ridge === 'X' ? project.house.widthY : project.house.lengthX;
   const rise = (span / 2) * Math.tan(angle);
+  const roofMembers = c.members.filter((m) => m.layer === 'roof' && m.lumber);
+  // объём ровно по деталям крыши: раньше бралась группа раскроя по сечению
+  // стропила, куда попадали ещё и балки/ригели с тем же сечением
+  const roofVolume = roofMembers.reduce(
+    (s2, m) => s2 + (m.lumber!.length * m.lumber!.section.thickness * m.lumber!.section.width) / 1e9,
+    0,
+  );
 
   return (
     <div className="space-y-3">
@@ -70,8 +77,12 @@ export default function RoofPanel({ c }: { c: Computed }) {
               hint="20 мм остаётся на вентзазор под обшивкой"
               onNum={(v) => setProject((p) => void (p.insulation.roofThickness = v))}
             />
+            {/* вес кровельного пирога (обрешётка, настил) задаётся в «Проверках» — там он
+                сразу попадает в расчёт стропил, а не просто в галочку */}
             <div className="flex items-end pb-0.5">
-              <Checkbox label="Обрешётка" checked={r.sheathing} onChange={(v) => set({ sheathing: v })} />
+              <span className="text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+                Вес обрешётки и настила — в разделе «Проверки», кг/м²
+              </span>
             </div>
           </div>
 
@@ -93,27 +104,24 @@ export default function RoofPanel({ c }: { c: Computed }) {
       {r.enabled && (
         <Card title="Стропильная система" icon={<Triangle size={15} />}>
           <ul className="divide-y text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
+            {/* считаем по фактическому каркасу крыши, а не по номинальному шагу:
+                в модели шаг стропил привязывается к секциям, часть балок снимается
+                у фронтонов, и формула «длина / шаг» давала другие числа */}
             <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Стропил</span>
-              <span className="tnum font-bold">
-                {2 * (Math.round((r.ridge === 'X' ? project.house.lengthX : project.house.widthY) / r.spacing) + 1)} шт
-              </span>
+              <span className="tnum font-bold">{roofMembers.filter((m) => m.kind === 'rafter').length} шт</span>
             </li>
             <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Балок перекрытия</span>
-              <span className="tnum font-bold">
-                {Math.round((r.ridge === 'X' ? project.house.lengthX : project.house.widthY) / r.spacing) + 1} шт
-              </span>
+              <span className="tnum font-bold">{roofMembers.filter((m) => m.kind === 'joist').length} шт</span>
+            </li>
+            <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
+              <span style={{ color: 'var(--text-dim)' }}>Ригелей</span>
+              <span className="tnum font-bold">{roofMembers.filter((m) => m.kind === 'collar').length} шт</span>
             </li>
             <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Объём пиломатериала крыши</span>
-              <span className="tnum font-bold">
-                {fmt(
-                  (c.cuts.find((g) => g.key === `${r.rafterThickness}x${r.rafterHeight}`)?.volume ?? 0),
-                  2,
-                )}{' '}
-                м³
-              </span>
+              <span className="tnum font-bold">{fmt(roofVolume, 2)} м³</span>
             </li>
           </ul>
         </Card>

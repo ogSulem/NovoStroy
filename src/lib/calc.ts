@@ -83,7 +83,6 @@ export const DEFAULT_PROJECT: Project = {
     width: 160,
     spacing: 625,
     autoSpacing: true,
-    stockLength: 6000,
     topStrapping: 1,
     corner: 'stack',
   },
@@ -120,7 +119,6 @@ export const DEFAULT_PROJECT: Project = {
     ridge: 'X',
     collars: 'auto',
     spacing: 625,
-    sheathing: true,
   },
   prices: {
     lumberM3: 24000,
@@ -166,7 +164,6 @@ export const DEFAULT_PROJECT: Project = {
 export interface Computed {
   frames: WallFrame[];
   members: ReturnType<typeof buildFraming>['members'];
-  walls: ReturnType<typeof buildFraming>['walls'];
   cuts: CutGroup[];
   sheetMaterials: SheetMaterial[];
   materials: MaterialRow[];
@@ -181,16 +178,12 @@ export interface Computed {
     openingArea: number;
       roofArea: number;
     floorArea: number;
-    innerArea: number;
     rafterLen: number;
-    rise: number;
     volumeWithWaste: number;
     wastePct: number;
     studs: number;
     pieces: number;
     cutLength: number;
-    foundationPiles: number;
-    foundationLength: number;
     weight: number;
     weightLumber: number;
     weightSheets: number;
@@ -222,7 +215,6 @@ export interface Computed {
     vaporOk: boolean;
     /** доля остекления фасада */
     glazingShare: number;
-    floorHeating: number;
     req: { wall: number; roof: number; floor: number; window: number };
     layers: { name: string; r: number; mu: number }[];
   };
@@ -320,7 +312,6 @@ export function normalizeProject(input: Project): Project {
   b.thickness = Math.round(num(b.thickness, base.board.thickness, 20, 100));
   b.width = Math.round(num(b.width, base.board.width, 60, 400));
   b.spacing = Math.round(num(b.spacing, base.board.spacing, 200, 1200));
-  b.stockLength = Math.round(num(b.stockLength, base.board.stockLength, 1200, 12000));
   if (!['stack', 'flush'].includes(b.corner)) b.corner = base.board.corner;
   b.autoSpacing = Boolean(b.autoSpacing);
 
@@ -467,7 +458,6 @@ export function normalizeProject(input: Project): Project {
   p.thermal.vaporBarrier = Boolean(p.thermal.vaporBarrier);
   p.loads.floorLive = num(p.loads.floorLive, base.loads.floorLive, 50, 600);
   p.roof.enabled = Boolean(p.roof.enabled);
-  p.roof.sheathing = Boolean(p.roof.sheathing);
 
   // брендинг: всё строки, иначе в PDF попадёт «undefined»
   const br = p.branding;
@@ -497,7 +487,7 @@ export function computeProject(input: Project): Computed {
       f.spacing = f.length / f.sections;
     }
   }
-  const { members, walls } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
+  const { members } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
   const roofMembers = buildRoof(p.house, p.roof);
   const floorMembers = p.floor.enabled ? buildFloor(p.house, p.floor) : [];
   const foundation = buildFoundation(p.house, p.foundation.type, p.foundation.pileSpacing);
@@ -516,7 +506,7 @@ export function computeProject(input: Project): Computed {
       section: m.lumber.section,
     });
   }
-  const stocks = p.stockLengths.length ? p.stockLengths : [p.board.stockLength];
+  const stocks = p.stockLengths;
   const pricePerLength: Record<number, number> = {};
   for (const l of stocks) pricePerLength[l] = (l * p.board.thickness * p.board.width * p.prices.lumberM3) / 1e9;
   const cuts = cutGroups(reqs, stocks, pricePerLength, p.board.spacing);
@@ -584,7 +574,7 @@ export function computeProject(input: Project): Computed {
 
   const wa = wallArea(p.house, frames, p.roof);
   const floorArea = (p.house.lengthX * p.house.widthY) / 1e6;
-  const rg = roofGeometry(p.house, p.board, p.roof);
+  const rg = roofGeometry(p.house, p.roof);
 
   // ---- materials
   const lumberVol = cuts.reduce((s, g) => s + g.volume, 0);
@@ -840,27 +830,32 @@ export function computeProject(input: Project): Computed {
   const total = subtotal + margin;
 
   // ---------------- веса конструкции
-  const DENSITY = { lumber: 500, osb: 650, osb18: 680, insulation: 45, roof: 12, concrete: 2400 } as const;
+  // Плотность утеплителя — из проекта (плита 30…45 кг/м³), а не константа:
+  // иначе вес дома не менялся вместе с выбранным материалом.
+  const DENSITY = { lumber: 500, osb: 650, osb18: 680, insulation: p.insulation.density } as const;
+  /** толщина настила пола, м — нужна и для массы, и для состава пирога */
+  const deckThk = p.floor.deck === 'none' ? 0 : p.floor.deck === 'board' ? 0.028 : p.floor.deck === 'osb22' ? 0.022 : 0.018;
   let wLumber = 0;
   for (const m of allMembers) {
     if (!m.lumber) continue;
     wLumber += (m.lumber.length * m.lumber.section.thickness * m.lumber.section.width * DENSITY.lumber) / 1e9;
   }
-  // кг: площадь (м²) × толщина (м) × плотность (кг/м³)
+  // кг: площадь (м²) × толщина (м) × плотность (кг/м³).
+  // Настил пола относится к перекрытию, а не к листам обшивки: раньше он
+  // попадал в обе строки, и «пол» в весе дома считался дважды.
   const sheetThk = sheetMaterials.reduce((s, m) => s + m.area * (m.thickness / 1000), 0);
-  const wSheets =
-    sheetThk * DENSITY.osb +
-    (p.floor.enabled && p.floor.deck !== 'none' ? floorArea * 0.018 * DENSITY.osb18 : 0);
+  const wSheets = sheetThk * DENSITY.osb;
   const roofInsArea = p.insulation.enabled && p.roof.enabled ? rg.area / 1e6 : 0;
+  const floorInsArea = p.floor.enabled && p.floor.insulation ? floorArea : 0;
   const wIns =
-    (insulationQty + (p.floor.insulation ? floorArea : 0)) *
-    (p.insulation.thickness / 1000) *
-    DENSITY.insulation +
+    insulationQty * (p.insulation.thickness / 1000) * DENSITY.insulation +
+    floorInsArea * (p.floor.insulationThickness / 1000) * DENSITY.insulation +
     roofInsArea * (p.insulation.roofThickness / 1000) * DENSITY.insulation;
   const roofKgM2 = p.coating.type === 'shingle' ? 42 : p.coating.type === 'none' ? 0 : 12;
   // собственный вес кровли: покрытие + обрешётка/настил (СП 20.13330 табл. 8.1)
   const wRoof = p.roof.enabled ? (rg.area / 1e6) * (roofKgM2 + p.loads.roofDeck) : 0;
-  const wFloor = p.floor.enabled ? floorArea * 0.018 * DENSITY.osb18 : 0;
+  // настил пола: доска 28 мм — 500 кг/м³, плита OSB — своя плотность
+  const wFloor = p.floor.enabled && deckThk > 0 ? floorArea * deckThk * (p.floor.deck === 'board' ? 500 : DENSITY.osb18) : 0;
   const weightTotal = wLumber + wSheets + wIns + wRoof + wFloor;
   const weights = {
     lumber: wLumber,
@@ -948,7 +943,8 @@ export function computeProject(input: Project): Computed {
   });
 
   const floorLayers: LayerSpec[] = [
-    { name: 'Настил', thickness: p.floor.deck === 'none' ? 0 : 18, lambda: 0.13, mu: 0.12 },
+    // толщина настила — та же, что в смете и в весе (OSB 18/22 мм или доска 28 мм)
+    { name: 'Настил', thickness: Math.round(deckThk * 1000), lambda: 0.13, mu: 0.12 },
     ...cavity(
       'Лага + утеплитель',
       p.floor.joistHeight,
@@ -960,7 +956,7 @@ export function computeProject(input: Project): Computed {
   // пол первого этажа — над вентилируемым подпольем: α_ext = 12 (табл. 6, п. 3)
   const floorT = thermalEnvelope({
     layers: floorLayers,
-    alphaExt: p.foundation.type === 'strip' ? ALPHA_EXT_FLOOR : ALPHA_EXT_FLOOR,
+    alphaExt: ALPHA_EXT_FLOOR,
     tIn: p.thermal.tIn,
     tOut: region.tOutside,
     rhIn,
@@ -972,7 +968,6 @@ export function computeProject(input: Project): Computed {
     floor: floorT.r,
     rWallAvg: wallT.rWallAvg,
     rWindow: wallT.rWindow,
-    rInnerSheet: 0,
     gsop,
     req,
     // запас по конденсату на внутренней поверхности стены
@@ -1075,7 +1070,6 @@ export function computeProject(input: Project): Computed {
   return {
     frames,
     members: allMembers,
-    walls,
     cuts,
     sheetMaterials,
     materials,
@@ -1096,14 +1090,10 @@ export function computeProject(input: Project): Computed {
       openingArea: wa.openings / 1e6,
       roofArea: rg.area / 1e6,
       floorArea,
-      innerArea: wa.net / 1e6,
       rafterLen: rg.rafterLen,
-      rise: rg.rise,
       studs,
       pieces: reqs.length,
       cutLength: cuts.reduce((s, g) => s + g.totalLength, 0) / 1000,
-      foundationPiles: foundation.piles,
-      foundationLength: foundation.length,
       weight: weights.total,
       weightLumber: weights.lumber,
       weightSheets: weights.sheets,
@@ -1130,7 +1120,6 @@ export function computeProject(input: Project): Computed {
       condensateYear: thermal.condensateYear,
       vaporOk: thermal.vaporOk,
       glazingShare: thermal.glazingShare,
-      floorHeating: thermal.floor,
       req: thermal.req,
       layers: thermal.layers,
     },

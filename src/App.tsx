@@ -29,7 +29,7 @@ import Toasts from './components/Toasts';
 import Hints from './components/Hints';
 import StatusBar from './components/StatusBar';
 import MobileNav from './components/MobileNav';
-import { buildReportHtml, downloadBlob, toCsv, toJson } from './lib/report';
+import { downloadBlob, printReport, toCsv, toJson } from './lib/report';
 import type { exportGlb as ExportGlbFn } from './lib/glb';
 
 import type { Project } from './lib/types';
@@ -211,26 +211,8 @@ export default function App() {
   const auditWarns = audit.filter((a) => a.level === 'warn').length;
 
 
-  const print = () => {
-    const html = buildReportHtml(project, c);
-    // в standalone-PWA (и на iOS) window.open блокируется — тогда печатаем через iframe
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(html);
-      w.document.close();
-      return;
-    }
-    const frame = document.createElement('iframe');
-    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-    frame.srcdoc = html;
-    frame.onload = () => {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-      setTimeout(() => frame.remove(), 60000);
-    };
-    document.body.append(frame);
-    useStore.getState().toast('Печать открыта в этом окне', 'info');
-  };
+  // общий с панелью материалов способ печати: отдельное окно, при блокировке — iframe
+  const print = () => printReport(project, c);
 
   const Panel = () => {
     switch (tab) {

@@ -47,7 +47,6 @@ export interface RoofConfig {
   ridge: 'X' | 'Y';
   collars: 'none' | 'auto' | 'always';
   spacing: number;
-  sheathing: boolean;
 }
 
 export interface BoardConfig {
@@ -56,7 +55,6 @@ export interface BoardConfig {
   spacing: number;
   /** spacing is derived from sections when true */
   autoSpacing: boolean;
-  stockLength: number;
   topStrapping: number;
   corner: 'stack' | 'flush';
 }
@@ -265,19 +263,6 @@ export interface Rect {
   h: number;
 }
 
-export interface WallInfo {
-  id: WallId;
-  start: [number, number];
-  dir: [number, number];
-  normal: [number, number];
-  length: number;
-  sections: number;
-  spacing: number;
-  openRects: Rect[];
-  studs: number;
-  pieces: number;
-}
-
 export interface Board {
   index: number;
   cuts: { len: number; role: string; id: string }[];
@@ -296,7 +281,8 @@ export interface CutGroup {
   wastePct: number;
   overlong: { len: number; role: string; count: number }[];
   spliced?: { len: number; role: string; count: number }[];
-  cost?: number;
+  /** стоимость пиломатериала группы, ₽ */
+  cost: number;
 }
 
 export interface PackedPiece {

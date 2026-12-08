@@ -75,7 +75,7 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
         { id: 'g2', wall: 'B', kind: 'door', line: 3, bays: 1, width: 900, bottom: 0, top: 2100, header: 0, supports: 0 },
       ];
       p.innerSheathing = { ...p.innerSheathing, enabled: false };
-      p.roof = { ...p.roof, slope: 18, sheathing: true };
+      p.roof = { ...p.roof, slope: 18 };
       fitInsulation(p, 150);
       p.insulation.enabled = false;
       p.prices = { ...p.prices, laborM2: 2600, marginPct: 8 };

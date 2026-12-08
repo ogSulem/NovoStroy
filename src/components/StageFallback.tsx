@@ -129,7 +129,7 @@ export default function StageFallback({ project, c }: { project: Project; c: Com
         </text>
 
         <text x={W / 2} y={H - 16} textAnchor="middle" fontSize="11" fill="var(--text-mute)">
-          {fmt(lengthX / 1000, 1)} × {fmt(widthY / 1000, 1)} м · стены {fmt(wallHeight / 1000, 2)} м · стойки {project.board.spacing} мм · {c.totals.studs} шт
+          {fmt(lengthX / 1000, 1)} × {fmt(widthY / 1000, 1)} м · стены {fmt(wallHeight / 1000, 2)} м · стойки {Math.round(c.frames[0]?.spacing ?? project.board.spacing)} мм · {c.totals.studs} шт
         </text>
       </svg>
 

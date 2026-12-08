@@ -27,6 +27,16 @@ export function SheathingCard({
   const matKey = inner ? 'sheet-in' : 'sheet-out';
   const mat = c.sheetMaterials.find((m) => m.key === matKey);
   const area = c.totals.netWall;
+  // подъём фронтона считается по пролёту: при коньке вдоль X фронтоны — стены B и D,
+  // и подъём равен половине ДЛИНЫ, а не ширины дома (иначе схема рисовала не тот треугольник)
+  // пролёт ската: при коньке вдоль X он равен ширине дома (фронтоны — стены B и D)
+  const gableSpan = project.roof.ridge === 'X' ? project.house.widthY : project.house.lengthX;
+  const gableRise = (gableSpan / 2) * Math.tan((project.roof.slope * Math.PI) / 180);
+  const gableRiseFor = (id: string) => {
+    if (!project.roof.enabled) return 0;
+    const gables = project.roof.ridge === 'X' ? ['B', 'D'] : ['A', 'C'];
+    return gables.includes(id) ? gableRise : 0;
+  };
 
   return (
     <div className="space-y-3">
@@ -116,11 +126,7 @@ export function SheathingCard({
                   height={project.house.wallHeight}
                   cfg={cfg}
                   xOffset={arr.slice(0, i).reduce((s2, x) => s2 + x.length, 0)}
-                  gableRise={
-                    project.roof.enabled && (project.roof.ridge === 'X' ? f.id === 'B' || f.id === 'D' : f.id === 'A' || f.id === 'C')
-                      ? (project.house.widthY / 2) * Math.tan((project.roof.slope * Math.PI) / 180)
-                      : 0
-                  }
+                  gableRise={gableRiseFor(f.id)}
                 />
               </div>
             ))}

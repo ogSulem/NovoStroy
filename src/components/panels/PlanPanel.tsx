@@ -38,7 +38,8 @@ export default function PlanPanel({ c }: { c: Computed }) {
             ['Габариты', `${project.house.lengthX} × ${project.house.widthY} мм`],
             ['Площадь', `${fmt(c.totals.floorArea, 1)} м²`],
             ['Высота стен', `${project.house.wallHeight} мм`],
-            ['Шаг стоек', `${Math.round(project.house.lengthX / project.house.sectionsX)} мм`],
+            // фактический шаг берём из раскладки, а не пересчитываем заново: при ручном шаге они расходятся
+            ['Шаг стоек', `${fmt(c.frames[0]?.spacing ?? 0)} мм`],
             ['Стоек всего', `${c.totals.studs} шт`],
             ['Досок к закупке', `${c.totals.lumber} шт · ${fmt(c.totals.volumeWithWaste, 2)} м³`],
             ['Листов', `${c.totals.sheets} шт`],

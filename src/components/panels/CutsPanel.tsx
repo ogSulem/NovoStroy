@@ -4,7 +4,7 @@ import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
 import CutBoard from '../CutBoard';
-import { fmt } from '../../lib/cut';
+import { fmt, money } from '../../lib/cut';
 import { plural } from '../../lib/plural';
 
 export default function CutsPanel({ c }: { c: Computed }) {
@@ -22,6 +22,8 @@ export default function CutsPanel({ c }: { c: Computed }) {
           <Stat label="Досок" value={String(c.totals.lumber)} unit="шт" tone="accent" icon={<Boxes size={11} />} />
           <Stat label="Деталей" value={String(c.totals.pieces)} unit="шт" tone="muted" />
           <Stat label="Отход" value={fmt(c.totals.wastePct, 1)} unit="%" tone={c.totals.wastePct > 18 ? 'warn' : 'good'} />
+          {/* сколько метров пропилов всего — по этой цифре планируют смену и износ пилы */}
+          <Stat label="Длина реза" value={fmt(c.totals.cutLength, 0)} unit="м" tone="muted" />
         </div>
       </Card>
 
@@ -55,6 +57,8 @@ export default function CutsPanel({ c }: { c: Computed }) {
                   {g.boards.length} {plural(g.boards.length, 'доска', 'доски', 'досок')} · {g.totalPieces}{' '}
                   {plural(g.totalPieces, 'деталь', 'детали', 'деталей')} · {fmt(g.volume, 2)} м³
                   {g.boards.length > 0 ? ` · ${[...new Set(g.boards.map((b) => b.stock))].sort((a, b) => a - b).join('/')} мм` : ''}
+                  {' · '}
+                  {money(g.cost)}
                 </span>
               </span>
               <span className="tnum text-right text-[11px]">

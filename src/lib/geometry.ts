@@ -7,7 +7,6 @@ import type {
   RoofConfig,
   Section,
   WallId,
-  WallInfo,
 } from './types';
 
 export interface WallFrame {
@@ -82,7 +81,6 @@ const uid = (p: string) => `${p}${++counter.n}`;
 
 export interface FrameResult {
   members: Member[];
-  walls: WallInfo[];
 }
 
 /**
@@ -101,7 +99,6 @@ export function buildFraming(
   const w = board.width;
   const H = h.wallHeight;
   const section: Section = { thickness: t, width: w };
-  const infos: WallInfo[] = [];
 
   const forward = (f: WallFrame, u: number, v: number, z: number): [number, number, number] => [
     f.origin[0] + f.dir[0] * u + f.normal[0] * v,
@@ -114,7 +111,6 @@ export function buildFraming(
     const ops = pairs.map((x) => x.r);
     f.openRects = ops;
     const axis = f.id === 'A' || f.id === 'C' ? 'x' : 'z';
-    let studCount = 0;
 
     /** along = size along wall, across = wall depth, vert = vertical size */
     const add = (
@@ -192,7 +188,6 @@ export function buildFraming(
         const len = r.z - z0;
         if (len > 80) {
           add('cripple', u, z0 + len / 2, t, w, len);
-          studCount++;
         }
         // над проёмом стойка стоит НА перемычке: раньше она начиналась от верха
         // проёма и проходила сквозь перемычку — доска считалась дважды,
@@ -205,7 +200,6 @@ export function buildFraming(
       const rest = H - t * straps - z0;
       if (rest > 80) {
         add('stud', u, z0 + rest / 2, t, w, rest);
-        studCount++;
       }
     }
 
@@ -216,7 +210,6 @@ export function buildFraming(
         const u = edge < 0 ? r.x - t / 2 : r.x + r.w + t / 2;
         if (u > t && u < f.length - t) {
           add('king', u, t + (H - t * (straps + 1)) / 2, t, w, H - t * (straps + 1));
-          studCount++;
         }
       }
       // доборные стойки усиления стоят вплотную к стойкам проёма
@@ -226,7 +219,6 @@ export function buildFraming(
           const u = edge < 0 ? r.x - t * (1.5 + k) : r.x + r.w + t * (1.5 + k);
           if (u > t && u < f.length - t) {
             add('king', u, t + hgt / 2, t, w, hgt);
-            studCount++;
           }
         }
       }
@@ -294,7 +286,6 @@ export function buildFraming(
         const len = top - H;
         if (len > 80) {
           add('stud', u, H + len / 2, t, w, len);
-          studCount++;
         }
       }
       // наклонные обвязки по обоим скатам: угол тот же, что у кровли
@@ -315,22 +306,9 @@ export function buildFraming(
         });
       }
     }
-
-    infos.push({
-      id: f.id,
-      start: [0, 0],
-      dir: [1, 0],
-      normal: [0, 1],
-      length: f.length,
-      sections: f.sections,
-      spacing: f.spacing,
-      openRects: ops,
-      studs: studCount,
-      pieces: members.filter((m) => m.wall === f.id && m.lumber).length,
-    });
   }
 
-  return { members, walls: infos };
+  return { members };
 }
 
 /** Gable roof: rafters, ridge, ceiling joists with optional collars. */
@@ -445,7 +423,7 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
   return out.map((m) => ({ ...m, layer: 'roof' as const }));
 }
 
-export function roofGeometry(h: HouseConfig, board: BoardConfig, roof: RoofConfig) {
+export function roofGeometry(h: HouseConfig, roof: RoofConfig) {
   const span = roof.ridge === 'X' ? h.widthY : h.lengthX;
   const run = span / 2;
   const slope = (roof.slope * Math.PI) / 180;
@@ -453,7 +431,6 @@ export function roofGeometry(h: HouseConfig, board: BoardConfig, roof: RoofConfi
   const ridgeLen = (roof.ridge === 'X' ? h.lengthX : h.widthY) + roof.gableOverhang * 2;
   const rafterLen = (run + roof.eaveOverhang) / Math.cos(slope);
   const area = 2 * rafterLen * ridgeLen;
-  void board;
   return { rise, run, ridgeLen, rafterLen, area, topOfWall: h.wallHeight };
 }
 

@@ -1,4 +1,4 @@
-import type { Computed } from './calc';
+import { SCHEMA_VERSION, type Computed } from './calc';
 import type { Project } from './types';
 import { fmt, money } from './cut';
 import { roofGeometry, autoHeader, openingRect } from './geometry';
@@ -8,7 +8,7 @@ import { buildTiers } from './tiers';
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string));
 
 export function buildReportHtml(p: Project, c: Computed): string {
-  const rg = roofGeometry(p.house, p.board, p.roof);
+  const rg = roofGeometry(p.house, p.roof);
   const rows = c.materials
     .map(
       (m) => `<tr><td>${esc(m.label)}<span class="dim">${esc(m.size)}</span></td>
@@ -198,6 +198,30 @@ ${physRows}
 </body></html>`;
 }
 
+/**
+ * Печать отчёта: новое окно, а если браузер его заблокировал (PWA, iOS) —
+ * скрытый iframe. Возвращает false, если печать вообще не удалось запустить.
+ */
+export function printReport(p: Project, c: Computed): boolean {
+  const html = buildReportHtml(p, c);
+  const w = window.open('', '_blank');
+  if (w) {
+    w.document.write(html);
+    w.document.close();
+    return true;
+  }
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  frame.srcdoc = html;
+  frame.onload = () => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 60000);
+  };
+  document.body.append(frame);
+  return true;
+}
+
 export function downloadBlob(name: string, content: string, type = 'text/plain') {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
@@ -242,5 +266,5 @@ export function toCsv(p: Project, c: Computed) {
 }
 
 export function toJson(p: Project) {
-  return JSON.stringify({ app: 'NovoStroy', version: 1, project: p }, null, 2);
+  return JSON.stringify({ app: 'NovoStroy', version: SCHEMA_VERSION, project: p }, null, 2);
 }

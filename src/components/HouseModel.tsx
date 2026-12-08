@@ -153,7 +153,7 @@ export function RoofSlab({
   /** полупрозрачная кровля: стропильная система должна читаться сквозь скат */
   ghost?: boolean;
 }) {
-  const rg = roofGeometry(p.house, p.board, p.roof);
+  const rg = roofGeometry(p.house, p.roof);
   const slope = (p.roof.slope * Math.PI) / 180;
   // половина длины скатa по горизонтали — от конька до края свеса
   const S = 0.001; // мм -> м

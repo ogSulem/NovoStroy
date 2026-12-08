@@ -180,26 +180,16 @@ export default function HousePanel({ c }: { c: Computed }) {
         )}
 
         <Divider label="раскрой" />
-        <div className="grid grid-cols-2 gap-2.5">
-          <NumField
-            label="Длина доски, мм"
-            value={board.stockLength}
-            min={2400}
-            max={12000}
-            step={100}
-            onNum={(v) => patch('board', { stockLength: Math.round(v / 100) * 100 })}
-            hint="Сколько можно купить целым куском"
-          />
-          <Select
-            label="Угол каркаса"
-            value={board.corner}
-            onChange={(v) => patch('board', { corner: v as 'stack' | 'flush' })}
-            options={[
-              { value: 'stack', label: 'Три доски в накладку' },
-              { value: 'flush', label: 'Сдвоенный угол' },
-            ]}
-          />
-        </div>
+        {/* длины склада задаются ниже одним местом — здесь только угол */}
+        <Select
+          label="Угол каркаса"
+          value={board.corner}
+          onChange={(v) => patch('board', { corner: v as 'stack' | 'flush' })}
+          options={[
+            { value: 'stack', label: 'Три доски в накладку' },
+            { value: 'flush', label: 'Сдвоенный угол' },
+          ]}
+        />
       </Card>
 
       <Card
@@ -241,7 +231,11 @@ export default function HousePanel({ c }: { c: Computed }) {
         <ul className="divide-y text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
           <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Стоек по стене A</span>
-            <span className="tnum font-bold">{h.sectionsX + 1}</span>
+            {/* «секции + 1» — это линии сетки, а не стойки: углы, простенки, стойки
+                проёма и подоконные считаются отдельно, поэтому берём факт из каркаса */}
+            <span className="tnum font-bold">
+              {c.members.filter((m) => m.wall === 'A' && (m.kind === 'stud' || m.kind === 'king' || m.kind === 'cripple')).length}
+            </span>
           </li>
           <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Шаг по X</span>

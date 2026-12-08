@@ -46,7 +46,7 @@ for (const t of HOUSE_TEMPLATES) {
   const p = t.make();
   const { members } = buildFraming(p.house, p.board, wallFrames(p.house), p.openings);
   const roof = buildRoof(p.house, p.roof);
-  const rg = roofGeometry(p.house, p.board, p.roof);
+  const rg = roofGeometry(p.house, p.roof);
   const H = p.house.wallHeight;
   const slope = (p.roof.slope * Math.PI) / 180;
   const top = H + rg.rise;

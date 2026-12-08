@@ -78,6 +78,8 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
   const T = c.thermal;
   const L = c.loads;
   const humidityLabel = t.humidity === 'dry' ? 'сухой' : t.humidity === 'wet' ? 'мокрый' : 'нормальный';
+  // снеговой район из справочника города (СП 131.13330): подсказка, если в проекте задан другой
+  const regionSnow = REGIONS.find((r) => r.name === t.region)?.snow ?? null;
 
   return (
     <div className="space-y-3">
@@ -149,6 +151,21 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
               </div>
             );
           })}
+          {/* развёртка стены по слоям: видно, какой слой даёт основное R */}
+          <details className="rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
+            <summary className="cursor-pointer text-[11.5px] font-bold">Слои стены: откуда берётся R</summary>
+            <ul className="mt-1.5 space-y-0.5">
+              {T.layers.map((l, i) => (
+                <li key={`${l.name}-${i}`} className="flex items-baseline justify-between gap-2 text-[10.5px]">
+                  <span style={{ color: 'var(--text-dim)' }}>{l.name}</span>
+                  {/* у пароизоляции толщины нет — у неё нормируется сопротивление паропроницанию */}
+                  <span className="tnum shrink-0 font-semibold">
+                    {l.r > 0 ? `${fmt(l.r, 2)} м²·°С/Вт` : `μ ${fmt(l.mu, 2)}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
           <div className="rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
             <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
               <span className="font-bold">Среднее по фасаду</span>
@@ -164,6 +181,7 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
         <div className="mt-2 grid grid-cols-3 gap-2">
           <Stat label="U стены" value={fmt(T.uWall, 2)} unit="Вт/(м²·К)" tone="muted" />
           <Stat label="ГСОП" value={fmt(T.gsop, 0)} unit="°С·сут" tone="muted" />
+          <Stat label="Снеговой район города" value={String(regionSnow ?? '—')} tone="muted" />
           <Stat label="Однородность" value={fmt(T.homogeneity, 2)} tone="muted" />
         </div>
         {!project.insulation.enabled ? (
@@ -265,6 +283,9 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             <div className="mt-1.5">
               <Gauge label="Прогиб" value={L.deflection} limit={L.deflectionLimit} unit="мм" />
             </div>
+            <p className="mt-1 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+              Сечение использовано на {Math.round(L.rafterUtilization * 100)} % · нагрузка {fmt(L.rafterLoad, 0)} кг/м
+            </p>
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between">
@@ -284,6 +305,9 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             <div className="mt-1.5">
               <Gauge label="Прогиб" value={L.joistDeflection} limit={L.joistLimit} unit="мм" />
             </div>
+            <p className="mt-1 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+              Сечение использовано на {Math.round(L.joistUtilization * 100)} % · нагрузка {fmt(L.floorLoad, 0)} кг/м²
+            </p>
           </div>
         </div>
         <p className="mt-2 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
@@ -297,6 +321,14 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
           <NumField label="Снеговой район" value={l.snowRegion} min={1} max={8} onNum={(v) => setProject((p) => void (p.loads.snowRegion = Math.round(v)))} />
           <NumField label="Ветровой район" value={l.windRegion} min={1} max={7} onNum={(v) => setProject((p) => void (p.loads.windRegion = Math.round(v)))} />
         </div>
+        {regionSnow !== null && regionSnow !== l.snowRegion && (
+          <button
+            className="btn btn-sm mt-2 min-h-9 w-full justify-start text-left text-[11px]"
+            onClick={() => setProject((p) => void (p.loads.snowRegion = regionSnow))}
+          >
+            <AlertTriangle size={12} /> {t.region} по СП 131.13330 — район {regionSnow}. Поставить?
+          </button>
+        )}
         <div className="mt-2 grid grid-cols-2 gap-2.5">
           <NumField
             label="Полезная нагрузка, кг/м²"
@@ -306,7 +338,7 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             onNum={(v) => setProject((p) => void (p.loads.floorLive = Math.round(v)))}
           />
           <NumField
-            label="Обрешётка, кг/м²"
+            label="Кровельный пирог, кг/м²"
             value={l.roofDeck}
             min={0}
             max={120}
@@ -315,7 +347,8 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Stat label="Снег на грунте" value={fmt(L.snowGround, 0)} unit="кг/м²" tone="muted" />
-          <Stat label="Снег на кровле" value={fmt(L.snow, 0)} unit="кг/м²" tone="warn" />
+          {/* μ — коэффициент перехода от веса снега на грунте к нагрузке на кровлю (СП 20.13330 п. 10.4) */}
+          <Stat label={`Снег на кровле · μ ${fmt(L.mu, 2)}`} value={fmt(L.snow, 0)} unit="кг/м²" tone="warn" />
           <Stat label="Ветровое давление" value={fmt(L.windPressure, 0)} unit="кг/м²" tone="muted" />
           <Stat label="Кровля + снег" value={fmt(L.roofWeight, 0)} unit="кг/м²" tone="accent" />
         </div>

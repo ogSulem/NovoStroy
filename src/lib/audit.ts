@@ -20,8 +20,10 @@ export function audit(p: Project, c: Computed): Issue[] {
 
   // Шаг стоек: важно не «одинаково по осям», а не реже проектного.
   // Разный шаг по стенам — норма (стены считаются отдельно), а вот стойки
-  // реже расчётного шага — потеря несущей способности.
-  const nominal = Math.max(200, p.board.spacing);
+  // реже расчётного шага — потеря несущей способности. При авто-шаге опорой
+  // служит шаг раскладки (p.board.spacing пересчитывается под секции только
+  // в computeProject и в normalizeProject остаётся прежним).
+  const nominal = Math.max(200, p.board.autoSpacing ? Math.max(hx, hy) : p.board.spacing);
   const worst = Math.max(hx, hy);
   if (worst > nominal * 1.05 + 1) {
     out.push({
