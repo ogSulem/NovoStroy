@@ -172,7 +172,7 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
               <span className="tnum font-extrabold" style={{ color: 'var(--text-dim)' }}>R = {fmt(T.rWallAvg, 2)}</span>
             </div>
             <p className="mt-0.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
-              Окна {(T.glazingShare * 100).toFixed(0)} % площади при R {fmt(T.rWindow, 2)}. Справочно: норму сравнивают со
+              Окна {fmt(T.glazingShare * 100)} % площади при R {fmt(T.rWindow, 2)}. Справочно: норму сравнивают со
               стеной и с окном по отдельности (СП 50.13330, табл. 3), а не со смешанным числом.
             </p>
           </div>

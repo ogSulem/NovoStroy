@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { DEFAULT_PROJECT } from '../lib/calc';
 import { HOUSE_TEMPLATES, templateSummary } from '../lib/templates';
-import { money } from '../lib/cut';
+import { fmt, money } from '../lib/cut';
 
 export default function ProjectGallery({ open, onClose, onCloud }: { open: boolean; onClose: () => void; onCloud?: () => void }) {
   const { saved, openSaved, deleteSaved, duplicateSaved, load, setTab, toast, pasteJson, applyTemplate } = useStore();
@@ -122,7 +122,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
                     </div>
                     <div className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--text-mute)' }}>{t.note}</div>
                     <div className="mt-1 flex items-center justify-between text-[11px]">
-                      <span style={{ color: 'var(--text-mute)' }}>{s.area.toFixed(0)} м²</span>
+                      <span style={{ color: 'var(--text-mute)' }}>{fmt(s.area)} м²</span>
                       <span className="tnum font-bold">{money(s.total)}</span>
                     </div>
                   </button>
@@ -170,7 +170,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
                   </div>
                 </div>
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="chip">{x.area.toFixed(0)} м²</span>
+                  <span className="chip">{fmt(x.area)} м²</span>
                   <span className="tnum text-[12px] font-extrabold">{money(x.total)}</span>
                 </div>
               </div>

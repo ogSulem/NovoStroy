@@ -204,7 +204,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
                   <button className="block w-full p-3.5 text-left" onClick={() => { openSaved(p.id); onStart(null); }}>
                     <div className="truncate text-[12.5px] font-extrabold">{p.name}</div>
                     <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                      {p.area.toFixed(0)} м² · {ago(p.updated)}
+                      {fmt(p.area)} м² · {ago(p.updated)}
                     </div>
                     <div className="mt-3 flex items-center justify-between">
                       <span className="tnum text-[12.5px] font-extrabold">{money(p.total)}</span>
@@ -251,7 +251,7 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
                 <span className="mt-3 flex items-baseline justify-between border-t pt-2.5" style={{ borderColor: 'var(--border)' }}>
                   <span className="tnum text-[12.5px] font-extrabold">{money(s.total)}</span>
                   <span className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
-                    {s.area.toFixed(0)} м²
+                    {fmt(s.area)} м²
                   </span>
                 </span>
               </button>

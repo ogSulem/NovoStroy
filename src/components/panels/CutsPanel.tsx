@@ -55,7 +55,7 @@ export default function CutsPanel({ c }: { c: Computed }) {
                 </span>
                 <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
                   {g.boards.length} {plural(g.boards.length, 'доска', 'доски', 'досок')} · {g.totalPieces}{' '}
-                  {plural(g.totalPieces, 'деталь', 'детали', 'деталей')} · {fmt(g.volume, 2)} м³
+                  {plural(g.totalPieces, 'деталь', 'детали', 'деталей')} · {fmt(g.volume)} м³
                   {g.boards.length > 0 ? ` · ${[...new Set(g.boards.map((b) => b.stock))].sort((a, b) => a - b).join('/')} мм` : ''}
                   {' · '}
                   {money(g.cost)}

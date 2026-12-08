@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../store';
 import { cloud, cloudAvailable, type CloudProject, type Snapshot } from '../lib/cloud';
-import { money } from '../lib/cut';
+import { fmt, money } from '../lib/cut';
 
 type Tab = 'projects' | 'team' | 'history';
 
@@ -410,7 +410,7 @@ export default function CloudPanel({
                           </div>
                         </div>
                         <div className="mt-2 flex items-center justify-between">
-                          <span className="chip">{(x.area || 0).toFixed(0)} м²</span>
+                          <span className="chip">{fmt(x.area || 0)} м²</span>
                           <span className="tnum text-[12px] font-extrabold">{money(x.total || 0)}</span>
                         </div>
                       </div>
