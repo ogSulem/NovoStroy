@@ -8,6 +8,7 @@ import type {
   WallId,
 } from './types';
 import {
+  autoHeader,
   buildFloor,
   buildFoundation,
   buildFraming,
@@ -368,9 +369,14 @@ export function normalizeProject(input: Project): Project {
       line = Math.min(line, Math.max(0, sections - bays));
       width = Math.min(width, Math.round(bays * spacing));
       const bottomRaw = kind === 'window' ? num(o.bottom, 900, 0, h.wallHeight - 400) : num(o.bottom, 0, 0, h.wallHeight - 600);
-      const topRaw = num(o.top, kind === 'window' ? 2200 : 2100, bottomRaw + 300, h.wallHeight - 100);
+      // верх проёма ограничен не только обвязкой, но и перемычкой: она должна
+      // целиком встать между проёмом и верхней обвязкой, иначе доска перемычки
+      // врезается в обвязку (в шаблоне «Гараж» это давало пересечение деталей)
+      const needHeader = o.header > 0 ? Math.round(num(o.header, 0, 0, 400)) : autoHeader(width);
+      const topMax = Math.max(bottomRaw + 300, h.wallHeight - 100 - needHeader);
+      const topRaw = num(o.top, kind === 'window' ? 2200 : 2100, bottomRaw + 300, topMax);
       const bottom = Math.round(bottomRaw);
-      const top = Math.round(Math.max(bottom + 300, Math.min(topRaw, h.wallHeight - 100)));
+      const top = Math.round(Math.max(bottom + 300, Math.min(topRaw, topMax)));
       return {
         id: typeof o.id === 'string' && o.id ? o.id : `o${i + 1}-${Math.random().toString(36).slice(2, 7)}`,
         wall,
@@ -485,7 +491,7 @@ export function computeProject(input: Project): Computed {
       f.spacing = f.length / f.sections;
     }
   }
-  const { members, walls } = buildFraming(p.house, p.board, frames, p.openings);
+  const { members, walls } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
   const roofMembers = buildRoof(p.house, p.roof);
   const floorMembers = p.floor.enabled ? buildFloor(p.house, p.floor) : [];
   const foundation = buildFoundation(p.house, p.foundation.type, p.foundation.pileSpacing);
@@ -507,7 +513,7 @@ export function computeProject(input: Project): Computed {
   const stocks = p.stockLengths.length ? p.stockLengths : [p.board.stockLength];
   const pricePerLength: Record<number, number> = {};
   for (const l of stocks) pricePerLength[l] = (l * p.board.thickness * p.board.width * p.prices.lumberM3) / 1e9;
-  const cuts = cutGroups(reqs, stocks, pricePerLength);
+  const cuts = cutGroups(reqs, stocks, pricePerLength, p.board.spacing);
 
   // ---- sheathing panels
   const sheetMaterials: SheetMaterial[] = [];
@@ -522,8 +528,18 @@ export function computeProject(input: Project): Computed {
     const big = Math.max(cfg.short, cfg.long);
     const pieces: PackedPiece[] = [];
     let runOffset = 0; // накопленный сдвиг стыков по периметру — перевязка на углах
+    // фронтоны обшиваются тем же листом: раньше треугольники над стеной
+    // оставались без обшивки, и дом «светился» под скатами
+    const gableRise = p.roof.enabled
+      ? ((p.roof.ridge === 'X' ? p.house.widthY : p.house.lengthX) / 2) * Math.tan((p.roof.slope * Math.PI) / 180)
+      : 0;
+    const gables: WallId[] = p.roof.enabled ? (p.roof.ridge === 'X' ? ['B', 'D'] : ['A', 'C']) : [];
     for (const f of frames) {
-      const raw = sheathingPieces(f, p.house.wallHeight, cfg, { stagger: cfg.stagger, xOffset: runOffset });
+      const raw = sheathingPieces(f, p.house.wallHeight, cfg, {
+        stagger: cfg.stagger,
+        xOffset: runOffset,
+        rise: gables.includes(f.id) ? gableRise : 0,
+      });
       raw.forEach((r, i) => {
         const w = Math.min(Math.round(r.w), big);
         const h = Math.min(Math.round(r.h), big);
@@ -560,7 +576,7 @@ export function computeProject(input: Project): Computed {
   addSheathing('sheet-out', 'Обшивка снаружи', p.wallSheathing, false);
   addSheathing('sheet-in', 'Обшивка внутри', p.innerSheathing, true);
 
-  const wa = wallArea(p.house, frames);
+  const wa = wallArea(p.house, frames, p.roof);
   const floorArea = (p.house.lengthX * p.house.widthY) / 1e6;
   const rg = roofGeometry(p.house, p.board, p.roof);
 
@@ -1168,23 +1184,3 @@ function roleLabel(kind: string, s: { thickness: number; width: number }) {
       return `${s.thickness}×${s.width}`;
   }
 }
-
-export function openingSummary(p: Project, c: Computed) {
-  return p.openings.map((o) => {
-    const f = c.frames.find((x) => x.id === o.wall)!;
-    return {
-      ...o,
-      wallLabel: o.wall,
-      startMm: Math.round((o.line * f.spacing) / 1 * 1),
-      widthMm: Math.round(o.width),
-      headerMm: o.header,
-    };
-  });
-}
-
-export const wallName: Record<WallId, string> = {
-  A: 'Стена A — фасад',
-  B: 'Стена B — левый торец',
-  C: 'Стена C — задняя',
-  D: 'Стена D — правый торец',
-};

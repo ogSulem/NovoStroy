@@ -175,5 +175,10 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
 /** Готовые сметные наборы — переиспользуемые цены материалов и работ. */
 export function templateSummary(t: HouseTemplate) {
   const c = computeProject(t.make());
-  return { total: c.cost.total, area: c.totals.floorArea, perM2: c.cost.perM2 };
+  return {
+    total: c.cost.total,
+    area: c.totals.floorArea,
+    perM2: c.cost.perM2,
+    volume: c.totals.volumeWithWaste,
+  };
 }

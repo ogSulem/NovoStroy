@@ -38,7 +38,7 @@ const check = (name, ok, extra = '') => {
 async function call(path, opts = {}, cookie = '') {
   const res = await fetch(base + path, {
     ...opts,
-    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...(opts.headers ?? {}) },
+    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...opts.headers },
   });
   const text = await res.text();
   return { status: res.status, data: text ? JSON.parse(text) : {}, cookie: (res.headers.get('set-cookie') ?? '').split(';')[0] };

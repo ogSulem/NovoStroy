@@ -1,13 +1,6 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
-import {
-  OrbitControls,
-  ContactShadows,
-  Html,
-  Grid,
-  GizmoHelper,
-  GizmoViewport,
-} from '@react-three/drei';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, ContactShadows, Grid, GizmoHelper, GizmoViewport } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Member, Project, WallId } from '../lib/types';
 import { roofGeometry } from '../lib/geometry';
@@ -175,6 +168,24 @@ export function RoofSlab({
   const lift = ((p.roof.rafterHeight / 2) / Math.cos(slope) + 24 / 2 + 6) * S;
   const yMid = (rg.topOfWall + rg.rise) * S - (Math.sin(slope) * rg.rafterLen * S) / 2 + lift;
   const isDark = theme === 'dark';
+  // Свес не должен «парить»: у карниза ставим лобовую доску и подшивку снизу.
+  // Раньше лист кровли висел в воздухе, и сбоку дом читался как макет.
+  const eaveDepth = p.roof.eaveOverhang;
+  const eaveY = (rg.topOfWall - eaveDepth * Math.tan(slope)) * S;
+  const eaveZ = ((rg.run + eaveDepth / 2) * S);
+  const eaveOuterZ = ((rg.run + eaveDepth) * S);
+  const trim = (side: 1 | -1, key: string) => (
+    <group key={key}>
+      <mesh position={[0, eaveY - 0.09, side * eaveOuterZ]} castShadow>
+        <boxGeometry args={[rg.ridgeLen * S, 0.18, 0.03]} />
+        <meshStandardMaterial color={isDark ? '#4b4956' : '#7d7a8c'} roughness={0.6} metalness={0.15} />
+      </mesh>
+      <mesh position={[0, eaveY - 0.01, side * eaveZ]} receiveShadow>
+        <boxGeometry args={[rg.ridgeLen * S, 0.02, (eaveDepth * S) + 0.04]} />
+        <meshStandardMaterial color={isDark ? '#2a2833' : '#b3aec4'} roughness={0.95} metalness={0.02} />
+      </mesh>
+    </group>
+  );
 
   // скат: длина по коньку, толщина листа и длина по уклону; поворот вокруг
   // горизонтальной оси наклоняет его ровно по геометрии крыши
@@ -189,10 +200,19 @@ export function RoofSlab({
           metalness={0.55}
           side={THREE.DoubleSide}
           transparent={ghost}
-          opacity={ghost ? 0.22 : 1}
+          opacity={ghost ? 0.14 : 1}
           depthWrite={!ghost}
         />
       </mesh>
+      {/* лобовая доска по скату (фронтонный свес): иначе торец кровли
+          обрывался оцинкованным листом и сбоку выглядел как обрезанная жесть */}
+      {!ghost &&
+        [-1, 1].map((edge) => (
+          <mesh key={`rb${edge}`} position={[(edge * rg.ridgeLen * S) / 2, -0.1, 0]} castShadow>
+            <boxGeometry args={[0.03, 0.2, rg.rafterLen * S]} />
+            <meshStandardMaterial color={isDark ? '#3d3b49' : '#8b889a'} roughness={0.55} metalness={0.2} />
+          </mesh>
+        ))}
       {!ghost && (
         <mesh position={[0, -0.012, 0]} receiveShadow>
           <boxGeometry args={[rg.ridgeLen * S, 0.02, rg.rafterLen * S]} />
@@ -214,6 +234,7 @@ export function RoofSlab({
     <group>
       {[-1, 1].map((side) => flap(side as 1 | -1))}
       {cap}
+      {!ghost && [-1, 1].map((side) => trim(side as 1 | -1, `t${side}`))}
     </group>
   );
 
@@ -254,60 +275,178 @@ function Outlines({ members, color }: { members: Member[]; color: string }) {
   );
 }
 
-function Label({
-  position,
-  text,
-  tone = 'violet',
-  soft = false,
-}: {
-  position: [number, number, number];
+type Annotation = {
+  key: string;
+  pos: [number, number, number];
   text: string;
-  tone?: 'violet' | 'dark';
-  /** приглушённая подпись осей: не спорит с моделью */
-  soft?: boolean;
+  variant: 'axis' | 'peak' | 'dim';
+  /** цвет текста/рамки для размерных подписей (зависит от темы) */
+  color?: string;
+};
+
+const ANNOTATION_STYLE: Record<Annotation['variant'], React.CSSProperties> = {
+  axis: {
+    padding: '0 5px',
+    borderRadius: 6,
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: '0.06em',
+    lineHeight: 1.5,
+    color: 'var(--text-mute)',
+    background: 'color-mix(in oklab, var(--panel-solid) 78%, transparent)',
+    border: '1px solid var(--border)',
+    whiteSpace: 'nowrap',
+  },
+  peak: {
+    padding: '1px 7px',
+    borderRadius: 7,
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: '0.02em',
+    lineHeight: 1.5,
+    color: 'var(--text)',
+    background: 'color-mix(in oklab, var(--panel-solid) 92%, transparent)',
+    border: '1px solid var(--border-strong)',
+    boxShadow: '0 3px 12px -6px rgba(0,0,0,0.45)',
+    whiteSpace: 'nowrap',
+  },
+  dim: {
+    padding: '1px 7px',
+    borderRadius: 6,
+    fontSize: 11,
+    fontWeight: 700,
+    lineHeight: 1.5,
+    fontVariantNumeric: 'tabular-nums',
+    whiteSpace: 'nowrap',
+    background: 'color-mix(in oklab, var(--panel-solid) 90%, transparent)',
+    borderWidth: 1,
+    borderStyle: 'solid',
+    boxShadow: '0 2px 10px -5px rgba(0,0,0,0.4)',
+  },
+};
+
+/**
+ * Подписи 3D-сцены рисуем в обычном DOM поверх canvas, а не через `drei/Html`.
+ *
+ * Причины: `Html` создаёт React-корень внутри layout-эффекта, и первый по порядку
+ * узел оставался пустым — ось «A» просто не появлялась на экране, подписи
+ * прыгали при ресайзе. Здесь подписи — собственная разметка, а позицию на экране
+ * им пишет `Projector`: он живёт в сцене, проецирует точки камерой на каждом
+ * кадре и двигает готовые DOM-узлы. Подписи не «мигают» при вращении дома.
+ */
+function AnnotationLayer({
+  items,
+  ref,
+}: {
+  items: Annotation[];
+  ref?: React.Ref<HTMLDivElement>;
 }) {
-  const dark = tone === 'violet';
-  const color = soft ? 'var(--text-mute)' : dark ? '#f6f2ff' : '#1a1526';
-  const bg = soft
-    ? 'color-mix(in oklab, var(--panel-solid) 82%, transparent)'
-    : dark
-      ? 'rgba(96,62,208,0.92)'
-      : 'rgba(248,245,255,0.94)';
   return (
-    <Html position={position} center zIndexRange={[0, 1]} style={{ pointerEvents: 'none' }}>
-      <div
-        style={{
-          padding: soft ? '0 5px' : '1px 7px',
-          borderRadius: 6,
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: '0.06em',
-          lineHeight: 1.5,
-          color,
-          background: bg,
-          border: `1px solid ${soft ? 'var(--border)' : 'rgba(190,175,235,0.5)'}`,
-          boxShadow: soft ? 'none' : '0 2px 10px -4px rgba(0,0,0,0.55)',
-          whiteSpace: 'nowrap',
-          userSelect: 'none',
-          textTransform: soft ? 'none' : 'none',
-        }}
-      >
-        {text}
-      </div>
-    </Html>
+    <div
+      ref={ref}
+      data-annotations=""
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+      style={{ zIndex: 1, contain: 'layout style' }}
+    >
+      {items.map((a) => (
+        <div
+          key={a.key}
+          data-annotation={a.key}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            userSelect: 'none',
+            willChange: 'transform',
+            visibility: 'hidden',
+            ...(a.variant === 'dim'
+              ? { ...ANNOTATION_STYLE.dim, color: a.color, borderColor: `${a.color}55` }
+              : ANNOTATION_STYLE[a.variant]),
+          }}
+        >
+          {a.text}
+        </div>
+      ))}
+    </div>
   );
 }
 
+/** Проецирует точки подписей на экран и двигает DOM-узлы слоя. */
+function Projector({
+  items,
+  host,
+  occluder,
+}: {
+  items: Annotation[];
+  host: React.RefObject<HTMLDivElement | null>;
+  /** габарит дома: подпись, спрятанная за домом, не должна «висеть» на кровле */
+  occluder: THREE.Box3;
+}) {
+  const { camera, size } = useThree();
+  const vec = useMemo(() => new THREE.Vector3(), []);
+  const world = useMemo(() => new THREE.Vector3(), []);
+  const dir = useMemo(() => new THREE.Vector3(), []);
+  const ray = useMemo(() => new THREE.Ray(), []);
+  const hitPoint = useMemo(() => new THREE.Vector3(), []);
+  // узлы подписей ищем один раз, а не каждый кадр: querySelector в цикле
+  // рендера — это лишняя работа на каждом из 60 кадров в секунду
+  const nodes = useMemo(() => new Map<string, HTMLElement>(), []);
+  useEffect(() => {
+    nodes.clear();
+    const layer = host.current;
+    if (!layer) return;
+    for (const item of items) {
+      const el = layer.querySelector<HTMLElement>(`[data-annotation="${item.key}"]`);
+      if (el) nodes.set(item.key, el);
+    }
+  }, [items, host, nodes]);
+
+  useFrame(() => {
+    const layer = host.current;
+    if (!layer) return;
+    camera.getWorldPosition(world);
+    for (const item of items) {
+      const el = nodes.get(item.key);
+      if (!el) continue;
+      vec.set(item.pos[0], item.pos[1], item.pos[2]);
+      // подпись за габаритом дома — прячем: иначе ось «A» висела на скате
+      const dist = world.distanceTo(vec);
+      dir.copy(vec).sub(world).normalize();
+      ray.set(world, dir);
+      const hit = ray.intersectBox(occluder, hitPoint);
+      // дом между камерой и подписью — подпись прячем. Иначе дальняя ось «A»
+      // просвечивала сквозь скат и читалась как буква на кровле.
+      const hiddenByHouse = hit !== null && world.distanceTo(hit) < dist - 0.05;
+      vec.project(camera);
+      // за камерой, за домом или за пределами кадра — подпись прячем
+      if (hiddenByHouse || vec.z > 1 || Math.abs(vec.x) > 1.6 || Math.abs(vec.y) > 1.6) {
+        el.style.visibility = 'hidden';
+        continue;
+      }
+      const x = (vec.x * 0.5 + 0.5) * size.width;
+      const y = (-vec.y * 0.5 + 0.5) * size.height;
+      el.style.visibility = 'visible';
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+  });
+  return null;
+}
+
+/**
+ * Размерная линия в 3D: сама линия, засечки на концах и выносные линии к стене.
+ * Засечки идут ПОПЕРЁК линии (раньше они лежали вдоль неё и не читались),
+ * выносные линии связывают размер с углом дома — как на строительном чертеже.
+ */
 function DimensionLine({
   from,
   to,
-  label,
   color,
+  leaders = [],
 }: {
   from: [number, number, number];
   to: [number, number, number];
-  label: string;
   color: string;
+  leaders?: { from: [number, number, number]; to: [number, number, number] }[];
 }) {
   const line = useMemo(() => {
     const g = new THREE.BufferGeometry().setFromPoints([
@@ -316,38 +455,57 @@ function DimensionLine({
     ]);
     return g;
   }, [from, to]);
-  const mid: [number, number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
+
+  const leaderGeos = useMemo(
+    () =>
+      leaders.map((l) =>
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...l.from), new THREE.Vector3(...l.to)]),
+      ),
+    [leaders],
+  );
+
+  const material = useMemo(
+    () => new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.62 }),
+    [color],
+  );
+  const leaderMaterial = useMemo(
+    () => new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.26 }),
+    [color],
+  );
+
+  useEffect(
+    () => () => {
+      line.dispose();
+      material.dispose();
+      leaderMaterial.dispose();
+      leaderGeos.forEach((g) => g.dispose());
+    },
+    [line, material, leaderMaterial, leaderGeos],
+  );
+
+  // засечка поперёк линии: у горизонтальной — по вертикали, у вертикальной — по горизонтали
+  const dir = new THREE.Vector3(...to).sub(new THREE.Vector3(...from));
+  const vertical = Math.abs(dir.y) > Math.max(Math.abs(dir.x), Math.abs(dir.z));
+  const tick: [number, number, number] = vertical ? [0.17, 0.014, 0.014] : Math.abs(dir.x) >= Math.abs(dir.z) ? [0.014, 0.014, 0.17] : [0.17, 0.014, 0.014];
+
+  const ticks = (
+    <>
+      {[from, to].map((p, i) => (
+        <mesh key={i} position={p}>
+          <boxGeometry args={tick} />
+          <meshBasicMaterial color={color} transparent opacity={0.75} />
+        </mesh>
+      ))}
+    </>
+  );
+
   return (
     <group>
-      <primitive object={new THREE.Line(line, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }))} />
-      {/* засечки на концах: линия читается как размер, а не как провод */}
-      <mesh position={from}>
-        <boxGeometry args={[0.16, 0.012, 0.012]} />
-        <meshBasicMaterial color={color} transparent opacity={0.85} />
-      </mesh>
-      <mesh position={to}>
-        <boxGeometry args={[0.16, 0.012, 0.012]} />
-        <meshBasicMaterial color={color} transparent opacity={0.85} />
-      </mesh>
-      <Html position={mid} center zIndexRange={[0, 1]} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            padding: '1px 7px',
-            borderRadius: 6,
-            fontSize: 11,
-            fontWeight: 700,
-            lineHeight: 1.5,
-            color,
-            background: 'color-mix(in oklab, var(--panel-solid) 90%, transparent)',
-            border: `1px solid ${color}55`,
-            boxShadow: '0 2px 10px -4px rgba(0,0,0,0.5)',
-            whiteSpace: 'nowrap',
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        >
-          {label}
-        </div>
-      </Html>
+      <primitive object={new THREE.Line(line, material)} />
+      {leaderGeos.map((g, i) => (
+        <primitive key={i} object={new THREE.Line(g, leaderMaterial)} />
+      ))}
+      {ticks}
     </group>
   );
 }
@@ -357,27 +515,30 @@ function Scene({
   members,
   theme,
   view,
-  showLabels,
   showRoofSkin,
   showDimensions,
   autoRotate,
   gizmo,
   lite,
+  annotations,
+  annotationHost,
+  occluder,
 }: {
   project: Project;
   members: Member[];
   theme: 'dark' | 'light';
   view: 'house' | 'walls' | 'roof' | 'sheathing';
-  showLabels: boolean;
   showRoofSkin: boolean;
   showDimensions: boolean;
   autoRotate: boolean;
   gizmo: number;
   lite: boolean;
+  annotations: Annotation[];
+  annotationHost: React.RefObject<HTMLDivElement | null>;
+  occluder: THREE.Box3;
 }) {
   const { house, roof, wallSheathing } = project;
   const isDark = theme === 'dark';
-  const rg = roofGeometry(house, project.board, roof);
 
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
   const glassMembers = members.filter((m) => m.kind === 'glass');
@@ -404,7 +565,6 @@ function Scene({
 
   const dimSoft = isDark ? '#b49cff' : '#6733e0';
   const dims = dimensionAnchors(house, roof);
-
   return (
     <>
       {/* фон совпадает с подложкой вьюпорта: без «шва» по краям сцены */}
@@ -469,9 +629,10 @@ function Scene({
           </group>
         )}
         {shell && <HouseShell project={project} theme={theme} />}
-        {/* в разрезе каркаса — призрачная оболочка: видно и дом, и доски */}
-        {view === 'walls' && project.wallSheathing.enabled && (
-          <HouseShell project={project} theme={theme} ghost />
+        {/* в разрезе каркаса и в режиме кровли — призрачная оболочка:
+            видно и дом, и доски (в «Крыше» — контекст, на чём стоит стропильная система) */}
+        {view !== 'house' && view !== 'sheathing' && project.wallSheathing.enabled && (
+          <HouseShell project={project} theme={theme} ghost opacity={view === 'roof' ? 0.18 : 0.3} />
         )}
         {showWalls && !shell && (
           <group>
@@ -483,7 +644,8 @@ function Scene({
             {showFrame && <Outlines members={wallMembers.filter((m) => m.kind !== 'glass')} color={isDark ? '#d9c6ff' : '#5b34a8'} />}
           </group>
         )}
-        {glassMembers.length > 0 && (
+        {/* заполнение проёмов: в режиме «Крыша» стен нет, и стёкла висели бы в воздухе */}
+        {glassMembers.length > 0 && view !== 'roof' && (
           <group>
             {glassMembers.map((m) => (
               <MemberMesh key={m.id} m={m} theme={theme} />
@@ -499,46 +661,47 @@ function Scene({
             {showFrame && view === 'walls' && floorMembers.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
             {showFrame &&
               roofFrame.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
-            {showRoofSkin && <RoofSlab p={project} theme={theme} ghost={view !== 'house'} />}
+            {/* в «Крыше» показываем саму стропильную систему без листа:
+                полупрозрачный скат закрывал стропила и читался как серая плита */}
+            {showRoofSkin && view !== 'roof' && <RoofSlab p={project} theme={theme} ghost={view !== 'house'} />}
           </group>
         )}
 
-        {/* буквы осей — только на большом экране: на телефоне они перекрывают дом */}
-        {showLabels && !lite && (
+        {/* размеры: линии снаружи свеса, засечки поперёк, выносные линии к углам */}
+        {showDimensions && !lite && (
           <group>
-            {axisAnchors(house).map((a) => (
-              <Label key={a.text} position={a.pos} text={a.text} soft />
-            ))}
-            <Label
-              position={[0, house.wallHeight * S + rg.rise * S + 0.24, 0]}
-              text="конёк"
-              tone="dark"
+            <DimensionLine
+              from={[-house.lengthX * S / 2, 0, dims.length.z]}
+              to={[house.lengthX * S / 2, 0, dims.length.z]}
+              color={dimSoft}
+              leaders={[
+                { from: [-house.lengthX * S / 2, 0, house.widthY * S / 2], to: [-house.lengthX * S / 2, 0, dims.length.z + 0.12] },
+                { from: [house.lengthX * S / 2, 0, house.widthY * S / 2], to: [house.lengthX * S / 2, 0, dims.length.z + 0.12] },
+              ]}
+            />
+            <DimensionLine
+              from={[dims.width.x, 0, -house.widthY * S / 2]}
+              to={[dims.width.x, 0, house.widthY * S / 2]}
+              color={dimSoft}
+              leaders={[
+                { from: [house.lengthX * S / 2, 0, -house.widthY * S / 2], to: [dims.width.x + 0.12, 0, -house.widthY * S / 2] },
+                { from: [house.lengthX * S / 2, 0, house.widthY * S / 2], to: [dims.width.x + 0.12, 0, house.widthY * S / 2] },
+              ]}
+            />
+            <DimensionLine
+              from={[dims.height.x, 0, dims.height.z]}
+              to={[dims.height.x, house.wallHeight * S, dims.height.z]}
+              color={dimSoft}
+              leaders={[
+                { from: [-house.lengthX * S / 2, 0, dims.height.z], to: [dims.height.x, 0, dims.height.z] },
+                { from: [-house.lengthX * S / 2, house.wallHeight * S, house.widthY * S / 2], to: [dims.height.x, house.wallHeight * S, dims.height.z] },
+              ]}
             />
           </group>
         )}
-
-        {/* dimensions */}
-        {showDimensions && !lite && <group>
-          <DimensionLine
-            from={[-house.lengthX * S / 2, 0, dims.length.z]}
-            to={[house.lengthX * S / 2, 0, dims.length.z]}
-            label={`${house.lengthX} мм`}
-            color={dimSoft}
-          />
-          <DimensionLine
-            from={[dims.width.x, 0, -house.widthY * S / 2]}
-            to={[dims.width.x, 0, house.widthY * S / 2]}
-            label={`${house.widthY} мм`}
-            color={dimSoft}
-          />
-          <DimensionLine
-            from={[dims.height.x, 0, dims.height.z]}
-            to={[dims.height.x, house.wallHeight * S, dims.height.z]}
-            label={`${house.wallHeight} мм`}
-            color={dimSoft}
-          />
-        </group>}
       </group>
+
+      {annotations.length > 0 && <Projector items={annotations} host={annotationHost} occluder={occluder} />}
 
       <OrbitControls
         makeDefault
@@ -588,9 +751,9 @@ export default function HouseModel({
   autoRotate?: boolean;
   className?: string;
 }) {
-  const diag = Math.max(project.house.lengthX, project.house.widthY) * 0.001;
   const gizmo = useGizmoMargin();
   const lite = useLite();
+  const annotationHost = useRef<HTMLDivElement>(null);
   // габариты модели в метрах — по ним камера вписывает дом в кадр на любом экране
   const model = useMemo(() => {
     const L = project.house.lengthX * 0.001;
@@ -604,13 +767,55 @@ export default function HouseModel({
       radius: Math.sqrt(hx * hx + hy * hy + hz * hz),
       center: [0, hy * 0.42, 0] as [number, number, number],
       diag: Math.max(L, W),
+      house: project.house,
+      roof: project.roof,
+      wallHeight: H,
+      rise,
     };
-  }, [project.house.lengthX, project.house.widthY, project.house.wallHeight, project.roof.enabled, project.roof.slope]);
-  void diag;
+  }, [project.house, project.roof]);
+  // габарит дома для проверки перекрытия подписей: чуть меньше самого дома,
+  // чтобы подписи, стоящие на земле у угла, не считались «за домом»
+  const occluder = useMemo(() => {
+    const L = project.house.lengthX * 0.001;
+    const W = project.house.widthY * 0.001;
+    const H = project.house.wallHeight * 0.001 + model.rise;
+    return new THREE.Box3(
+      new THREE.Vector3(-L / 2 + 0.05, 0, -W / 2 + 0.05),
+      new THREE.Vector3(L / 2 - 0.05, H - 0.05, W / 2 - 0.05),
+    );
+  }, [project.house, model.rise]);
+
+  const dims = dimensionAnchors(model.house, model.roof);
+  const dimColor = theme === 'dark' ? '#b49cff' : '#6733e0';
+  // подписи собираем один раз: оси A…D на земле, «конёк» над коньком, три размера
+  const annotations = useMemo(() => {
+    const out: Annotation[] = [];
+    // на телефоне размеры и буквы осей не показываем: они перекрывают дом,
+    // а сама сцена рисуется без размерных линий (lite)
+    if (lite) return out;
+    if (showLabels) {
+      for (const a of axisAnchors(model.house, model.roof)) {
+        out.push({ key: `axis-${a.text}`, pos: a.pos, text: a.text, variant: 'axis' });
+      }
+      if (model.roof.enabled) {
+        out.push({ key: 'peak', pos: [0, model.wallHeight + model.rise + 0.3, 0], text: 'конёк', variant: 'peak' });
+      }
+    }
+    if (showDimensions) {
+      out.push(
+        { key: 'dim-l', pos: [0, 0, dims.length.z], text: `${model.house.lengthX} мм`, variant: 'dim', color: dimColor },
+        { key: 'dim-w', pos: [dims.width.x, 0, 0], text: `${model.house.widthY} мм`, variant: 'dim', color: dimColor },
+        { key: 'dim-h', pos: [dims.height.x, model.wallHeight / 2, dims.height.z], text: `${model.house.wallHeight} мм`, variant: 'dim', color: dimColor },
+      );
+    }
+    return out;
+  }, [lite, showLabels, showDimensions, model, dims, dimColor]);
+
   return (
     <div className={className} style={{ width: '100%', height: '100%' }}>
       <Canvas
-        shadows={lite ? 'basic' : 'soft'}
+        // three r187: PCFSoftShadowMap удалён — используем PCF, на телефоне basic
+        shadows={lite ? 'basic' : true}
         dpr={lite ? [1, 1.5] : [1, 2]}
         performance={{ min: 0.5 }}
         resize={{ debounce: { scroll: 50, resize: 120 } }}
@@ -624,15 +829,18 @@ export default function HouseModel({
             members={members}
             theme={theme}
             view={view}
-            showLabels={showLabels}
             showRoofSkin={showRoofSkin}
             showDimensions={showDimensions}
             autoRotate={autoRotate}
             gizmo={gizmo}
             lite={lite}
+            annotations={annotations}
+            annotationHost={annotationHost}
+            occluder={occluder}
           />
         </Suspense>
       </Canvas>
+      {annotations.length > 0 && <AnnotationLayer ref={annotationHost} items={annotations} />}
     </div>
   );
 }

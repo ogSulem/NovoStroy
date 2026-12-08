@@ -10,8 +10,6 @@ import type {
   WallInfo,
 } from './types';
 
-export const WALL_LABELS: Record<WallId, string> = { A: 'A', B: 'B', C: 'C', D: 'D' };
-
 export interface WallFrame {
   id: WallId;
   origin: [number, number, number];
@@ -96,6 +94,7 @@ export function buildFraming(
   board: BoardConfig,
   frames: WallFrame[],
   openings: Opening[],
+  roof?: RoofConfig,
 ): FrameResult {
   const members: Member[] = [];
   const t = board.thickness;
@@ -144,18 +143,47 @@ export function buildFraming(
       });
     };
 
-    // bottom plate (laid flat: 160 across the wall, 60 up)
-    add('plate', f.length / 2, t / 2, f.length, w, t);
-    // top strapping
+    // обвязка: продольные стены (A/C) дают доску во всю длину, поперечные
+    // (B/D) встают между ними — иначе на каждом углу две доски лежали друг
+    // в друге (двойной расход и «дрожащая» геометрия в 3D)
     const straps = Math.max(1, Math.round(board.topStrapping));
+    // поперечная обвязка встаёт вплотную к внутренней грани продольной:
+    // так доски не пересекаются, а замок угла остаётся жёстким
+    const plateLen = f.id === 'A' || f.id === 'C' ? f.length : Math.max(200, f.length - w * 2);
+
+    // bottom plate (laid flat: 160 across the wall, 60 up)
+    add('plate', f.length / 2, t / 2, plateLen, w, t);
+    // top strapping
     for (let i = 0; i < straps; i++) {
-      add('plate', f.length / 2, H - t / 2 - i * t, f.length, w, t);
+      add('plate', f.length / 2, H - t / 2 - i * t, plateLen, w, t);
     }
 
-    // studs on every grid line, cut around openings
+    // стойки усиления проёма занимают места на сетке: эти позиции резервируем,
+    // иначе на линии проёма ставились и стойка каркаса, и «king» — доска
+    // считалась дважды, а в 3D две доски стояли друг в друге
+    const reserved: number[] = [];
+    for (const { o, r } of pairs) {
+      for (const edge of [-1, 1]) {
+        const u = edge < 0 ? r.x - t / 2 : r.x + r.w + t / 2;
+        if (u > t && u < f.length - t) reserved.push(u);
+      }
+      for (let k = 0; k < Math.min(3, o.supports); k++) {
+        for (const edge of [-1, 1]) {
+          const u = edge < 0 ? r.x - t * (1.5 + k) : r.x + r.w + t * (1.5 + k);
+          if (u > t && u < f.length - t) reserved.push(u);
+        }
+      }
+    }
+    const taken = (u: number) => reserved.some((c) => Math.abs(c - u) < t - 1);
+
+    // studs on every grid line, cut around openings.
+    // Крайние линии сетки — это углы: там стоит угловая стойка (одна на угол),
+    // поэтому стеновые стойки в самых концах не дублируем.
     for (let i = 0; i <= f.sections; i++) {
+      if (i === 0 || i === f.sections) continue;
       const uRaw = i * f.spacing;
       const u = clamp(uRaw, t / 2 + 1, f.length - t / 2 - 1);
+      if (taken(u)) continue;
       const cuts = ops
         .filter((r) => u > r.x - t / 2 - 1 && u < r.x + r.w + t / 2 + 1)
         .sort((a, b) => a.z - b.z);
@@ -166,7 +194,13 @@ export function buildFraming(
           add('cripple', u, z0 + len / 2, t, w, len);
           studCount++;
         }
-        z0 = Math.max(z0, r.z + r.h);
+        // над проёмом стойка стоит НА перемычке: раньше она начиналась от верха
+        // проёма и проходила сквозь перемычку — доска считалась дважды,
+        // а в разрезе каркаса две детали были видны одна в другой
+        const overHeader = (pairs.find((pp) => pp.r === r)?.o.header || 0) > 0
+          ? (pairs.find((pp) => pp.r === r)!.o.header)
+          : autoHeader(r.w);
+        z0 = Math.max(z0, r.z + r.h + overHeader);
       }
       const rest = H - t * straps - z0;
       if (rest > 80) {
@@ -185,19 +219,22 @@ export function buildFraming(
           studCount++;
         }
       }
-      // trimmers under the header / beside the opening
+      // доборные стойки усиления стоят вплотную к стойкам проёма
       for (let k = 0; k < Math.min(3, o.supports); k++) {
+        const hgt = H - t * (straps + 1);
         for (const edge of [-1, 1]) {
           const u = edge < 0 ? r.x - t * (1.5 + k) : r.x + r.w + t * (1.5 + k);
           if (u > t && u < f.length - t) {
-            add('king', u, t + (H - t * (straps + 1)) / 2, t, w, H - t * (straps + 1));
+            add('king', u, t + hgt / 2, t, w, hgt);
             studCount++;
           }
         }
       }
 
       const header = o.header > 0 ? o.header : autoHeader(r.w);
-      const along = r.w + t * 2;
+      // длина по чистому проёму: раньше перемычка была на 2t длиннее и заходила
+      // внутрь стоек проёма — та же доска учитывалась дважды
+      const along = r.w;
       add('header', r.x + r.w / 2, r.z + r.h + header / 2, along, w, header);
       if (o.kind === 'window') {
         add('sill', r.x + r.w / 2, r.z + t / 2, along, w, t);
@@ -219,9 +256,55 @@ export function buildFraming(
       });
     }
 
-    // corner posts
-    for (const u of [t / 2, f.length - t / 2]) {
-      add('corner', u, (H - t) / 2, t, w, H - t);
+    // Угловая стойка: на каждый из четырёх углов дома — ровно одна. Стены
+    // берут свой угол по очереди (A — начало, B/C/D — конец), иначе в одном
+    // и том же месте стояли две доски, и пиломатериал считался дважды.
+    // углы дома: A — левый-передний, B — левый-задний, C — правый-задний,
+    // D — правый-передний; каждый угол собирается одной стойкой
+    const cornerU = f.id === 'A' || f.id === 'D' ? t / 2 : f.length - t / 2;
+    const cornerH = H - t * (straps + 1);
+    add('corner', cornerU, t + cornerH / 2, t, w, cornerH);
+
+    // Фронтон: треугольник над верхней обвязкой. Раньше его вообще не было
+    // в каркасе — в разрезе «Каркас» торцевые стены заканчивались обвязкой,
+    // и над домом зияла дыра под скатами, хотя на чертеже фронтон есть.
+    const isGable = Boolean(roof?.enabled) && (roof!.ridge === 'X' ? f.id === 'B' || f.id === 'D' : f.id === 'A' || f.id === 'C');
+    if (isGable) {
+      const slope = (roof!.slope * Math.PI) / 180;
+      const rise = (f.length / 2) * Math.tan(slope);
+      const cos = Math.cos(slope);
+      // линия нижней грани наклонной обвязки: от обвязки стены к коньку
+      const rakeTop = (u: number) => H + rise * (1 - Math.abs((2 * u) / f.length - 1));
+      // конёк лежит на стойках: у вершины стойка подрезается под него,
+      // иначе доска проходит сквозь коньковый прогон
+      const apexBottom = H + rise - 200;
+      // стойки фронтона стоят на обвязке и упираются в наклонную обвязку
+      for (let i = 1; i < f.sections; i++) {
+        const u = i * f.spacing;
+        const top = Math.min(rakeTop(u) - t / cos, apexBottom);
+        const len = top - H;
+        if (len > 80) {
+          add('stud', u, H + len / 2, t, w, len);
+          studCount++;
+        }
+      }
+      // наклонные обвязки по обоим скатам: угол тот же, что у кровли
+      for (const side of [-1, 1]) {
+        const half = Math.hypot(f.length / 2, rise);
+        const u = f.length / 2 - (side * f.length) / 4;
+        const y = H + rise / 2 - (t / 2) / cos;
+        const angle = Math.atan2(rise, f.length / 2) * -side;
+        const s3: [number, number, number] = axis === 'x' ? [half, t, w] : [w, t, half];
+        members.push({
+          id: uid('m'),
+          kind: 'plate',
+          c: forward(f, u, 0, y),
+          s: s3,
+          rot: axis === 'x' ? { axis: [0, 0, 1], angle } : { axis: [1, 0, 0], angle },
+          wall: f.id,
+          lumber: { section, length: Math.round(half) },
+        });
+      }
     }
 
     infos.push({
@@ -272,6 +355,9 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
     lumber: { section: { thickness: 60, width: 200 }, length: ridgeLen },
   });
 
+  const takenAlong = (pos: number) =>
+    Math.abs(pos + (alongX ? h.lengthX : h.widthY) / 2) < 90 ||
+    Math.abs(pos - (alongX ? h.lengthX : h.widthY) / 2) < 90;
   for (let i = 0; i <= positions; i++) {
     const p = (i / positions - 0.5) * (alongX ? h.lengthX : h.widthY);
     for (const side of [-1, 1]) {
@@ -297,15 +383,20 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
     }
     // Потолочная балка (затяжка): верх заподлицо с обвязкой стены. Раньше она
     // лежала ПОВЕРХ стены, и у карниза, где высота чердака нулевая, концы балок
-    // торчали сквозь кровлю ровным пунктиром.
+    // торчали сквозь кровлю ровным пунктиром. Длина — по внутреннему обмеру:
+    // концы балок не должны врезаться в корпус продольных стен и в стойки.
+    const wallDepth = 160; // корпус наружной стены, мм (60×160)
+    const ceilingSpan = Math.max(200, span - 2 * wallDepth);
+    // балки не должны стоять там, где уже прошла доска обвязки/угол
+    if (takenAlong(p)) continue;
     out.push({
       id: uid('j'),
       kind: 'joist',
       c: alongX ? [p, topOfWall - joistSec.width / 2, 0] : [0, topOfWall - joistSec.width / 2, p],
       s: alongX
-        ? [joistSec.thickness, joistSec.width, span]
-        : [span, joistSec.width, joistSec.thickness],
-      lumber: { section: joistSec, length: span },
+        ? [joistSec.thickness, joistSec.width, ceilingSpan]
+        : [ceilingSpan, joistSec.width, joistSec.thickness],
+      lumber: { section: joistSec, length: ceilingSpan },
     });
     const addCollar = roof.collars === 'always' || (roof.collars === 'auto' && rafterLen > 4500);
     if (addCollar) {
@@ -357,12 +448,23 @@ export function roofGeometry(h: HouseConfig, board: BoardConfig, roof: RoofConfi
   return { rise, run, ridgeLen, rafterLen, area, topOfWall: h.wallHeight };
 }
 
-export function wallArea(h: HouseConfig, frames: WallFrame[]) {
+/**
+ * Площадь стен: прямоугольники плюс треугольники фронтонов.
+ * Без фронтонов площадь наружных стен занижалась на 10–15 %, а вместе с ней
+ * утеплитель, обшивка и работы.
+ */
+export function wallArea(h: HouseConfig, frames: WallFrame[], roof?: RoofConfig) {
   let gross = 0;
   let openings = 0;
   for (const f of frames) {
     gross += f.length * h.wallHeight;
     for (const o of f.openRects) openings += o.w * o.h;
+  }
+  if (roof?.enabled) {
+    const gables = roof.ridge === 'X' ? ['B', 'D'] : ['A', 'C'];
+    const rise = (roof.ridge === 'X' ? h.widthY : h.lengthX) / 2 * Math.tan((roof.slope * Math.PI) / 180);
+    const span = roof.ridge === 'X' ? h.widthY : h.lengthX;
+    gross += gables.length * 0.5 * span * rise;
   }
   return { gross, openings, net: gross - openings };
 }
@@ -400,7 +502,7 @@ export function sheathingPieces(
   frame: WallFrame,
   H: number,
   cfg: { short: number; long: number; minPiece: number; orientation: 'vertical' | 'horizontal' },
-  opts: { stagger?: boolean; xOffset?: number } = {},
+  opts: { stagger?: boolean; xOffset?: number; rise?: number } = {},
 ): RectPiece[] {
   const vertical = cfg.orientation === 'vertical';
   // лист «поперёк» стены и «вверх»
@@ -411,12 +513,14 @@ export function sheathingPieces(
   const xOff = across > 0 ? (((opts.xOffset ?? 0) % across) + across) % across : 0;
 
   const L = frame.length;
-  const rows = Math.max(1, Math.ceil(H / up - 1e-6));
+  // для фронтона ряды продолжаются выше стены — до вершины треугольника
+  const Htot = H + (opts.rise ?? 0);
+  const rows = Math.max(1, Math.ceil(Htot / up - 1e-6));
   const pieces: RectPiece[] = [];
 
   for (let r = 0; r < rows; r++) {
     const z0 = r * up;
-    const h = Math.min(up, H - z0);
+    const h = Math.min(up, Htot - z0);
     if (h < 80) continue;
     // вразбежку: каждый второй ряд (гориз.) / столбец (верт.) сдвинут на пол-листа
     const rowShift = stagger && !vertical && r % 2 === 1 ? across / 2 : 0;
@@ -434,6 +538,32 @@ export function sheathingPieces(
       let cells: Rect[] = [{ x: x0, z: z0, w, h }];
       for (const op of frame.openRects) cells = cells.flatMap((cell) => subtract(cell, op));
 
+      // фронтон: лист обрезается по наклону ската, выше линии — пустота.
+      // Раньше фронтоны в раскладке обшивки не участвовали вовсе.
+      if (opts.rise && opts.rise > 0) {
+        const rise = opts.rise;
+        // линия нижней плоскости ската над стеной (0 — у карниза, макс. — в коньке)
+        const rake = (x: number) => H + rise * (1 - Math.abs((2 * x) / L - 1));
+        const trimmed: Rect[] = [];
+        for (const cell of cells) {
+          const mid = L / 2;
+          const parts =
+            cell.x < mid && cell.x + cell.w > mid
+              ? [
+                  { ...cell, w: mid - cell.x },
+                  { ...cell, x: mid, w: cell.x + cell.w - mid },
+                ]
+              : [cell];
+          for (const part of parts) {
+            // наклон линеен, поэтому минимум по краям — точная граница
+            const top = Math.min(rake(part.x), rake(part.x + part.w));
+            const h = Math.min(part.h, top - part.z);
+            if (h >= 80) trimmed.push({ ...part, h });
+          }
+        }
+        cells = trimmed;
+      }
+
       for (const cell of cells) {
         if (cell.w < 80 || cell.h < 80) continue;
         // кусок «резаный», если он не целый лист или начинается/кончается не на стыке модуля
@@ -446,10 +576,6 @@ export function sheathingPieces(
   return pieces;
 }
 
-export interface ExtraBuilder {
-  members: Member[];
-}
-
 /** Половое перекрытие: лаги с шагом, обвязка по периметру, обшивка, утепление. */
 export function buildFloor(h: HouseConfig, floor: { joistThickness: number; joistHeight: number; spacing: number }): Member[] {
   const out: Member[] = [];
@@ -457,17 +583,22 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
   const W = h.widthY;
   const n = Math.max(1, Math.round(L / floor.spacing));
   const sec: Section = { thickness: floor.joistThickness, width: floor.joistHeight };
+  // лага укладывается между продольными обвязками — концы не врезаем в доску обвязки
+  const joistSpan = Math.max(200, W - 2 * floor.joistThickness);
   for (let i = 0; i <= n; i++) {
     const x = -L / 2 + (i * L) / n;
+    // крайние лаги — это и есть торцевая обвязка, отдельной доской их не дублируем
+    if (Math.abs(Math.abs(x) - L / 2) < 1) continue;
     out.push({
       id: uid('fj'),
       kind: 'joist',
       c: [x, -floor.joistHeight / 2, 0],
-      s: [floor.joistThickness, floor.joistHeight, W],
-      lumber: { section: sec, length: W },
+      s: [floor.joistThickness, floor.joistHeight, joistSpan],
+      lumber: { section: sec, length: joistSpan },
     });
   }
-  // rim joists (обвязка по периметру)
+  // rim joists (обвязка по периметру): продольные идут во всю длину, торцевые
+  // встают МЕЖДУ ними — иначе на углах перекрытия две доски лежали друг в друге
   for (const z of [-W / 2, W / 2]) {
     out.push({
       id: uid('rim'),
@@ -477,13 +608,14 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
       lumber: { section: sec, length: L },
     });
   }
+  const rimSpan = Math.max(200, W - 2 * floor.joistThickness);
   for (const x of [-L / 2, L / 2]) {
     out.push({
       id: uid('rim'),
       kind: 'rim',
       c: [x, -floor.joistHeight / 2, 0],
-      s: [floor.joistThickness, floor.joistHeight, W],
-      lumber: { section: sec, length: W },
+      s: [floor.joistThickness, floor.joistHeight, rimSpan],
+      lumber: { section: sec, length: rimSpan },
     });
   }
   // прогон (балка) по центру, если пролёт лаг больше 4,5 м
@@ -498,27 +630,37 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
     const posts = Math.max(2, Math.round(L / 2500) + 1);
     for (let i = 0; i < posts; i++) {
       const x = -L / 2 + (i * L) / (posts - 1);
+      // стойка стоит ПОД прогоном: её верх — низ прогона, иначе детали
+      // пересекались, а в разрезе стойка «прорастала» сквозь балку
       out.push({
         id: uid('post'),
         kind: 'block',
-        c: [x, -floor.joistHeight - 180, 0],
+        c: [x, -floor.joistHeight - 180 - 50, 0],
         s: [100, 100, 100],
         lumber: { section: { thickness: 100, width: 100 }, length: 100 },
       });
     }
   }
 
-  // blocking (перемычки между лагами) каждые ~2 м
-  const blocks = Math.round(W / 2000);
-  for (let i = 1; i <= blocks; i++) {
-    const z = -W / 2 + (i * W) / (blocks + 1);
-    out.push({
-      id: uid('blk'),
-      kind: 'block',
-      c: [0, -floor.joistHeight / 2, z],
-      s: [L, floor.joistHeight - 10, floor.joistThickness],
-      lumber: { section: sec, length: L },
-    });
+  // Перемычки между лагами (bridging): короткие доски в каждом пролёте между
+  // лагами, а не одна длинная сквозь весь дом. Раньше это была доска на всю
+  // длину, которая проходила сквозь все лаги: и по физике неверно, и в 3D
+  // детали стояли друг в друге.
+  const bays = Math.max(1, Math.round(W / 2000));
+  for (let i = 1; i <= bays; i++) {
+    const z = -W / 2 + (i * W) / (bays + 1);
+    for (let j = 0; j < n; j++) {
+      const x0 = -L / 2 + (j * L) / n;
+      const x1 = -L / 2 + ((j + 1) * L) / n;
+      const cx = (x0 + x1) / 2;
+      out.push({
+        id: uid('blk'),
+        kind: 'block',
+        c: [cx, -floor.joistHeight / 2, z],
+        s: [Math.max(60, x1 - x0 - floor.joistThickness), floor.joistHeight - 10, floor.joistThickness],
+        lumber: { section: sec, length: Math.round(Math.max(60, x1 - x0 - floor.joistThickness)) },
+      });
+    }
   }
   // deck (обшивка пола) — визуально
   out.push({

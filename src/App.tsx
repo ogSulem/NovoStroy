@@ -152,7 +152,7 @@ export default function App() {
     root.style.colorScheme = isLight ? 'light' : 'dark';
     const meta = document.querySelector('meta[name="theme-color"]');
     // совпадает с --bg, иначе на телефоне адресная строка выбивается из фона
-    if (meta) meta.setAttribute('content', isLight ? '#fbfafd' : '#08070f');
+    if (meta) meta.setAttribute('content', isLight ? '#f6f4fb' : '#0b0a14');
   }, [theme]);
 
   useEffect(() => {

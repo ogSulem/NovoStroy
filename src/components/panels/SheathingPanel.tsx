@@ -116,6 +116,11 @@ export function SheathingCard({
                   height={project.house.wallHeight}
                   cfg={cfg}
                   xOffset={arr.slice(0, i).reduce((s2, x) => s2 + x.length, 0)}
+                  gableRise={
+                    project.roof.enabled && (project.roof.ridge === 'X' ? f.id === 'B' || f.id === 'D' : f.id === 'A' || f.id === 'C')
+                      ? (project.house.widthY / 2) * Math.tan((project.roof.slope * Math.PI) / 180)
+                      : 0
+                  }
                 />
               </div>
             ))}

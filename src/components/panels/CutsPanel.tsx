@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Scissors, ChevronDown, AlertTriangle, Ruler, Boxes } from 'lucide-react';
+import { Scissors, ChevronDown, AlertTriangle, Boxes } from 'lucide-react';
 import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
 import CutBoard from '../CutBoard';
 import { fmt } from '../../lib/cut';
-import clsx from 'clsx';
 import { plural } from '../../lib/plural';
 
 export default function CutsPanel({ c }: { c: Computed }) {
@@ -85,14 +84,19 @@ export default function CutsPanel({ c }: { c: Computed }) {
                     <div className="mb-1 text-[11px] font-bold" style={{ color: 'var(--accent)' }}>
                       Длинномеры со стыком на стойке
                     </div>
-                    {(g.spliced ?? []).map((o) => (
-                      <div key={o.len} className="flex justify-between text-[11px]">
-                        <span style={{ color: 'var(--text-dim)' }}>{o.role}</span>
-                        <span className="tnum font-bold">
-                          {o.len} мм × {o.count} {plural(o.count, 'штука', 'штуки', 'штук')} — на 2 части
-                        </span>
-                      </div>
-                    ))}
+                    {(g.spliced ?? []).map((o) => {
+                      // стык ставится на стойку: показываем, сколько частей и какой длины
+                      const parts = Math.max(2, Math.ceil(o.len / Math.max(...project.stockLengths)));
+                      const seg = Math.round(o.len / parts / 50) * 50;
+                      return (
+                        <div key={o.len} className="flex justify-between gap-2 text-[11px]">
+                          <span style={{ color: 'var(--text-dim)' }}>{o.role}</span>
+                          <span className="tnum whitespace-nowrap font-bold">
+                            {o.len} мм × {o.count} {plural(o.count, 'штука', 'штуки', 'штук')} → {parts} × ~{seg} мм
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
                 {g.overlong.length > 0 && (
@@ -113,30 +117,6 @@ export default function CutsPanel({ c }: { c: Computed }) {
           </div>
         );
       })}
-    </div>
-  );
-}
-
-export function Legend() {
-  const items = [
-    ['стойка', '#a880ff'],
-    ['стойка проёма', '#c4a3ff'],
-    ['обвязка', '#7c2ef5'],
-    ['перемычка', '#5b21b6'],
-    ['стропило', '#9d7ff0'],
-    ['угол', '#4c1d95'],
-  ];
-  return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1.5">
-      {items.map(([k, v]) => (
-        <span key={k} className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-dim)' }}>
-          <span className={clsx('h-2 w-2 rounded-full')} style={{ background: v }} />
-          {k}
-        </span>
-      ))}
-      <span className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-dim)' }}>
-        <Ruler size={10} /> остаток заштрихован
-      </span>
     </div>
   );
 }

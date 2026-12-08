@@ -16,11 +16,14 @@ export default function HouseShell({
   project,
   theme,
   ghost = false,
+  opacity,
 }: {
   project: Project;
   theme: 'dark' | 'light';
   /** полупрозрачная оболочка: видно каркас, но дом читается целиком */
   ghost?: boolean;
+  /** своя прозрачность призрачной оболочки (в «Крыше» — совсем лёгкая) */
+  opacity?: number;
 }) {
   const meshes = useMemo(() => {
     const { house, openings, roof } = project;
@@ -76,10 +79,10 @@ export default function HouseShell({
         metalness: 0.02,
         side: THREE.DoubleSide,
         transparent: ghost,
-        opacity: ghost ? 0.34 : 1,
+        opacity: ghost ? (opacity ?? 0.34) : 1,
         depthWrite: !ghost,
       }),
-    [theme, ghost],
+    [theme, ghost, opacity],
   );
 
   useEffect(() => () => meshes.forEach((m) => m.geometry.dispose()), [meshes]);
