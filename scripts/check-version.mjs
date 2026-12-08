@@ -28,7 +28,7 @@ const check = (name, ok, extra = '') => {
   if (!ok) fails++;
 };
 
-async function scenario({ server, stored, reloaded, buildId = 'build-a' }) {
+async function scenario({ server, stored, buildId = 'build-a' }) {
   const storage = new Map(Object.entries(stored));
   let replaced = null;
   let reloads = 0;

@@ -13,7 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useStore } from '../store';
-import { money } from '../lib/cut';
+import { fmt, money } from '../lib/cut';
 import { HOUSE_TEMPLATES, templateSummary } from '../lib/templates';
 import type { Project } from '../lib/types';
 
@@ -33,6 +33,9 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
     () => HOUSE_TEMPLATES.filter((t) => ['bath', 'dacha', 'compact', 'long'].includes(t.id)).map((t) => ({ t, s: templateSummary(t) })),
     [],
   );
+  // герой-карточка нарисована как дом 8×8 — цифры берём у того же шаблона,
+  // иначе рядом с картинкой 64 м² стояла смета бани 4×3
+  const hero = templates.find((x) => x.t.id === 'compact') ?? templates[0];
   const recent = saved.slice(0, 4);
 
   return (
@@ -139,9 +142,9 @@ export default function Welcome({ onStart }: { onStart: (p: Project | null) => v
               </svg>
               <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                 {[
-                  { k: 'Площадь', v: '64 м²' },
-                  { k: 'Доска', v: '4.8 м³' },
-                  { k: 'Смета', v: money(templates[1]?.s.total ?? 1097242) },
+                  { k: 'Площадь', v: `${Math.round(hero?.s.area ?? 64)} м²` },
+                  { k: 'Доска', v: `${fmt(hero?.s.volume ?? 4.8, 1)} м³` },
+                  { k: 'Смета', v: money(hero?.s.total ?? 0) },
                 ].map((x) => (
                   <div key={x.k} className="rounded-[10px] px-2 py-2" style={{ background: 'var(--panel-2)' }}>
                     <div className="lbl">{x.k}</div>

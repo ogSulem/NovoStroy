@@ -168,7 +168,7 @@ section('стартовый экран');
 section('разделы (десктоп 1440)');
 {
   const app = await boot();
-  const { doc, click, text, navItem, tick, errors } = app;
+  const { doc, click, navItem, tick, errors } = app;
   click([...doc.querySelectorAll('button')].find((b) => /Открыть демо-проект/.test(b.textContent)));
   await tick(260);
 
@@ -253,7 +253,7 @@ section('телефон 390');
   if (search) {
     setInput(search, 'крыш');
     await tick(160);
-    const hit = [...doc.querySelectorAll('button')].some((b) => /^Крыша/.test(b.textContent.trim()));
+    const hit = [...doc.querySelectorAll('button')].some((b) => b.textContent.trim().startsWith('Крыша'));
     check('поиск внутри шторки: «крыш» → Крыша', hit);
     click(doc.querySelector('button[aria-label="Закрыть"]'));
     await tick(120);
@@ -270,7 +270,7 @@ section('телефон 390');
     const cls = String(el.className || '');
     if (/!p-1\b|!px-1|!py-1\b/.test(cls) && !/min-h-9|min-h-10|!p-2|min-w-9|min-w-10/.test(cls)) small++;
   }
-  for (const el of doc.querySelectorAll('[class*="text-[9"], [class*="text-[10"], [class*="text-[10."]')) tiny++;
+  for (const _el of doc.querySelectorAll('[class*="text-[9"], [class*="text-[10"], [class*="text-[10."]')) tiny++;
   check('нет мелких иконочных кнопок', small === 0, `${small}`);
   check('нет текста мельче 11px', tiny === 0, `${tiny}`);
 

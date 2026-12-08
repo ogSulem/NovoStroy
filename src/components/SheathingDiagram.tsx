@@ -14,22 +14,26 @@ export default function SheathingDiagram({
   height,
   cfg,
   xOffset = 0,
+  gableRise = 0,
 }: {
   frame: WallFrame;
   height: number;
   cfg: SheathingConfig;
   xOffset?: number;
+  /** подъём фронтона: листы обрезаются по скату, а не идут прямоугольником */
+  gableRise?: number;
 }) {
   const pad = 300;
   const fs = frame.length / 16;
-  const pieces = sheathingPieces(frame, height, cfg, { stagger: cfg.stagger, xOffset });
+  const pieces = sheathingPieces(frame, height, cfg, { stagger: cfg.stagger, xOffset, rise: gableRise });
+  const totalH = height + Math.max(0, gableRise);
   const whole = pieces.filter((p) => !p.split).length;
   // узкие обрезки выгоднее докрыть целым листом — показываем их пунктиром
   const narrow = pieces.filter((p) => Math.min(p.w, p.h) < cfg.minPiece).length;
 
   return (
     <svg
-      viewBox={`${-pad} ${-pad} ${frame.length + pad * 2} ${height + pad * 2 + 260}`}
+      viewBox={`${-pad} ${-pad - Math.max(0, gableRise)} ${frame.length + pad * 2} ${totalH + pad * 2 + 260}`}
       className="w-full"
       preserveAspectRatio="xMidYMid meet"
       role="img"
@@ -37,12 +41,18 @@ export default function SheathingDiagram({
     >
       <defs>
         <clipPath id={`wc-${frame.id}`}>
-          <rect x={0} y={0} width={frame.length} height={height} rx={8} />
+          {gableRise > 0 ? (
+            <polygon
+              points={`0,${height} ${frame.length},${height} ${frame.length},0 ${frame.length / 2},${-gableRise} 0,0`}
+            />
+          ) : (
+            <rect x={0} y={0} width={frame.length} height={height} rx={8} />
+          )}
         </clipPath>
       </defs>
 
       <g clipPath={`url(#wc-${frame.id})`}>
-        <rect x={0} y={0} width={frame.length} height={height} fill="var(--panel-2)" />
+        <rect x={0} y={-Math.max(0, gableRise)} width={frame.length} height={totalH} fill="var(--panel-2)" />
 
         {pieces.map((p, i) => {
           const color = COLORS[i % COLORS.length];
@@ -74,6 +84,15 @@ export default function SheathingDiagram({
             </g>
           );
         })}
+
+        {gableRise > 0 && (
+          <polygon
+            points={`0,${height} ${frame.length},${height} ${frame.length},0 ${frame.length / 2},${-gableRise} 0,0`}
+            fill="none"
+            stroke="var(--border-strong)"
+            strokeWidth={6}
+          />
+        )}
 
         {frame.openRects.map((o, i) => (
           <g key={`o${i}`}>

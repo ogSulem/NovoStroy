@@ -10,6 +10,7 @@ export default function WallElevation({
   board,
   selected,
   onSelect,
+  gableRise = 0,
 }: {
   frame: WallFrame;
   openings: Opening[];
@@ -17,16 +18,33 @@ export default function WallElevation({
   board: { thickness: number; width: number; topStrapping: number };
   selected: string | null;
   onSelect: (id: string | null) => void;
+  /** подъём фронтона над стеной, мм: торцевые стены — треугольник под скатами */
+  gableRise?: number;
 }) {
   const ops = openings.filter((o) => o.wall === frame.id);
   const pad = 300;
   const vbW = frame.length + pad * 2;
-  const vbH = height + pad * 2 + 420;
+  const vbH = height + gableRise + pad * 2 + 420;
+  // фронтон уходит ВВЕРХ от стены: в SVG ось Y смотрит вниз, поэтому вершина — при y = −rise
+  // над коньком ещё нужна полоса под номера осей, иначе цифры срезает рамка
+  const topPad = Math.max(pad, frame.length / 12 * 1.5);
+  const vbY = -topPad - gableRise;
   const t = board.thickness;
+  const straps = Math.max(1, board.topStrapping);
+  // верхняя грань, до которой стоят стойки: у фронтона она наклонная
+  const rakeTop = (u: number) =>
+    gableRise > 0 ? height + gableRise * (1 - Math.abs((2 * u) / frame.length - 1)) - t : height - t * straps;
 
-  const studs: { x: number; cuts: [number, number][] }[] = [];
+  // Развёртка обязана совпадать с 3D-каркасом: крайние линии сетки — это углы,
+  // там стоит угловая стойка (одна на угол), а над проёмом стойка начинается
+  // от перемычки, а не от верха проёма.
+  const studs: { x: number; cuts: [number, number][]; corner?: boolean }[] = [];
   for (let i = 0; i <= frame.sections; i++) {
     const u = i * frame.spacing;
+    if (i === 0 || i === frame.sections) {
+      studs.push({ x: u, cuts: [[t, height - t * straps]], corner: true });
+      continue;
+    }
     const cuts = ops
       .map((o) => ({ o, r: openingRect(o, frame) }))
       .filter(({ r }) => u > r.x - t / 2 && u < r.x + r.w + t / 2)
@@ -35,9 +53,11 @@ export default function WallElevation({
     let z = t;
     for (const c of cuts) {
       if (c.r.z - z > 80) segs.push([z, c.r.z - z]);
-      z = Math.max(z, c.r.z + c.r.h);
+      const hdr = c.o.header > 0 ? c.o.header : autoHeader(c.r.w);
+      z = Math.max(z, c.r.z + c.r.h + hdr);
     }
-    if (height - t - z > 80) segs.push([z, height - t - z]);
+    const top = Math.min(rakeTop(u), gableRise > 0 ? height + gableRise - 200 : Infinity);
+    if (top - z > 80) segs.push([z, top - z]);
     studs.push({ x: u, cuts: segs });
   }
 
@@ -46,7 +66,7 @@ export default function WallElevation({
   // на телефоне они превращались в сплошную кашу «0123456789…»
   const labelStep = Math.max(1, Math.ceil(frame.sections / 8));
   return (
-    <svg viewBox={`${-pad} ${-pad} ${vbW} ${vbH}`} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+    <svg viewBox={`${-pad} ${vbY} ${vbW} ${vbH}`} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <title>{`Стена ${frame.id}: ${frame.length} мм`}</title>
       <defs>
         <pattern id="hatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
@@ -63,9 +83,9 @@ export default function WallElevation({
         <g key={`g${i}`}>
           <line
             x1={i * frame.spacing}
-            y1={-140}
+            y1={-gableRise - frame.length / 12 * 0.5}
             x2={i * frame.spacing}
-            y2={-40}
+            y2={-gableRise - frame.length / 12 * 0.18}
             stroke="var(--text-mute)"
             strokeWidth={4}
             opacity={0.6}
@@ -73,7 +93,7 @@ export default function WallElevation({
           {i % labelStep === 0 && (
             <text
               x={i * frame.spacing}
-              y={-190}
+              y={-gableRise - frame.length / 12 * 0.72}
               textAnchor="middle"
               fontSize={fs * 0.55}
               fontWeight={700}
@@ -86,18 +106,47 @@ export default function WallElevation({
         </g>
       ))}
 
-      {/* wall body */}
-      <rect x={0} y={0} width={frame.length} height={height} rx={12} fill="var(--panel-2)" opacity={0.5} />
-      <rect
-        x={0}
-        y={0}
-        width={frame.length}
-        height={height}
-        rx={12}
+      {/* wall body: у фронтона контур с треугольником, иначе стена «обрезана» */}
+      {gableRise > 0 ? (
+        <polygon
+          points={`0,${height} ${frame.length},${height} ${frame.length},0 ${frame.length / 2},${-gableRise} 0,0`}
+          fill="var(--panel-2)"
+          opacity={0.5}
+        />
+      ) : (
+        <rect x={0} y={0} width={frame.length} height={height} rx={12} fill="var(--panel-2)" opacity={0.5} />
+      )}
+      <polygon
+        points={
+          gableRise > 0
+            ? `0,${height} ${frame.length},${height} ${frame.length},0 ${frame.length / 2},${-gableRise} 0,0`
+            : `0,0 ${frame.length},0 ${frame.length},${height} 0,${height}`
+        }
         fill="none"
         stroke="var(--border-strong)"
         strokeWidth={5}
       />
+
+      {/* наклонные обвязки фронтона по обоим скатам: поворот вокруг нижнего угла */}
+      {gableRise > 0 &&
+        [-1, 1].map((side) => {
+          const x1 = side < 0 ? 0 : frame.length;
+          const x2 = frame.length / 2;
+          const len = Math.hypot(x2 - x1, gableRise);
+          const ang = (Math.atan2(-gableRise, x2 - x1) * 180) / Math.PI;
+          return (
+            <rect
+              key={`rk${side}`}
+              x={x1}
+              y={t}
+              width={len}
+              height={t}
+              fill="#c8a97e"
+              opacity={0.9}
+              transform={`rotate(${ang} ${x1} ${t})`}
+            />
+          );
+        })}
 
       {/* bottom plate */}
       <rect x={0} y={0} width={frame.length} height={t} fill="#c8a97e" opacity={0.9} />
@@ -124,8 +173,8 @@ export default function WallElevation({
               y={height - z - h}
               width={t}
               height={h}
-              fill="#c8a97e"
-              stroke="#8a6d4b"
+              fill={s.corner ? '#d9bd92' : '#c8a97e'}
+              stroke={s.corner ? '#7a5c3c' : '#8a6d4b'}
               strokeWidth={2}
             />
           ))}

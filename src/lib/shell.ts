@@ -90,7 +90,7 @@ export function outlineNetArea(o: WallOutline): number {
  */
 export function dimensionAnchors(
   house: HouseConfig,
-  roof: { enabled: boolean; slope: number; eaveOverhang?: number },
+  roof: { enabled: boolean; slope: number; eaveOverhang?: number; gableOverhang?: number },
 ): {
   length: { x: number; z: number };
   width: { x: number; z: number };
@@ -106,20 +106,35 @@ export function dimensionAnchors(
     // спереди и справа, строго за пределами свеса кровли
     length: { x: 0, z: front },
     width: { x: side, z: 0 },
-    // высоту вешаем у переднего угла, но ещё дальше от стены: подпись не липнет к крыше
-    height: { x: -L / 2 - 0.75, y: H / 2, z: front + 0.15 },
+    // высоту вешаем у ближнего к камере левого угла: линия стоит перед свесом,
+    // поэтому подпись не наползает на карниз, но и не «висит в воздухе»
+    height: {
+      x: -L / 2 - Math.max(0.6, (roof.gableOverhang ?? 0) * 0.001 + 0.3),
+      y: H / 2,
+      z: W / 2 + Math.max(0.8, eave + 0.3),
+    },
   };
 }
 
-/** Подписи осей A…D: на земле в углах, чуть снаружи дома. Координаты — метры. */
-export function axisAnchors(house: HouseConfig): { text: string; pos: [number, number, number] }[] {
+/**
+ * Подписи осей A…D: на земле у углов, за пределами свеса кровли.
+ * Смещение считается от свеса: буква не должна попадать под скат, иначе
+ * на экране она оказывается «на крыше». Координаты — метры.
+ */
+export function axisAnchors(
+  house: HouseConfig,
+  roof: { eaveOverhang?: number; gableOverhang?: number } = {},
+): { text: string; pos: [number, number, number] }[] {
   const L = house.lengthX * 0.001;
   const W = house.widthY * 0.001;
-  const d = 0.45;
+  const eave = (roof.eaveOverhang ?? 0) * 0.001;
+  const gable = (roof.gableOverhang ?? 0) * 0.001;
+  const d = Math.max(0.75, eave + 0.35);
+  const dz = Math.max(0.75, gable + 0.45);
   return [
-    { text: 'A', pos: [-L / 2 - d, 0.04, -W / 2 - d] },
-    { text: 'D', pos: [L / 2 + d, 0.04, -W / 2 - d] },
-    { text: 'B', pos: [-L / 2 - d, 0.04, W / 2 + d] },
-    { text: 'C', pos: [L / 2 + d, 0.04, W / 2 + d] },
+    { text: 'A', pos: [-L / 2 - dz, 0.04, -W / 2 - d] },
+    { text: 'D', pos: [L / 2 + dz, 0.04, -W / 2 - d] },
+    { text: 'B', pos: [-L / 2 - dz, 0.04, W / 2 + d] },
+    { text: 'C', pos: [L / 2 + dz, 0.04, W / 2 + d] },
   ];
 }

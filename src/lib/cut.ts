@@ -14,13 +14,6 @@ export interface PieceReq {
   section: Section;
 }
 
-/** Repeat a request n times keeping ids unique. */
-export function repeat(p: PieceReq, n: number): PieceReq[] {
-  const out: PieceReq[] = [];
-  for (let i = 0; i < n; i++) out.push({ ...p, id: `${p.id}#${i}` });
-  return out;
-}
-
 /**
  * 1D bin packing with kerf + best-fit-decreasing and a light local search.
  * Returns boards and pieces too long for the stock.
@@ -147,20 +140,32 @@ function packMulti(
   return { boards, overlong: [...overlongMap.values()].sort((a, b) => a.len - b.len) };
 }
 
-/** Длинномеры режем на сегменты по максимальной длине склада — со стыком на стойке. */
-function spliceOverlong(pieces: PieceReq[], maxStock: number): { list: PieceReq[]; spliced: { len: number; role: string; count: number }[] } {
+/**
+ * Длинномеры режем на сегменты по максимальной длине склада — со стыком на стойке.
+ * Длины сегментов округляются до шага стоек: только тогда стык реально попадает
+ * на стойку (раньше выходило «4431 мм» — такое некуда прибить).
+ */
+function spliceOverlong(
+  pieces: PieceReq[],
+  maxStock: number,
+  step = 50,
+): { list: PieceReq[]; spliced: { len: number; role: string; count: number }[] } {
   const out: PieceReq[] = [];
   const spliced = new Map<number, { len: number; role: string; count: number }>();
+  const snap = maxStock >= 3000 ? Math.max(50, Math.min(step, 1200)) : 50;
   for (const p of pieces) {
     if (p.len <= maxStock) {
       out.push(p);
       continue;
     }
-    // keep segments at least 1200 mm, as even as possible
-    const n = Math.ceil(p.len / (maxStock - 200));
-    const segLen = Math.ceil(p.len / n);
+    // сегменты по возможности равные, но кратные шагу; последний — остаток
+    const n = Math.max(2, Math.ceil(p.len / maxStock));
+    let seg = Math.floor(Math.floor(p.len / n) / snap) * snap;
+    while (seg + (n - 1) * seg < p.len) seg += snap;
+    while (seg > maxStock) seg -= snap;
     for (let i = 0; i < n; i++) {
-      out.push({ ...p, id: `${p.id}~${i}`, len: segLen, role: `${p.role} (стык)` });
+      const len = i === n - 1 ? p.len - seg * (n - 1) : seg;
+      out.push({ ...p, id: `${p.id}~${i}`, len, role: `${p.role} (стык ${i + 1}/${n})` });
     }
     const cur = spliced.get(p.len);
     if (cur) cur.count++;
@@ -173,6 +178,7 @@ export function cutGroups(
   pieces: PieceReq[],
   stock: number | number[],
   prices?: Record<number, number>,
+  step = 50,
 ): CutGroup[] {
   const stocks = Array.isArray(stock) ? stock : [stock];
   const maxStock = Math.max(...stocks);
@@ -186,7 +192,7 @@ export function cutGroups(
   const out: CutGroup[] = [];
   const groupSpliced = new Map<string, { len: number; role: string; count: number }[]>();
   for (const [key, rawList] of groups) {
-    const { list, spliced } = spliceOverlong(rawList, maxStock);
+    const { list, spliced } = spliceOverlong(rawList, maxStock, step);
     // стыки относятся только к своей группе сечения
     groupSpliced.set(key, spliced);
     const section = list[0].section;

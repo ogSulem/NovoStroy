@@ -96,9 +96,11 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
                           {m.area ? ` · ${fmt(m.area, 1)} м²` : ''}
                         </div>
                       </td>
-                      <td className="tnum px-2 py-2.5 text-right font-bold">
-                        {m.qty}
-                        <span className="ml-0.5 text-[11px] font-semibold" style={{ color: 'var(--text-mute)' }}>{m.unit}</span>
+                      <td className="px-2 py-2.5 text-right">
+                        <span className="tnum whitespace-nowrap font-bold">{m.qty}</span>
+                        <span className="ml-1 whitespace-nowrap text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-mute)' }}>
+                          {m.unit}
+                        </span>
                       </td>
                       <td className="col-details tnum px-2 py-2 text-right" style={{ color: 'var(--text-dim)' }}>
                         {m.pieces || '—'}

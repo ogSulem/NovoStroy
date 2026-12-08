@@ -23,11 +23,6 @@ export interface Opening {
   x?: number;
 }
 
-/** Нормализованный проём: всегда есть x и оба размера в миллиметрах. */
-export interface OpeningResolved extends Opening {
-  x: number;
-}
-
 export type SheetOrientation = 'vertical' | 'horizontal';
 
 export interface SheathingConfig {
@@ -275,12 +270,6 @@ export interface WallInfo {
   openRects: Rect[];
   studs: number;
   pieces: number;
-}
-
-export interface CutPiece {
-  id: string;
-  len: number;
-  role: string;
 }
 
 export interface Board {

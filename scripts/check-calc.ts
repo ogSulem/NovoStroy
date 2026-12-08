@@ -52,7 +52,7 @@ const junk: any = { house: { lengthX: 'abc', widthY: null, sectionsX: NaN, wallH
 let crashed = false;
 let jc: any = null;
 try { jc = computeProject(normalizeProject(junk)); } catch (e) { crashed = true; console.log('   ', e); }
-// не роняют расчёт', !crashed && jc && Number.isFinite(jc.cost.total) && jc.cost.total >= 0, jc ? `${Math.round(jc.cost.total)} ₽` : '');
+ok('мусорные данные не роняют расчёт', !crashed && jc && Number.isFinite(jc.cost.total) && jc.cost.total >= 0, jc ? `${Math.round(jc.cost.total)} ₽` : '');
 
 // 7. отсутствующие поля
 let crashed2 = false;
@@ -141,6 +141,41 @@ cold.thermal = { ...cold.thermal, region: 'Якутск' };
 const cc = computeProject(cold);
 ok('Якутск: норма выше петербургской', cc.thermal.req.wall > 5, cc.thermal.req.wall.toFixed(2));
 
+// 12. геометрия каркаса: детали не должны стоять друг в друге.
+// Двойная деталь — это двойной расход доски в смете и «дрожащая» поверхность в 3D.
+const aabb = (m: { c: number[]; s: number[] }) => {
+  const h = m.s.map((v) => v / 2);
+  return { min: m.c.map((v, i) => v - h[i]), max: m.c.map((v, i) => v + h[i]) };
+};
+for (const t of HOUSE_TEMPLATES) {
+  const tp = normalizeProject(t.make());
+  const tc = computeProject(tp);
+  const parts = tc.members.filter((m) => m.lumber && !m.rot);
+  const clashes: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j < parts.length; j++) {
+      const a = aabb(parts[i]);
+      const b = aabb(parts[j]);
+      if ([0, 1, 2].every((k) => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]) > 5)) {
+        clashes.push(`${parts[i].kind}×${parts[j].kind}`);
+      }
+    }
+  }
+  ok(
+    `геометрия «${t.name}»: детали не пересекаются`,
+    clashes.length === 0,
+    clashes.length ? `${clashes.length}: ${[...new Set(clashes)].slice(0, 4).join(', ')}` : `${parts.length} деталей`,
+  );
+  // стойки считаются по одной на позицию: нет двух стоек в одной точке
+  const studs = tc.members.filter((m) => m.kind === 'stud' || m.kind === 'king' || m.kind === 'corner');
+  const spots = new Set(studs.map((m) => `${Math.round(m.c[0] / 10)}:${Math.round(m.c[1] / 10)}:${Math.round(m.c[2] / 10)}`));
+  ok(
+    `геометрия «${t.name}»: стойки не дублируются`,
+    studs.length < 400 && spots.size === studs.length,
+    `${studs.length} стоек`,
+  );
+}
+
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);
 
@@ -161,8 +196,19 @@ for (const t of HOUSE_TEMPLATES) {
   ok(`3D «${t.name}»: линия длины за свесом`, dims.length.z > halfW + eave * 0.6, `${dims.length.z.toFixed(2)} > ${(halfW + eave * 0.6).toFixed(2)}`);
   ok(`3D «${t.name}»: линия ширины за свесом`, dims.width.x > halfL, `${dims.width.x.toFixed(2)} > ${halfL.toFixed(2)}`);
   ok(`3D «${t.name}»: линия высоты перед фасадом`, dims.height.z > halfW, `${dims.height.z.toFixed(2)} > ${halfW.toFixed(2)}`);
-  const axes = axisAnchors(hp.house);
+  const axes = axisAnchors(hp.house, hp.roof);
   ok(`3D «${t.name}»: четыре оси по углам`, axes.length === 4 && axes.every((a) => Math.abs(a.pos[0]) < 100 && Math.abs(a.pos[2]) < 100));
+  // буквы осей не должны стоять под свесом: иначе в изометрии они читаются как надписи на крыше
+  ok(
+    `3D «${t.name}»: оси за свесом кровли`,
+    axes.every((a) => Math.abs(a.pos[0]) > halfL + (hp.roof.gableOverhang * 0.001) && Math.abs(a.pos[2]) > halfW + (hp.roof.eaveOverhang * 0.001)),
+  );
+  // подпись высоты перед свесом, но рядом с домом — не «висит в воздухе»
+  ok(
+    `3D «${t.name}»: высота у ближнего угла`,
+    dims.height.z > halfW && dims.height.z < halfW + Math.max(0.9, eave + 0.5) + 1 && Math.abs(dims.height.x) < halfL + 1.2,
+    `${dims.height.x.toFixed(2)} / ${dims.height.z.toFixed(2)}`,
+  );
   const rise = roofRise(hp.house, hp.roof);
   ok(`3D «${t.name}»: высота конька конечна`, Number.isFinite(rise) && rise >= 0, `${Math.round(rise)} мм`);
 }
