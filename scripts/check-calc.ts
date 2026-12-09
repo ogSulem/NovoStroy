@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } from '../src/lib/calc';
 import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
@@ -648,6 +650,26 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
   ok(`проверки чистые на ${configs.length} конфигурациях`, junk === 0, `${junk} мусорных`);
   ok('у каждой ошибки есть совет «что делать»', noFix === 0, `${noFix} без совета`);
+}
+
+// 30. одна цена — одно место: каждая цена проекта правится в ровно одном разделе,
+// иначе два поля с разными значениями молча перекрывают друг друга
+{
+  const ui = ['src/components/panels/EstimatePanel.tsx', 'src/components/panels/FloorPanel.tsx', 'src/components/OrgSettings.tsx'];
+  const src = ui.map((f) => readFileSync(join(process.cwd(), f), 'utf8')).join('\n');
+  const priceKeys = [
+    'insulationM2', 'membraneM2', 'laborM2', 'laborRoofM2', 'laborFloorM2', 'underlayM2', 'deckBoardM',
+    'lumberM3', 'sheet12', 'sheet15', 'sheet18', 'sheet22', 'ridgeM', 'fastenersM3', 'delivery', 'foundationM',
+    'concreteM3', 'marginPct', 'budget',
+  ];
+  // marginPct — не прайс, а политика: он живёт в «Стоимости» и в прайсе организации
+  const dupes = priceKeys.filter(
+    (k) => k !== 'marginPct' && (src.match(new RegExp(`prices\\.${k}\\b`, 'g')) ?? []).length > 1,
+  );
+  ok('цены правятся в одном месте', dupes.length === 0, dupes.length ? dupes.join(', ') : `${priceKeys.length} цен`);
+  // и каждая цена из схемы где-то есть: мёртвых полей не держим
+  const inSchema = priceKeys.filter((k) => k in DEFAULT_PROJECT.prices);
+  ok('все цены схемы доступны в интерфейсе', inSchema.length === priceKeys.length, `${inSchema.length}/${priceKeys.length}`);
 }
 
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись

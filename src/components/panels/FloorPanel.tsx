@@ -122,17 +122,11 @@ export default function FloorPanel({ c }: { c: Computed }) {
 
       <Card title="Цены основания" icon={<Ruler size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
-          {fo.type === 'strip' ? (
-            <NumField
-              label="Бетон, ₽/м³"
-              value={project.prices.concreteM3}
-              min={0}
-              max={100000}
-              step={250}
-              onNum={(v) => setProject((p) => void (p.prices.concreteM3 = v))}
-              hint="с арматурой и опалубкой"
-            />
-          ) : fo.type === 'none' ? (
+          {/* у свай своя цена в проекте, у бетона — общий прайс в «Стоимости»:
+              одно и то же число не может жить в двух панелях */}
+          {fo.type === 'none' ? (
+            <span />
+          ) : fo.type === 'strip' ? (
             <span />
           ) : (
             <NumField
@@ -145,7 +139,8 @@ export default function FloorPanel({ c }: { c: Computed }) {
               hint="0 — цена по типу фундамента"
             />
           )}
-          <NumField label="Работы по полу, ₽/м²" value={project.prices.laborFloorM2} min={0} max={5000} step={50} onNum={(v) => setProject((p) => void (p.prices.laborFloorM2 = v))} />
+          {/* «Работы по полу» и «Бетон ленты» правятся в разделе «Стоимость»:
+              два поля с одной ценой показывали бы разные числа */}
         </div>
       </Card>
     </div>
