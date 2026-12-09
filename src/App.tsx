@@ -438,8 +438,16 @@ export default function App() {
                             try {
                               const { url } = await cloud.share(st.openCloudId, 0);
                               const abs = url.startsWith('http') ? url : `${location.origin}${url}`;
-                              await navigator.clipboard?.writeText(abs).catch(() => undefined);
-                              st.toast('Ссылка для заказчика скопирована', 'ok');
+                              // закрываем окно экспорта сразу: иначе оно перекрывает
+                              // и подсказку с адресом, и вызов буфера в Safari
+                              setExportOpen(false);
+                              try {
+                                await navigator.clipboard.writeText(abs);
+                                st.toast('Ссылка для заказчика скопирована', 'ok');
+                              } catch {
+                                st.toast('Ссылка создана — скопируйте адрес из подсказки', 'info');
+                                window.prompt('Ссылка для заказчика:', abs);
+                              }
                               return;
                             } catch {
                               /* ниже предложим войти */

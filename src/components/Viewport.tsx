@@ -24,7 +24,7 @@ import clsx from 'clsx';
 type ViewMode = 'house' | 'walls' | 'roof' | 'sheathing';
 
 export default function Viewport({ c }: { c: Computed }) {
-  const { project, theme, showLabels, showDimensions, set } = useStore();
+  const { project, theme, showLabels, showDimensions, set, toast } = useStore();
   const [mode, setMode] = useState<ViewMode>('house');
   const [full, setFull] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
@@ -61,12 +61,21 @@ export default function Viewport({ c }: { c: Computed }) {
 
   const takeShot = () => {
     const canvas = document.querySelector('canvas');
-    if (!canvas) return;
-    const url = canvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${project.name}-3d.png`;
-    a.click();
+    // без WebGL сцена не рисуется: вместо тихого «ничего не произошло» говорим прямо
+    if (!canvas || noWebgl) {
+      toast(noWebgl ? 'Снимок недоступен: браузер не дал WebGL. Схема дома есть на экране.' : 'Сцена ещё не готова — подождите секунду', 'warn');
+      return;
+    }
+    try {
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${project.name}-3d.png`;
+      a.click();
+      toast('Снимок сохранён', 'ok');
+    } catch {
+      toast('Браузер не отдал изображение сцены', 'warn');
+    }
   };
 
   return (

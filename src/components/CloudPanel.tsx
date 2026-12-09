@@ -350,15 +350,31 @@ export default function CloudPanel({
                       <Link2 size={13} /> Ссылка заказчику
                     </button>
                     {shareUrl && (
-                      <button className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(shareUrl)}>
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(shareUrl);
+                            toast('Ссылка скопирована', 'ok');
+                          } catch {
+                            toast('Браузер не дал доступ к буферу — выделите ссылку вручную', 'warn');
+                          }
+                        }}
+                      >
                         <Copy size={13} /> скопировать
                       </button>
                     )}
                     <button
                       className="btn btn-sm"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(JSON.stringify({ app: 'NovoStroy', project }, null, 2));
-                        toast('JSON проекта в буфере', 'ok');
+                      onClick={async () => {
+                        // копирование в буфер может быть запрещено (http, политика) —
+                        // «в буфере» говорить нельзя, не проверив
+                        try {
+                          await navigator.clipboard.writeText(JSON.stringify({ app: 'NovoStroy', project }, null, 2));
+                          toast('JSON проекта в буфере', 'ok');
+                        } catch {
+                          toast('Браузер не дал доступ к буферу — скачайте JSON кнопкой в «Мои проекты»', 'warn');
+                        }
                       }}
                     >
                       <Download size={13} /> JSON
