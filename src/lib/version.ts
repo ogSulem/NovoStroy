@@ -52,6 +52,22 @@ function tidyUrl() {
   }
 }
 
+/** localStorage в приватном режиме и при запрете cookies бросает — версия не должна из-за этого ронять приложение */
+const lsGet = (k: string) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const lsSet = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* не сохранилось — обновление проверим в следующий раз */
+  }
+};
+
 export function startVersionWatch() {
   if (typeof window === 'undefined') return () => undefined;
 
@@ -62,19 +78,19 @@ export function startVersionWatch() {
     const fresh = await fetchBuild();
     if (cancelled || !fresh) return;
     // первый запуск на новом устройстве: просто запоминаем
-    const known = localStorage.getItem(KEY);
+    const known = lsGet(KEY);
     if (!known) {
-      localStorage.setItem(KEY, fresh);
+      lsSet(KEY, fresh);
       return;
     }
     if (fresh === BUILD || fresh === known) {
-      if (fresh !== known) localStorage.setItem(KEY, fresh);
+      if (fresh !== known) lsSet(KEY, fresh);
       return;
     }
-    if (localStorage.getItem(RELOAD_FLAG) === fresh) return;
+    if (lsGet(RELOAD_FLAG) === fresh) return;
 
-    localStorage.setItem(RELOAD_FLAG, fresh);
-    localStorage.setItem(KEY, fresh);
+    lsSet(RELOAD_FLAG, fresh);
+    lsSet(KEY, fresh);
     const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => undefined);
     await reg?.update?.().catch(() => undefined);
     await clearCaches();

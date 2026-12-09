@@ -83,7 +83,14 @@ export default function App() {
       setStarted(true);
       return;
     }
-    const manual = localStorage.getItem('novostroy-manual') ?? localStorage.getItem('novostroy-v1');
+    // localStorage может быть недоступен (приватный режим, запрет cookies) —
+    // это не повод падать на старте: просто начинаем с нового проекта
+    let manual: string | null = null;
+    try {
+      manual = localStorage.getItem('novostroy-manual') ?? localStorage.getItem('novostroy-v1');
+    } catch {
+      /* хранилище закрыто браузером */
+    }
     if (manual) {
       try {
         const parsed = JSON.parse(manual);
