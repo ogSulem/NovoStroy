@@ -83,7 +83,6 @@ export const DEFAULT_PROJECT: Project = {
     width: 160,
     spacing: 625,
     autoSpacing: true,
-    stockLength: 6000,
     topStrapping: 1,
     corner: 'stack',
   },
@@ -120,14 +119,12 @@ export const DEFAULT_PROJECT: Project = {
     ridge: 'X',
     collars: 'auto',
     spacing: 625,
-    sheathing: true,
   },
   prices: {
     lumberM3: 24000,
     sheet15: 1180,
     sheet12: 890,
     insulationM2: 640,
-    roofM2: 720,
     membraneM2: 95,
     fastenersM3: 3200,
     laborM2: 4200,
@@ -135,10 +132,14 @@ export const DEFAULT_PROJECT: Project = {
     marginPct: 12,
     budget: 1500000,
     sheet18: 1450,
-    plywood12: 980,
+    sheet22: 1780,
+    deckBoardM: 1100,
+    concreteM3: 9500,
     laborRoofM2: 900,
     laborFloorM2: 650,
     foundationM: 0,
+    ridgeM: 420,
+    underlayM2: 120,
   },
   floor: {
     enabled: true,
@@ -163,7 +164,6 @@ export const DEFAULT_PROJECT: Project = {
 export interface Computed {
   frames: WallFrame[];
   members: ReturnType<typeof buildFraming>['members'];
-  walls: ReturnType<typeof buildFraming>['walls'];
   cuts: CutGroup[];
   sheetMaterials: SheetMaterial[];
   materials: MaterialRow[];
@@ -178,16 +178,12 @@ export interface Computed {
     openingArea: number;
       roofArea: number;
     floorArea: number;
-    innerArea: number;
     rafterLen: number;
-    rise: number;
     volumeWithWaste: number;
     wastePct: number;
     studs: number;
     pieces: number;
     cutLength: number;
-    foundationPiles: number;
-    foundationLength: number;
     weight: number;
     weightLumber: number;
     weightSheets: number;
@@ -219,7 +215,6 @@ export interface Computed {
     vaporOk: boolean;
     /** доля остекления фасада */
     glazingShare: number;
-    floorHeating: number;
     req: { wall: number; roof: number; floor: number; window: number };
     layers: { name: string; r: number; mu: number }[];
   };
@@ -281,7 +276,7 @@ export interface Computed {
  * so the app never breaks on a partial config.
  */
 /** Актуальная версия формата проекта. Старые файлы доводит normalizeProject(). */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export function normalizeProject(input: Project): Project {
   const base = DEFAULT_PROJECT;
@@ -297,6 +292,10 @@ export function normalizeProject(input: Project): Project {
   for (const key of ['prices', 'floor', 'foundation', 'thermal', 'loads', 'coating', 'branding', 'house', 'board', 'roof', 'insulation', 'wallSheathing', 'innerSheathing'] as const) {
     p[key] = { ...(base as any)[key], ...(p[key] && typeof p[key] === 'object' ? p[key] : {}) };
   }
+  // устаревшие ключи старых проектов и ссылки выкидываем: в схеме 4 их нет,
+  // иначе они тянулись бы через все сохранения и сбивали сравнение проектов
+  delete p.board.stockLength;
+  delete p.roof.sheathing;
   if (!Array.isArray(p.openings)) p.openings = structuredClone(base.openings);
   if (!Array.isArray(p.stockLengths) || !p.stockLengths.length) p.stockLengths = structuredClone(base.stockLengths);
   p.schema = SCHEMA_VERSION;
@@ -317,8 +316,7 @@ export function normalizeProject(input: Project): Project {
   b.thickness = Math.round(num(b.thickness, base.board.thickness, 20, 100));
   b.width = Math.round(num(b.width, base.board.width, 60, 400));
   b.spacing = Math.round(num(b.spacing, base.board.spacing, 200, 1200));
-  b.stockLength = Math.round(num(b.stockLength, base.board.stockLength, 1200, 12000));
-  b.stagger = Boolean(b.stagger);
+  if (!['stack', 'flush'].includes(b.corner)) b.corner = base.board.corner;
   b.autoSpacing = Boolean(b.autoSpacing);
 
   p.roof.slope = num(p.roof.slope, base.roof.slope, 0, 55);
@@ -346,7 +344,11 @@ export function normalizeProject(input: Project): Project {
   for (const k of ['wallSheathing', 'innerSheathing'] as const) {
     p[k].short = Math.round(num(p[k].short, base[k].short, 600, 3000));
     p[k].long = Math.round(num(p[k].long, base[k].long, 600, 3000));
-    p[k].thickness = Math.round(num(p[k].thickness, base[k].thickness, 6, 40));
+    // толщина листа — из поставляемого ряда (9/12/15/18/22 мм): по ней считается
+    // цена, и произвольные 13–14 мм давали «чужой» прайс
+    const shelf = [9, 12, 15, 18, 22];
+    const t0 = num(p[k].thickness, base[k].thickness, 6, 40);
+    p[k].thickness = shelf.reduce((best, t) => (Math.abs(t - t0) < Math.abs(best - t0) ? t : best), 15);
     p[k].minPiece = Math.round(num(p[k].minPiece, base[k].minPiece, 100, 1500));
     p[k].enabled = Boolean(p[k].enabled);
     if (p[k].orientation !== 'horizontal') p[k].orientation = 'vertical';
@@ -361,13 +363,20 @@ export function normalizeProject(input: Project): Project {
       const sections = wall === 'A' || wall === 'C' ? h.sectionsX : h.sectionsY;
       const spacing = wallLen / Math.max(1, sections);
       const kind = ['window', 'door', 'gate'].includes(o.kind) ? o.kind : 'window';
-      let bays = Math.round(num(o.bays, 1, 1, Math.max(1, sections)));
-      let line = Math.round(num(o.line, 0, 0, Math.max(0, sections - bays)));
+      // Секции и ширина — две проекции одного размера: проём занимает целое число
+      // шагов сетки. Раньше bays пересчитывался из ширины и правка «Секций»
+      // в панели молча откатывалась; теперь поле «Секций» реально задаёт проём,
+      // а ширина, введённая вручную, растягивает его до целого числа секций.
+      // Ширина — источник истины, число секций выводится из неё: проём занимает
+      // целое число шагов сетки. Раньше bays пересчитывался из ширины, а панель
+      // правила только bays — правка «Секций» молча откатывалась. Теперь панель
+      // при смене числа секций проставляет и ширину, поэтому оба поля живые.
+      const sectionCount = Math.max(1, Math.round(sections));
       let width = Math.round(num(o.width, Math.min(1200, wallLen), 300, wallLen));
-      // если проём шире, чем занимает по сетке — расширяем число секций
-      if (width > bays * spacing + 1) bays = Math.max(1, Math.min(sections, Math.ceil(width / spacing)));
-      line = Math.min(line, Math.max(0, sections - bays));
-      width = Math.min(width, Math.round(bays * spacing));
+      let bays = Math.max(1, Math.min(sectionCount, Math.ceil(width / spacing - 0.001)));
+      // шире, чем вся стена, проём быть не может
+      if (width > bays * spacing) width = Math.round(bays * spacing);
+      let line = Math.round(num(o.line, 0, 0, Math.max(0, sectionCount - bays)));
       const bottomRaw = kind === 'window' ? num(o.bottom, 900, 0, h.wallHeight - 400) : num(o.bottom, 0, 0, h.wallHeight - 600);
       // верх проёма ограничен не только обвязкой, но и перемычкой: она должна
       // целиком встать между проёмом и верхней обвязкой, иначе доска перемычки
@@ -390,29 +399,38 @@ export function normalizeProject(input: Project): Project {
         supports: Math.round(num(o.supports, 1, 0, 3)),
       };
     });
-  // проёмы не должны наезжать друг на друга: разводим по стене, лишние убираем
-  const byWall = new Map<string, typeof p.openings>();
+  // Проёмы не должны наезжать друг на друга: раскладываем по стене слева направо.
+  // Если места не осталось — проём не выбрасываем (раньше он молча исчезал, и
+  // смета «худела» без единого объяснения), а сужаем до свободного места:
+  // проём уже покажет проверка «Проём впритык к углу».
+  const byWall = new Map<string, Opening[]>();
   for (const o of p.openings) {
     const arr = byWall.get(o.wall) ?? [];
     arr.push(o);
     byWall.set(o.wall, arr);
   }
-  const kept: typeof p.openings = [];
+  const kept: Opening[] = [];
   for (const [wall, list] of byWall) {
     const h2 = p.house;
     const frameLen = wall === 'A' || wall === 'C' ? h2.lengthX : h2.widthY;
     const sections = wall === 'A' || wall === 'C' ? h2.sectionsX : h2.sectionsY;
     const bay = frameLen / Math.max(1, sections);
-    list.sort((a: any, b: any) => a.line - b.line || a.x - b.x);
+    list.sort((a, b) => a.line - b.line || (a.x ?? 0) - (b.x ?? 0));
     let cursor = 0;
-    for (const o of list as any[]) {
-      const w = o.width;
-      const want = (o.line ?? 0) * bay;
+    for (const o of list) {
+      const want = o.line * bay;
       const x = Math.max(want, cursor);
-      if (x + w > frameLen + 1) continue; // места нет — проём не влезает
-      o.x = Math.round(x);
+      const room = Math.floor(frameLen - x);
+      // 300 мм — самый узкий осмысленный проём; если и его нет, место занято
+      if (room < 300) {
+        o.x = Math.round(Math.min(Math.max(0, frameLen - 300), Math.max(0, frameLen - o.width)));
+        o.width = Math.min(o.width, Math.max(300, frameLen - o.x));
+      } else {
+        o.x = Math.round(x);
+        o.width = Math.min(o.width, room);
+      }
       kept.push(o);
-      cursor = x + w + Math.max(100, bay * 0.15);
+      cursor = o.x + o.width + Math.max(100, bay * 0.15);
     }
   }
   p.openings = kept;
@@ -424,22 +442,29 @@ export function normalizeProject(input: Project): Project {
   pr.sheet15 = price(pr.sheet15, base.prices.sheet15, 100_000);
   pr.sheet12 = price(pr.sheet12, base.prices.sheet12, 100_000);
   pr.sheet18 = price(pr.sheet18, base.prices.sheet18, 100_000);
-  pr.plywood12 = price(pr.plywood12, base.prices.plywood12, 100_000);
+  pr.sheet22 = price(pr.sheet22, base.prices.sheet22, 100_000);
   pr.insulationM2 = price(pr.insulationM2, base.prices.insulationM2, 100_000);
-  pr.roofM2 = price(pr.roofM2, base.prices.roofM2, 100_000);
   pr.membraneM2 = price(pr.membraneM2, base.prices.membraneM2, 100_000);
   pr.fastenersM3 = price(pr.fastenersM3, base.prices.fastenersM3, 1_000_000);
   pr.laborM2 = price(pr.laborM2, base.prices.laborM2, 1_000_000);
   pr.laborRoofM2 = price(pr.laborRoofM2, base.prices.laborRoofM2, 1_000_000);
   pr.laborFloorM2 = price(pr.laborFloorM2, base.prices.laborFloorM2, 1_000_000);
   pr.foundationM = price(pr.foundationM, base.prices.foundationM, 1_000_000);
+  pr.ridgeM = price(pr.ridgeM, base.prices.ridgeM, 100_000);
+  pr.underlayM2 = price(pr.underlayM2, base.prices.underlayM2, 100_000);
+  pr.deckBoardM = price(pr.deckBoardM, base.prices.deckBoardM, 100_000);
+  pr.concreteM3 = price(pr.concreteM3, base.prices.concreteM3, 1_000_000);
   pr.delivery = price(pr.delivery, base.prices.delivery, 10_000_000);
   pr.budget = price(pr.budget, base.prices.budget, 1_000_000_000);
   pr.marginPct = num(pr.marginPct, base.prices.marginPct, -50, 200);
 
   p.coating.priceM2 = price(p.coating.priceM2, base.coating.priceM2, 100_000);
+  // лист должен накрывать скат хотя бы одним пролётом: при листе 300×300
+  // раскладка давала сотни «листов» с отходом 90 %, и смета крыши раздувалась
   p.coating.sheetW = Math.round(num(p.coating.sheetW, base.coating.sheetW, 300, 2000));
-  p.coating.sheetL = Math.round(num(p.coating.sheetL, base.coating.sheetL, 300, 6000));
+  p.coating.sheetL = Math.round(
+    num(p.coating.sheetL, base.coating.sheetL, Math.max(300, Math.min(p.coating.sheetW, 300)), 6000),
+  );
   p.coating.underlayment = Boolean(p.coating.underlayment);
   if (!['metal', 'seam', 'shingle', 'ondulin', 'none'].includes(p.coating.type)) p.coating.type = 'metal';
 
@@ -461,7 +486,6 @@ export function normalizeProject(input: Project): Project {
   p.thermal.vaporBarrier = Boolean(p.thermal.vaporBarrier);
   p.loads.floorLive = num(p.loads.floorLive, base.loads.floorLive, 50, 600);
   p.roof.enabled = Boolean(p.roof.enabled);
-  p.roof.sheathing = Boolean(p.roof.sheathing);
 
   // брендинг: всё строки, иначе в PDF попадёт «undefined»
   const br = p.branding;
@@ -491,10 +515,20 @@ export function computeProject(input: Project): Computed {
       f.spacing = f.length / f.sections;
     }
   }
-  const { members, walls } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
+  const { members } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
   const roofMembers = buildRoof(p.house, p.roof);
   const floorMembers = p.floor.enabled ? buildFloor(p.house, p.floor) : [];
-  const foundation = buildFoundation(p.house, p.foundation.type, p.foundation.pileSpacing);
+  // верх фундамента — низ перекрытия (обвязка + лаги + настил), а не «нулевая отметка»:
+  // иначе сваи и лента прорастали сквозь лаги и торчали внутри дома
+  const deckThkMm = p.floor.deck === 'none' ? 0 : p.floor.deck === 'board' ? 28 : p.floor.deck === 'osb22' ? 22 : 18;
+  const floorThk = p.floor.enabled ? p.floor.joistHeight + deckThkMm : 0;
+  const foundation = buildFoundation(
+    p.house,
+    p.foundation.type,
+    p.foundation.pileSpacing,
+    p.foundation.frostDepth,
+    -floorThk,
+  );
   const allMembers = [...members, ...roofMembers, ...floorMembers, ...foundation.members];
 
   // ---- lumber cut requests
@@ -510,10 +544,9 @@ export function computeProject(input: Project): Computed {
       section: m.lumber.section,
     });
   }
-  const stocks = p.stockLengths.length ? p.stockLengths : [p.board.stockLength];
-  const pricePerLength: Record<number, number> = {};
-  for (const l of stocks) pricePerLength[l] = (l * p.board.thickness * p.board.width * p.prices.lumberM3) / 1e9;
-  const cuts = cutGroups(reqs, stocks, pricePerLength, p.board.spacing);
+  const stocks = p.stockLengths;
+  // цена за м³: стоимость доски считается по сечению её группы (стойка, стропило, конёк…)
+  const cuts = cutGroups(reqs, stocks, p.prices.lumberM3, p.board.spacing);
 
   // ---- sheathing panels
   const sheetMaterials: SheetMaterial[] = [];
@@ -578,7 +611,7 @@ export function computeProject(input: Project): Computed {
 
   const wa = wallArea(p.house, frames, p.roof);
   const floorArea = (p.house.lengthX * p.house.widthY) / 1e6;
-  const rg = roofGeometry(p.house, p.board, p.roof);
+  const rg = roofGeometry(p.house, p.roof);
 
   // ---- materials
   const lumberVol = cuts.reduce((s, g) => s + g.volume, 0);
@@ -625,8 +658,11 @@ export function computeProject(input: Project): Computed {
     }
   }
   for (const s of sheetMaterials) {
+    // цена по ближайшей поставляемой толщине: 12 / 15 / 18 / 22 мм.
+    // Раньше 13–14 и 16–17 мм молча считались по цене 15 мм, а 19–21 — по 18 мм,
+    // и человек видел не ту наценку, что заложил.
     const sheetPrice =
-      s.thickness >= 18 ? p.prices.sheet18 : s.thickness >= 15 ? p.prices.sheet15 : s.thickness <= 12 ? p.prices.sheet12 : p.prices.sheet15;
+      s.thickness <= 12 ? p.prices.sheet12 : s.thickness <= 15 ? p.prices.sheet15 : s.thickness <= 18 ? p.prices.sheet18 : p.prices.sheet22;
     const price = s.count * sheetPrice;
     materials.push({
       key: s.key,
@@ -642,10 +678,16 @@ export function computeProject(input: Project): Computed {
     });
   }
   if (p.insulation.enabled) {
+    // берём ровно то, что влезает в полость стойки: плита толще каркаса не
+    // работает (R не растёт) и не должна попадать в смету и вес дома
+    const wallInsInFrame = Math.min(p.insulation.thickness, p.board.width);
     materials.push({
       key: 'ins',
       label: 'Утеплитель стен',
-      size: `${p.insulation.thickness} мм · ${p.insulation.density} кг/м³ · плита 1200×600`,
+      size:
+        wallInsInFrame < p.insulation.thickness
+          ? `${wallInsInFrame} мм (задано ${p.insulation.thickness}) · ${p.insulation.density} кг/м³ · плита 1200×600`
+          : `${p.insulation.thickness} мм · ${p.insulation.density} кг/м³ · плита 1200×600`,
       unit: 'м²',
       qty: Math.ceil(insulationQty * 1.05),
       pieces: 0,
@@ -684,7 +726,11 @@ export function computeProject(input: Project): Computed {
   }
   if (p.roof.enabled && p.coating.type !== 'none') {
     const cl = coatingLayout(rg, p.coating.sheetW, p.coating.sheetL);
-    const total = cl.sheets * p.coating.priceM2 * ((p.coating.sheetW * p.coating.sheetL) / 1e6);
+    // платим за площадь покрытия, а не за обрезки: отход раскроя — это совет
+    // «возьмите лист короче», а не сумма в счёте
+    const needed = rg.area / 1e6;
+    const rate = p.coating.priceM2;
+    const total = needed * rate;
     materials.push({
       key: 'roof',
       label: COATING_LABEL[p.coating.type],
@@ -692,8 +738,8 @@ export function computeProject(input: Project): Computed {
       unit: 'лист',
       qty: cl.sheets,
       pieces: cl.sheets,
-      area: cl.area,
-      price: p.coating.priceM2,
+      area: needed,
+      price: rate,
       sum: total,
       group: 'roof',
     });
@@ -704,8 +750,8 @@ export function computeProject(input: Project): Computed {
       unit: 'м.п.',
       qty: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4),
       pieces: 0,
-      price: 420,
-      sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * 420,
+      price: p.prices.ridgeM,
+      sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * p.prices.ridgeM,
       group: 'roof',
     });
     if (p.coating.underlayment) {
@@ -717,8 +763,8 @@ export function computeProject(input: Project): Computed {
         qty: Math.ceil((rg.area / 1e6) * 1.12),
         pieces: 0,
         area: (rg.area / 1e6) * 1.12,
-        price: 120,
-        sum: Math.ceil((rg.area / 1e6) * 1.12) * 120,
+        price: p.prices.underlayM2,
+        sum: Math.ceil((rg.area / 1e6) * 1.12) * p.prices.underlayM2,
         group: 'roof',
       });
     }
@@ -726,8 +772,9 @@ export function computeProject(input: Project): Computed {
   if (p.foundation.type !== 'none') {
     const price =
       p.foundation.type === 'strip'
-        ? foundation.volumeConcrete * 9500
-        : foundation.piles * (p.foundation.type === 'usp' ? 7200 : p.foundation.type === 'screw' ? 4800 : 4200);
+        ? foundation.volumeConcrete * p.prices.concreteM3
+        : foundation.piles *
+          (p.foundation.unitPrice || (p.foundation.type === 'usp' ? 7200 : p.foundation.type === 'screw' ? 4800 : 4200));
     materials.push({
       key: 'foundation',
       label:
@@ -752,18 +799,34 @@ export function computeProject(input: Project): Computed {
   }
   if (p.floor.enabled) {
     const deckArea = floorArea;
-    if (p.floor.deck !== 'none') {
-      const deckQty = Math.ceil((deckArea * 1.1) / ((1250 * 2500) / 1e6));
+    if (p.floor.deck === 'board') {
+      // доску пола считаем в м²: шпунт продают площадью, а не «листами 1250×2500»
+      const qty = Math.ceil(deckArea * 1.1);
       materials.push({
         key: 'deck',
-        label: p.floor.deck === 'board' ? 'Шпунтованная доска пола' : `OSB ${p.floor.deck === 'osb22' ? 22 : 18} мм на пол`,
-        size: p.floor.deck === 'board' ? 'половая доска' : 'лист 1250×2500',
+        label: 'Шпунтованная доска пола',
+        size: 'доска 28 мм, запас 10%',
+        unit: 'м²',
+        qty,
+        pieces: 0,
+        area: deckArea * 1.1,
+        price: p.prices.deckBoardM,
+        sum: qty * p.prices.deckBoardM,
+        group: 'sheet',
+      });
+    } else if (p.floor.deck !== 'none') {
+      const deckQty = Math.ceil((deckArea * 1.1) / ((1250 * 2500) / 1e6));
+      const price = p.floor.deck === 'osb22' ? p.prices.sheet22 : p.prices.sheet18;
+      materials.push({
+        key: 'deck',
+        label: `OSB ${p.floor.deck === 'osb22' ? 22 : 18} мм на пол`,
+        size: 'лист 1250×2500',
         unit: 'лист',
         qty: deckQty,
         pieces: deckQty,
         area: deckQty * ((1250 * 2500) / 1e6),
-        price: p.floor.deck === 'board' ? 1100 : p.prices.sheet18,
-        sum: deckQty * (p.floor.deck === 'board' ? 1100 : p.prices.sheet18),
+        price,
+        sum: deckQty * price,
         group: 'sheet',
       });
     }
@@ -801,8 +864,14 @@ export function computeProject(input: Project): Computed {
   const roofCost = materials.filter((m) => m.group === 'roof').reduce((s, m) => s + m.sum, 0);
   const consCost = materials.filter((m) => m.group === 'consumables').reduce((s, m) => s + m.sum, 0);
   const foundCost = materials.filter((m) => m.group === 'foundation').reduce((s, m) => s + m.sum, 0);
+  const foundationLabor =
+    p.prices.foundationM > 0 && p.foundation.type !== 'none'
+      ? (p.foundation.type === 'strip' ? foundation.length / 1000 : (p.house.lengthX + p.house.widthY) * 2 / 1000) *
+        p.prices.foundationM
+      : 0;
   const labor =
     floorArea * p.prices.laborM2 +
+    foundationLabor +
     (p.roof.enabled ? (rg.area / 1e6) * p.prices.laborRoofM2 : 0) +
     (p.floor.enabled ? floorArea * p.prices.laborFloorM2 : 0);
   const subtotal =
@@ -811,27 +880,33 @@ export function computeProject(input: Project): Computed {
   const total = subtotal + margin;
 
   // ---------------- веса конструкции
-  const DENSITY = { lumber: 500, osb: 650, osb18: 680, insulation: 45, roof: 12, concrete: 2400 } as const;
+  // Плотность утеплителя — из проекта (плита 30…45 кг/м³), а не константа:
+  // иначе вес дома не менялся вместе с выбранным материалом.
+  const DENSITY = { lumber: 500, osb: 650, osb18: 680, insulation: p.insulation.density } as const;
+  /** толщина настила пола, м — нужна и для массы, и для состава пирога */
+  const deckThk = deckThkMm / 1000;
   let wLumber = 0;
   for (const m of allMembers) {
     if (!m.lumber) continue;
     wLumber += (m.lumber.length * m.lumber.section.thickness * m.lumber.section.width * DENSITY.lumber) / 1e9;
   }
-  // кг: площадь (м²) × толщина (м) × плотность (кг/м³)
+  // кг: площадь (м²) × толщина (м) × плотность (кг/м³).
+  // Настил пола относится к перекрытию, а не к листам обшивки: раньше он
+  // попадал в обе строки, и «пол» в весе дома считался дважды.
   const sheetThk = sheetMaterials.reduce((s, m) => s + m.area * (m.thickness / 1000), 0);
-  const wSheets =
-    sheetThk * DENSITY.osb +
-    (p.floor.enabled && p.floor.deck !== 'none' ? floorArea * 0.018 * DENSITY.osb18 : 0);
+  const wSheets = sheetThk * DENSITY.osb;
   const roofInsArea = p.insulation.enabled && p.roof.enabled ? rg.area / 1e6 : 0;
+  const floorInsArea = p.floor.enabled && p.floor.insulation ? floorArea : 0;
+  // утеплитель стены считается по толщине, которая реально в полости каркаса
   const wIns =
-    (insulationQty + (p.floor.insulation ? floorArea : 0)) *
-    (p.insulation.thickness / 1000) *
-    DENSITY.insulation +
+    insulationQty * (Math.min(p.insulation.thickness, p.board.width) / 1000) * DENSITY.insulation +
+    floorInsArea * (p.floor.insulationThickness / 1000) * DENSITY.insulation +
     roofInsArea * (p.insulation.roofThickness / 1000) * DENSITY.insulation;
   const roofKgM2 = p.coating.type === 'shingle' ? 42 : p.coating.type === 'none' ? 0 : 12;
   // собственный вес кровли: покрытие + обрешётка/настил (СП 20.13330 табл. 8.1)
   const wRoof = p.roof.enabled ? (rg.area / 1e6) * (roofKgM2 + p.loads.roofDeck) : 0;
-  const wFloor = p.floor.enabled ? floorArea * 0.018 * DENSITY.osb18 : 0;
+  // настил пола: доска 28 мм — 500 кг/м³, плита OSB — своя плотность
+  const wFloor = p.floor.enabled && deckThk > 0 ? floorArea * deckThk * (p.floor.deck === 'board' ? 500 : DENSITY.osb18) : 0;
   const weightTotal = wLumber + wSheets + wIns + wRoof + wFloor;
   const weights = {
     lumber: wLumber,
@@ -919,7 +994,8 @@ export function computeProject(input: Project): Computed {
   });
 
   const floorLayers: LayerSpec[] = [
-    { name: 'Настил', thickness: p.floor.deck === 'none' ? 0 : 18, lambda: 0.13, mu: 0.12 },
+    // толщина настила — та же, что в смете и в весе (OSB 18/22 мм или доска 28 мм)
+    { name: 'Настил', thickness: Math.round(deckThk * 1000), lambda: 0.13, mu: 0.12 },
     ...cavity(
       'Лага + утеплитель',
       p.floor.joistHeight,
@@ -931,7 +1007,7 @@ export function computeProject(input: Project): Computed {
   // пол первого этажа — над вентилируемым подпольем: α_ext = 12 (табл. 6, п. 3)
   const floorT = thermalEnvelope({
     layers: floorLayers,
-    alphaExt: p.foundation.type === 'strip' ? ALPHA_EXT_FLOOR : ALPHA_EXT_FLOOR,
+    alphaExt: ALPHA_EXT_FLOOR,
     tIn: p.thermal.tIn,
     tOut: region.tOutside,
     rhIn,
@@ -943,7 +1019,6 @@ export function computeProject(input: Project): Computed {
     floor: floorT.r,
     rWallAvg: wallT.rWallAvg,
     rWindow: wallT.rWindow,
-    rInnerSheet: 0,
     gsop,
     req,
     // запас по конденсату на внутренней поверхности стены
@@ -979,8 +1054,17 @@ export function computeProject(input: Project): Computed {
 
   // стропило (СП 64.13330): равномерная нагрузка на погонный метр, пролёт от
   // обвязки до конька без свеса; прогиб по нормали скатa ограничен 1/200
-  const rafterSpan = (rg.rafterLen / 1000) * Math.cos(roofAngleRad) - p.roof.eaveOverhang / 1000;
-  const rafterStep = p.roof.spacing / 1000;
+  // пролёт стропила: от обвязки до конька без свеса; при свесе длиннее половины
+  // пролёта выражение уходит в минус — это ловит аудит, а считать нечего
+  const rafterSpan = Math.max(
+    0.3,
+    (rg.rafterLen / 1000) * Math.cos(roofAngleRad) - p.roof.eaveOverhang / 1000,
+  );
+  // фактический шаг, а не поле настроек: стропила встают по линиям сетки, и при
+  // шаге 300…1200 число пролётов округляется — прочность должна считать то же
+  const rafterLines = roofMembers.filter((m) => m.kind === 'rafter').length / 2;
+  const rafterAlong = (p.roof.ridge === 'X' ? p.house.lengthX : p.house.widthY) / 1000;
+  const rafterStep = rafterLines > 1 ? rafterAlong / (rafterLines - 1) : p.roof.spacing / 1000;
   const rafterLoad = roofWeight * rafterStep; // кг/м
   const rafterChk = bending(p.roof.rafterThickness, p.roof.rafterHeight, Math.max(1, rafterSpan), (rafterLoad * 9.81) / 1000, 200);
 
@@ -1046,7 +1130,6 @@ export function computeProject(input: Project): Computed {
   return {
     frames,
     members: allMembers,
-    walls,
     cuts,
     sheetMaterials,
     materials,
@@ -1067,14 +1150,10 @@ export function computeProject(input: Project): Computed {
       openingArea: wa.openings / 1e6,
       roofArea: rg.area / 1e6,
       floorArea,
-      innerArea: wa.net / 1e6,
       rafterLen: rg.rafterLen,
-      rise: rg.rise,
       studs,
       pieces: reqs.length,
       cutLength: cuts.reduce((s, g) => s + g.totalLength, 0) / 1000,
-      foundationPiles: foundation.piles,
-      foundationLength: foundation.length,
       weight: weights.total,
       weightLumber: weights.lumber,
       weightSheets: weights.sheets,
@@ -1101,7 +1180,6 @@ export function computeProject(input: Project): Computed {
       condensateYear: thermal.condensateYear,
       vaporOk: thermal.vaporOk,
       glazingShare: thermal.glazingShare,
-      floorHeating: thermal.floor,
       req: thermal.req,
       layers: thermal.layers,
     },

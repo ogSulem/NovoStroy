@@ -18,15 +18,19 @@ const PRICE_FIELDS: [string, string, string][] = [
   ['lumberM3', 'Пиломатериал', '₽/м³'],
   ['sheet15', 'OSB 15 мм', '₽/лист'],
   ['sheet12', 'OSB 12 мм', '₽/лист'],
-  ['sheet18', 'OSB 18 мм', '₽/лист'],
   ['insulationM2', 'Утеплитель', '₽/м²'],
-  ['roofM2', 'Кровля', '₽/м²'],
+  ['deckBoardM', 'Доска пола', '₽/м²'],
+  ['concreteM3', 'Бетон ленты', '₽/м³'],
   ['membraneM2', 'Мембрана', '₽/м²'],
   ['fastenersM3', 'Крепёж', '₽/м³'],
   ['laborM2', 'Сборка', '₽/м²'],
   ['laborRoofM2', 'Кровельные работы', '₽/м²'],
   ['laborFloorM2', 'Полы', '₽/м²'],
-  ['foundationM', 'Фундамент', '₽/м'],
+  ['ridgeM', 'Конёк и планки', '₽/м'],
+  ['underlayM2', 'Гидроизоляция', '₽/м²'],
+  ['sheet18', 'OSB 18 мм', '₽/лист'],
+  ['sheet22', 'OSB 22 мм', '₽/лист'],
+  ['foundationM', 'Работы по фундаменту', '₽/м'],
   ['delivery', 'Доставка', '₽'],
 ];
 
@@ -86,7 +90,15 @@ export default function OrgSettings({ open, onClose }: { open: boolean; onClose:
         site: data.site ?? p.branding.site,
         manager: data.manager ?? p.branding.manager,
       };
-      if (data.prices) p.prices = { ...p.prices, ...data.prices };
+      // в сохранённом прайсе могли остаться устаревшие ключи (например roofM2) —
+      // переносим только те, что реально есть в схеме проекта
+      if (data.prices) {
+        for (const [k, v] of Object.entries(data.prices)) {
+          if (typeof v === 'number' && Number.isFinite(v) && k in p.prices) {
+            (p.prices as unknown as Record<string, number>)[k] = v;
+          }
+        }
+      }
       if (typeof data.marginPct === 'number') p.prices.marginPct = data.marginPct;
     });
     toast('Прайс и брендинг применены к текущему проекту', 'ok');

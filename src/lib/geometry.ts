@@ -7,7 +7,6 @@ import type {
   RoofConfig,
   Section,
   WallId,
-  WallInfo,
 } from './types';
 
 export interface WallFrame {
@@ -82,7 +81,6 @@ const uid = (p: string) => `${p}${++counter.n}`;
 
 export interface FrameResult {
   members: Member[];
-  walls: WallInfo[];
 }
 
 /**
@@ -101,7 +99,6 @@ export function buildFraming(
   const w = board.width;
   const H = h.wallHeight;
   const section: Section = { thickness: t, width: w };
-  const infos: WallInfo[] = [];
 
   const forward = (f: WallFrame, u: number, v: number, z: number): [number, number, number] => [
     f.origin[0] + f.dir[0] * u + f.normal[0] * v,
@@ -114,7 +111,6 @@ export function buildFraming(
     const ops = pairs.map((x) => x.r);
     f.openRects = ops;
     const axis = f.id === 'A' || f.id === 'C' ? 'x' : 'z';
-    let studCount = 0;
 
     /** along = size along wall, across = wall depth, vert = vertical size */
     const add = (
@@ -192,7 +188,6 @@ export function buildFraming(
         const len = r.z - z0;
         if (len > 80) {
           add('cripple', u, z0 + len / 2, t, w, len);
-          studCount++;
         }
         // над проёмом стойка стоит НА перемычке: раньше она начиналась от верха
         // проёма и проходила сквозь перемычку — доска считалась дважды,
@@ -205,7 +200,6 @@ export function buildFraming(
       const rest = H - t * straps - z0;
       if (rest > 80) {
         add('stud', u, z0 + rest / 2, t, w, rest);
-        studCount++;
       }
     }
 
@@ -216,7 +210,6 @@ export function buildFraming(
         const u = edge < 0 ? r.x - t / 2 : r.x + r.w + t / 2;
         if (u > t && u < f.length - t) {
           add('king', u, t + (H - t * (straps + 1)) / 2, t, w, H - t * (straps + 1));
-          studCount++;
         }
       }
       // доборные стойки усиления стоят вплотную к стойкам проёма
@@ -226,7 +219,6 @@ export function buildFraming(
           const u = edge < 0 ? r.x - t * (1.5 + k) : r.x + r.w + t * (1.5 + k);
           if (u > t && u < f.length - t) {
             add('king', u, t + hgt / 2, t, w, hgt);
-            studCount++;
           }
         }
       }
@@ -256,14 +248,19 @@ export function buildFraming(
       });
     }
 
-    // Угловая стойка: на каждый из четырёх углов дома — ровно одна. Стены
-    // берут свой угол по очереди (A — начало, B/C/D — конец), иначе в одном
-    // и том же месте стояли две доски, и пиломатериал считался дважды.
-    // углы дома: A — левый-передний, B — левый-задний, C — правый-задний,
-    // D — правый-передний; каждый угол собирается одной стойкой
+    // Угол: на каждый из четырёх углов дома — ровно одна сборка. Стены берут
+    // свой угол по очереди (A/D — начало, B/C — конец), иначе в одном и том же
+    // месте стояли две доски и пиломатериал считался дважды.
+    //   stack — три доски в накладку (прочно и привычно на стройке);
+    //   flush — сдвоенный угол: две доски вместо трёх, экономия на каждой вершине.
     const cornerU = f.id === 'A' || f.id === 'D' ? t / 2 : f.length - t / 2;
     const cornerH = H - t * (straps + 1);
-    add('corner', cornerU, t + cornerH / 2, t, w, cornerH);
+    const cornerCount = board.corner === 'flush' ? 2 : 3;
+    for (let k = 0; k < cornerCount; k++) {
+      const off = k * t; // доски угла стоят вплотную друг к другу вдоль стены
+      const u = f.id === 'A' || f.id === 'D' ? cornerU + off : cornerU - off;
+      add('corner', u, t + cornerH / 2, t, w, cornerH);
+    }
 
     // Фронтон: треугольник над верхней обвязкой. Раньше его вообще не было
     // в каркасе — в разрезе «Каркас» торцевые стены заканчивались обвязкой,
@@ -278,14 +275,17 @@ export function buildFraming(
       // конёк лежит на стойках: у вершины стойка подрезается под него,
       // иначе доска проходит сквозь коньковый прогон
       const apexBottom = H + rise - 200;
-      // стойки фронтона стоят на обвязке и упираются в наклонную обвязку
-      for (let i = 1; i < f.sections; i++) {
-        const u = i * f.spacing;
+      // Стойки фронтона: по линиям сетки, плюс под коньковым прогоном — если
+      // сетка не дала стойку ровно в вершине, конёк висел бы в воздухе.
+      const us = new Set<number>();
+      for (let i = 1; i < f.sections; i++) us.add(Math.round(i * f.spacing));
+      us.add(Math.round(f.length / 2));
+      for (const u of [...us].sort((a, b) => a - b)) {
+        if (u <= t || u >= f.length - t) continue;
         const top = Math.min(rakeTop(u) - t / cos, apexBottom);
         const len = top - H;
         if (len > 80) {
           add('stud', u, H + len / 2, t, w, len);
-          studCount++;
         }
       }
       // наклонные обвязки по обоим скатам: угол тот же, что у кровли
@@ -306,22 +306,9 @@ export function buildFraming(
         });
       }
     }
-
-    infos.push({
-      id: f.id,
-      start: [0, 0],
-      dir: [1, 0],
-      normal: [0, 1],
-      length: f.length,
-      sections: f.sections,
-      spacing: f.spacing,
-      openRects: ops,
-      studs: studCount,
-      pieces: members.filter((m) => m.wall === f.id && m.lumber).length,
-    });
   }
 
-  return { members, walls: infos };
+  return { members };
 }
 
 /** Gable roof: rafters, ridge, ceiling joists with optional collars. */
@@ -336,11 +323,11 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
   const eave = roof.eaveOverhang;
   const rafterLen = (run + eave) / Math.cos(slope);
   const ridgeLen = (alongX ? h.lengthX : h.widthY) + roof.gableOverhang * 2;
-  const spacing = Math.min(
-    roof.spacing,
-    (alongX ? h.lengthX : h.widthY) / Math.max(1, alongX ? h.sectionsX : h.sectionsY),
-  );
-  const positions = Math.max(1, Math.round((alongX ? h.lengthX : h.widthY) / spacing));
+  // Шаг стропил — ровно тот, что задан: раньше он молча урезался до шага стоек,
+  // и на модели с шагом 625 ползунок до 1200 ничего не менял. Кратность пролёту
+  // выдерживаем счётом пролётов, а не подменой шага.
+  const along = alongX ? h.lengthX : h.widthY;
+  const positions = Math.max(1, Math.round(along / Math.max(150, roof.spacing)));
   const topOfWall = h.wallHeight;
 
   const rafterSec: Section = { thickness: roof.rafterThickness, width: roof.rafterHeight };
@@ -436,7 +423,7 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
   return out.map((m) => ({ ...m, layer: 'roof' as const }));
 }
 
-export function roofGeometry(h: HouseConfig, board: BoardConfig, roof: RoofConfig) {
+export function roofGeometry(h: HouseConfig, roof: RoofConfig) {
   const span = roof.ridge === 'X' ? h.widthY : h.lengthX;
   const run = span / 2;
   const slope = (roof.slope * Math.PI) / 180;
@@ -444,7 +431,6 @@ export function roofGeometry(h: HouseConfig, board: BoardConfig, roof: RoofConfi
   const ridgeLen = (roof.ridge === 'X' ? h.lengthX : h.widthY) + roof.gableOverhang * 2;
   const rafterLen = (run + roof.eaveOverhang) / Math.cos(slope);
   const area = 2 * rafterLen * ridgeLen;
-  void board;
   return { rise, run, ridgeLen, rafterLen, area, topOfWall: h.wallHeight };
 }
 
@@ -686,6 +672,13 @@ export function buildFoundation(
   h: HouseConfig,
   type: string,
   spacing: number,
+  /** глубина промерзания, м: пятно сваи должно быть ниже неё (СП 24.13330) */
+  frostDepth = 1.4,
+  /**
+   * низ перекрытия, мм (0 — пола нет). Верх фундамента встаёт ровно под обвязку
+   * перекрытия: раньше сваи и лента начинались от нуля и прорастали сквозь лаги.
+   */
+  topY = 0,
 ): FoundationPlan {
   const out: Member[] = [];
   const L = h.lengthX;
@@ -695,12 +688,14 @@ export function buildFoundation(
 
   if (type === 'strip') {
     const t = 300;
-    const hgt = 500;
+    // подошва ленты должна лежать на глубине промерзания (СП 24.13330 п. 5.5),
+    // а не «500 мм на глаз»: при промерзании 1,4 м блок просто вспучило бы
+    const hgt = Math.max(500, Math.round(frostDepth * 1000 - topY) + 100);
     for (const z of [-W / 2, W / 2]) {
-      out.push({ id: uid('fs'), kind: 'foundation', c: [0, -hgt / 2, z], s: [L + t * 2, hgt, t] });
+      out.push({ id: uid('fs'), kind: 'foundation', c: [0, topY - hgt / 2, z], s: [L + t * 2, hgt, t] });
     }
     for (const x of [-L / 2, L / 2]) {
-      out.push({ id: uid('fs'), kind: 'foundation', c: [x, -hgt / 2, 0], s: [t, hgt, W + t * 2] });
+      out.push({ id: uid('fs'), kind: 'foundation', c: [x, topY - hgt / 2, 0], s: [t, hgt, W + t * 2] });
     }
     const length = 2 * (L + W) + 4 * t;
     return { members: out.map((m) => ({ ...m, layer: 'foundation' as const })), piles: 0, points, length, volumeConcrete: (length * t * hgt) / 1e9 };
@@ -720,22 +715,28 @@ export function buildFoundation(
       const x = -L / 2 + (i * L) / (nx - 1);
       const z = -W / 2 + (j * W) / (nz - 1);
       points.push({ x, z });
-      const pileH = type === 'usp' ? 400 : 1800;
+      // ствол сваи уходит ниже глубины промерзания (+300 мм на несущий слой);
+      // при глубоком промерзании 1,8 м перестало быть «заглушкой»
+      // УШП — плита на грунте: её подушка тоже закладывается ниже промерзания
+      const pileH =
+        type === 'usp'
+          ? Math.max(400, Math.round(frostDepth * 1000 - topY) + 100)
+          : Math.max(1800, Math.round(frostDepth * 1000) + 300);
       out.push({
         id: uid('pile'),
         kind: 'pile',
-        c: [x, -pileH / 2 - 100, z],
+        c: [x, topY - pileH / 2, z],
         s: [type === 'usp' ? 300 : 108, pileH, type === 'usp' ? 300 : 108],
       });
     }
   }
-  // ростверк (обвязочный брус по сваям)
+  // ростверк (обвязочный брус по сваям) — под обвязкой перекрытия, а не в её толще
   const rim = 100;
   for (const z of [-W / 2, W / 2]) {
-    out.push({ id: uid('gr'), kind: 'foundation', c: [0, -80 - rim / 2, z], s: [L + 200, rim, 150] });
+    out.push({ id: uid('gr'), kind: 'foundation', c: [0, topY - rim / 2, z], s: [L + 200, rim, 150] });
   }
   for (const x of [-L / 2, L / 2]) {
-    out.push({ id: uid('gr'), kind: 'foundation', c: [x, -80 - rim / 2, 0], s: [150, rim, W + 200] });
+    out.push({ id: uid('gr'), kind: 'foundation', c: [x, topY - rim / 2, 0], s: [150, rim, W + 200] });
   }
   return { members: out.map((m) => ({ ...m, layer: 'foundation' as const })), piles: points.length, points, length: 0, volumeConcrete: 0 };
 }

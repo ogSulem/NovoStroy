@@ -4,7 +4,7 @@ import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
 import CutBoard from '../CutBoard';
-import { fmt } from '../../lib/cut';
+import { fmt, money } from '../../lib/cut';
 import { plural } from '../../lib/plural';
 
 export default function CutsPanel({ c }: { c: Computed }) {
@@ -22,6 +22,8 @@ export default function CutsPanel({ c }: { c: Computed }) {
           <Stat label="Досок" value={String(c.totals.lumber)} unit="шт" tone="accent" icon={<Boxes size={11} />} />
           <Stat label="Деталей" value={String(c.totals.pieces)} unit="шт" tone="muted" />
           <Stat label="Отход" value={fmt(c.totals.wastePct, 1)} unit="%" tone={c.totals.wastePct > 18 ? 'warn' : 'good'} />
+          {/* сколько метров пропилов всего — по этой цифре планируют смену и износ пилы */}
+          <Stat label="Длина реза" value={fmt(c.totals.cutLength, 0)} unit="м" tone="muted" />
         </div>
       </Card>
 
@@ -53,8 +55,10 @@ export default function CutsPanel({ c }: { c: Computed }) {
                 </span>
                 <span className="block text-[11px]" style={{ color: 'var(--text-mute)' }}>
                   {g.boards.length} {plural(g.boards.length, 'доска', 'доски', 'досок')} · {g.totalPieces}{' '}
-                  {plural(g.totalPieces, 'деталь', 'детали', 'деталей')} · {fmt(g.volume, 2)} м³
+                  {plural(g.totalPieces, 'деталь', 'детали', 'деталей')} · {fmt(g.volume)} м³
                   {g.boards.length > 0 ? ` · ${[...new Set(g.boards.map((b) => b.stock))].sort((a, b) => a - b).join('/')} мм` : ''}
+                  {' · '}
+                  {money(g.cost)}
                 </span>
               </span>
               <span className="tnum text-right text-[11px]">
@@ -85,14 +89,12 @@ export default function CutsPanel({ c }: { c: Computed }) {
                       Длинномеры со стыком на стойке
                     </div>
                     {(g.spliced ?? []).map((o) => {
-                      // стык ставится на стойку: показываем, сколько частей и какой длины
-                      const parts = Math.max(2, Math.ceil(o.len / Math.max(...project.stockLengths)));
-                      const seg = Math.round(o.len / parts / 50) * 50;
+                      // числа берём из раскроя: сегменты уже нарезаны и лежат на досках
                       return (
                         <div key={o.len} className="flex justify-between gap-2 text-[11px]">
                           <span style={{ color: 'var(--text-dim)' }}>{o.role}</span>
                           <span className="tnum whitespace-nowrap font-bold">
-                            {o.len} мм × {o.count} {plural(o.count, 'штука', 'штуки', 'штук')} → {parts} × ~{seg} мм
+                            {o.len} мм × {o.count} {plural(o.count, 'штука', 'штуки', 'штук')} → {o.parts} × ~{o.seg} мм
                           </span>
                         </div>
                       );

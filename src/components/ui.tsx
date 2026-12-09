@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { ChevronDown } from 'lucide-react';
 
@@ -13,6 +13,9 @@ export function Field({
   max,
   hint,
   className,
+  onFocus,
+  onBlur,
+  inputMode,
 }: {
   label?: string;
   value: number | string;
@@ -24,6 +27,9 @@ export function Field({
   max?: number;
   hint?: string;
   className?: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  inputMode?: 'decimal' | 'numeric';
 }) {
   return (
     <label className={clsx('block', className)}>
@@ -36,7 +42,14 @@ export function Field({
           step={step}
           min={min}
           max={max}
+          inputMode={inputMode ?? 'decimal'}
+          onFocus={onFocus}
+          onBlur={onBlur}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter завершает ввод: значение фиксируется так же, как при уходе из поля
+            if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+          }}
         />
         {suffix && (
           <span
@@ -77,8 +90,28 @@ export function NumField({
   min?: number;
   max?: number;
 }) {
-  const [local, setLocal] = React.useState(String(value));
-  React.useEffect(() => setLocal(String(value)), [value]);
+  // Пока поле в фокусе, показываем ровно то, что набрал человек.
+  // Раньше значение поджималось к границам на каждом нажатии: набрав «8»
+  // в поле с минимумом 2400, пользователь сразу получал 2400 и не мог
+  // ввести 8000. Теперь границы применяются по завершении ввода.
+  const [local, setLocal] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setLocal(String(value));
+  }, [value, focused]);
+
+  const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
+  const commit = () => {
+    const n = Number(local.replace(',', '.'));
+    if (!Number.isFinite(n) || local.trim() === '' || local === '-') {
+      setLocal(String(value));
+      return;
+    }
+    const v = clamp(n);
+    setLocal(String(v));
+    if (v !== value) onNum(v);
+  };
+
   return (
     <Field
       label={label}
@@ -89,12 +122,18 @@ export function NumField({
       max={max}
       hint={hint}
       className={className}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        commit();
+      }}
       onChange={(v) => {
         setLocal(v);
         const n = Number(v.replace(',', '.'));
-        if (Number.isFinite(n) && v !== '' && v !== '-') {
-          const clamped = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n));
-          onNum(clamped);
+        // промежуточные значения пропускаем сразу, если они уже в допустимом
+        // диапазоне — смета пересчитывается на ходу, не дожидаясь потери фокуса
+        if (Number.isFinite(n) && v.trim() !== '' && v !== '-' && n >= (min ?? -Infinity) && n <= (max ?? Infinity)) {
+          onNum(n);
         }
       }}
     />

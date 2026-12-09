@@ -3,6 +3,7 @@ import { Boxes, Layers, Ruler, Wind, Triangle, Wrench, AlertCircle, ShoppingCart
 import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
+import { printReport } from '../../lib/report';
 import { fmt, money } from '../../lib/cut';
 import type { MaterialRow } from '../../lib/types';
 
@@ -43,7 +44,16 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
           <button className="btn btn-sm min-h-10 flex-1" onClick={copyForSupplier}>
             <ShoppingCart size={14} /> Заявка поставщику
           </button>
-          <button className="btn btn-sm min-h-10 min-w-10 !px-0" onClick={() => window.print()} title="Печать спецификации" aria-label="Печать спецификации">
+          <button
+            className="btn btn-sm min-h-10 min-w-10 !px-0"
+            onClick={() => {
+              // печатаем ту же смету, что и кнопка «Печать / PDF» в шапке:
+              // window.print() печатал интерфейс приложения, а не документ
+              if (!printReport(project, c)) useStore.getState().toast('Браузер заблокировал печать', 'warn');
+            }}
+            title="Печать спецификации"
+            aria-label="Печать спецификации"
+          >
             <Printer size={15} />
           </button>
         </div>
@@ -128,6 +138,7 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
       <Card title="Итоговые площади" icon={<Ruler size={15} />}>
         <div className="grid grid-cols-2 gap-2">
           <Stat label="Стены снаружи" value={fmt(c.totals.grossWall, 1)} unit="м²" tone="muted" />
+          <Stat label="Площадь листов" value={fmt(c.totals.sheetArea, 1)} unit="м²" tone="muted" />
           <Stat label="Проёмы" value={fmt(c.totals.openingArea, 1)} unit="м²" tone="muted" />
           <Stat label="Кровля" value={fmt(c.totals.roofArea, 1)} unit="м²" tone="muted" />
           <Stat label="Пол" value={fmt(c.totals.floorArea, 1)} unit="м²" tone="muted" />

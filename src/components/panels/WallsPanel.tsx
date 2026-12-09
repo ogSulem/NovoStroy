@@ -98,7 +98,10 @@ export default function WallsPanel({ c }: { c: Computed }) {
               onSelect={(id) => set({ selectedOpening: id })}
               gableRise={
                 project.roof.enabled && (project.roof.ridge === 'X' ? wall === 'B' || wall === 'D' : wall === 'A' || wall === 'C')
-                  ? (project.house.widthY / 2) * Math.tan((project.roof.slope * Math.PI) / 180)
+                  // фронтон встаёт над стеной, поперёк которой идёт скат: пролёт берём по
+                  // направлению ската, а не всегда по ширине дома
+                  ? ((project.roof.ridge === 'X' ? project.house.widthY : project.house.lengthX) / 2) *
+                    Math.tan((project.roof.slope * Math.PI) / 180)
                   : 0
               }
             />
@@ -169,7 +172,12 @@ export default function WallsPanel({ c }: { c: Computed }) {
       </Card>
 
       {sel && (
-        <Card title="Параметры проёма" desc={`Стена ${sel.wall} · автоматическая перемычка ${autoHeader(sel.width)} мм`} icon={<Ruler size={15} />}>
+        <Card
+          title="Параметры проёма"
+          // перемычка считается по чистому пролёту (как в каркасе), а не по полю ширины
+          desc={`Стена ${sel.wall} · перемычка ${sel.header > 0 ? `${sel.header} мм (задана)` : `${autoHeader(openingRect(sel, frame).w)} мм (авто)`}`}
+          icon={<Ruler size={15} />}
+        >
           <div className="grid grid-cols-2 gap-2.5">
             <Select
               label="Тип"
@@ -188,12 +196,28 @@ export default function WallsPanel({ c }: { c: Computed }) {
               max={maxLine}
               onNum={(v) => update(sel.id, { line: Math.round(v) })}
             />
-            <NumField label="Секций" value={sel.bays} min={1} max={frame.sections} onNum={(v) => update(sel.id, { bays: Math.round(v) })} />
-            <NumField label="Ширина, мм" value={sel.width} min={400} max={frame.length} step={10} onNum={(v) => update(sel.id, { width: v })} />
+            {/* секции и ширина — одно и то же в разных единицах: правка секций
+                сразу ставит ширину по сетке, иначе значение откатывалось */}
+            <NumField
+              label="Секций"
+              value={Math.max(1, Math.ceil(sel.width / Math.max(1, frame.spacing) - 0.001))}
+              min={1}
+              max={frame.sections}
+              onNum={(v) => update(sel.id, { bays: Math.round(v), width: Math.round(Math.round(v) * frame.spacing) })}
+            />
+            <NumField
+              label="Ширина, мм"
+              value={sel.width}
+              min={400}
+              max={frame.length}
+              step={10}
+              hint={`${Math.max(1, Math.ceil(sel.width / Math.max(1, frame.spacing) - 0.001))} секц. по ${fmt(frame.spacing, 0)} мм`}
+              onNum={(v) => update(sel.id, { width: v, bays: Math.max(1, Math.ceil(v / Math.max(1, frame.spacing) - 0.001)) })}
+            />
             <div className="col-span-2 rounded-lg px-2.5 py-1.5 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)', color: 'var(--text-mute)' }}>
               Отступ от угла: {Math.round(openingRect(sel, frame).x)} мм, свободно справа:{' '}
-              {Math.round(frame.length - openingRect(sel, frame).x - openingRect(sel, frame).w)} мм. Проёмы
-              на одной стене автоматически разводятся, если начнут пересекаться.
+              {Math.round(frame.length - openingRect(sel, frame).x - openingRect(sel, frame).w)} мм. Если два проёма
+              наложатся, аудит покажет ошибку — разведите их по линиям сетки.
             </div>
             <NumField label="Низ, мм" value={sel.bottom} min={0} max={project.house.wallHeight - 300} step={10} onNum={(v) => update(sel.id, { bottom: Math.min(v, sel.top - 300) })} />
             <NumField label="Верх, мм" value={sel.top} min={600} max={project.house.wallHeight - 100} step={10} onNum={(v) => update(sel.id, { top: Math.max(v, sel.bottom + 300) })} />

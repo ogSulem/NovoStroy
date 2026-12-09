@@ -296,6 +296,27 @@ section('телефон 390');
   }).length;
   check('у всех кнопок есть имя', nameless === 0, `${nameless}`);
   check('у всех полей есть подпись', unlabeled === 0, `${unlabeled}`);
+
+  // границы полей: min/max показываем подписью, а не клампим молча в ноль
+  let outOfRange = 0;
+  const offenders = [];
+  for (const label of SECTIONS) {
+    const btn = navItem(label);
+    if (!btn) continue;
+    click(btn);
+    await tick();
+    for (const i of doc.querySelectorAll('input')) {
+      const v = Number(i.value);
+      if (i.value === '' || !Number.isFinite(v)) continue;
+      const min = i.getAttribute('min');
+      const max = i.getAttribute('max');
+      if ((min !== null && v < Number(min)) || (max !== null && v > Number(max))) {
+        outOfRange++;
+        if (offenders.length < 4) offenders.push(`${label}: ${i.closest('label')?.textContent?.slice(0, 24)} = ${v} [${min};${max}]`);
+      }
+    }
+  }
+  check('все поля в своих допустимых пределах', outOfRange === 0, offenders.join(' | '));
   check('нет ошибок JS', errors.length === 0, errors.slice(0, 2).join(' | '));
 }
 

@@ -46,7 +46,14 @@ export default function HousePanel({ c }: { c: Computed }) {
             value={h.sectionsX}
             min={1}
             max={80}
-            onNum={(v) => setProject((p) => void (p.house.sectionsX = Math.round(v)))}
+            // при автоматическом шаге секции и шаг связаны: правка одной цифры
+            // иначе оставляла шаг от прежней сетки и на стене появлялся «рваный» ряд
+            onNum={(v) =>
+              setProject((p) => {
+                p.house.sectionsX = Math.round(v);
+                if (p.board.autoSpacing) p.board.spacing = Math.round(p.house.lengthX / Math.max(1, p.house.sectionsX));
+              })
+            }
           />
           <NumField
             label="Ширина по Y, мм"
@@ -54,14 +61,26 @@ export default function HousePanel({ c }: { c: Computed }) {
             min={2000}
             max={30000}
             step={100}
-            onNum={(v) => setProject((p) => void (p.house.widthY = Math.round(v / 100) * 100))}
+            onNum={(v) => {
+              // ширина тоже держит шаг: иначе секции по Y остаются от прежней стены
+              const snapped = Math.round(v / 100) * 100;
+              setProject((p) => {
+                p.house.widthY = snapped;
+                if (p.board.autoSpacing) p.house.sectionsY = Math.max(1, Math.round(snapped / Math.max(200, p.board.spacing)));
+              });
+            }}
           />
           <NumField
             label="Секций по Y"
             value={h.sectionsY}
             min={1}
             max={80}
-            onNum={(v) => setProject((p) => void (p.house.sectionsY = Math.round(v)))}
+            onNum={(v) =>
+              setProject((p) => {
+                p.house.sectionsY = Math.round(v);
+                if (p.board.autoSpacing) p.board.spacing = Math.round(p.house.widthY / Math.max(1, p.house.sectionsY));
+              })
+            }
           />
           <NumField
             label="Высота стен, мм"
@@ -161,25 +180,16 @@ export default function HousePanel({ c }: { c: Computed }) {
         )}
 
         <Divider label="раскрой" />
-        <div className="grid grid-cols-2 gap-2.5">
-          <NumField
-            label="Длина доски, мм"
-            value={board.stockLength}
-            min={2400}
-            max={12000}
-            step={100}
-            onNum={(v) => patch('board', { stockLength: Math.round(v / 100) * 100 })}
-            hint="Сколько можно купить целым куском"
-          />
-          <NumField
-            label="Угол (соединение)"
-            value={board.corner === 'stack' ? 1 : 2}
-            min={1}
-            max={2}
-            onNum={(v) => patch('board', { corner: v < 1.5 ? 'stack' : 'flush' })}
-            hint="1 — в накладку, 2 — впотай"
-          />
-        </div>
+        {/* длины склада задаются ниже одним местом — здесь только угол */}
+        <Select
+          label="Угол каркаса"
+          value={board.corner}
+          onChange={(v) => patch('board', { corner: v as 'stack' | 'flush' })}
+          options={[
+            { value: 'stack', label: 'Три доски в накладку' },
+            { value: 'flush', label: 'Сдвоенный угол' },
+          ]}
+        />
       </Card>
 
       <Card
@@ -221,7 +231,11 @@ export default function HousePanel({ c }: { c: Computed }) {
         <ul className="divide-y text-[12.5px]" style={{ borderColor: 'var(--border)' }}>
           <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Стоек по стене A</span>
-            <span className="tnum font-bold">{h.sectionsX + 1}</span>
+            {/* «секции + 1» — это линии сетки, а не стойки: углы, простенки, стойки
+                проёма и подоконные считаются отдельно, поэтому берём факт из каркаса */}
+            <span className="tnum font-bold">
+              {c.members.filter((m) => m.wall === 'A' && (m.kind === 'stud' || m.kind === 'king' || m.kind === 'cripple')).length}
+            </span>
           </li>
           <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
             <span style={{ color: 'var(--text-dim)' }}>Шаг по X</span>

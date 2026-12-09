@@ -47,7 +47,6 @@ export interface RoofConfig {
   ridge: 'X' | 'Y';
   collars: 'none' | 'auto' | 'always';
   spacing: number;
-  sheathing: boolean;
 }
 
 export interface BoardConfig {
@@ -56,7 +55,6 @@ export interface BoardConfig {
   spacing: number;
   /** spacing is derived from sections when true */
   autoSpacing: boolean;
-  stockLength: number;
   topStrapping: number;
   corner: 'stack' | 'flush';
 }
@@ -144,8 +142,6 @@ export interface PriceConfig {
   sheet12: number;
   /** ₽ за м² утеплителя */
   insulationM2: number;
-  /** ₽ за м² кровельного покрытия */
-  roofM2: number;
   /** ₽ за м² мембраны */
   membraneM2: number;
   /** ₽ за м³ на крепёж */
@@ -157,12 +153,20 @@ export interface PriceConfig {
   budget: number;
   /** цена за лист OSB 18 мм */
   sheet18: number;
-  /** цена за лист фанеры 12 мм */
-  plywood12: number;
-  /** цена за м³ утеплителя? нет — за м² при толщине 150 */
+  /** цена за лист OSB 22 мм */
+  sheet22: number;
+  /** ₽ за м² кровельных работ */
   laborRoofM2: number;
   laborFloorM2: number;
   foundationM: number;
+  /** ₽ за м погонный коньковых и торцевых планок */
+  ridgeM: number;
+  /** ₽ за м² подкладочного ковра / гидроизоляции под кровлей */
+  underlayM2: number;
+  /** ₽ за м² шпунтованной доски пола */
+  deckBoardM: number;
+  /** ₽ за м³ бетона ленточного фундамента (с арматурой и опалубкой) */
+  concreteM3: number;
 }
 
 export interface Project {
@@ -259,19 +263,6 @@ export interface Rect {
   h: number;
 }
 
-export interface WallInfo {
-  id: WallId;
-  start: [number, number];
-  dir: [number, number];
-  normal: [number, number];
-  length: number;
-  sections: number;
-  spacing: number;
-  openRects: Rect[];
-  studs: number;
-  pieces: number;
-}
-
 export interface Board {
   index: number;
   cuts: { len: number; role: string; id: string }[];
@@ -289,8 +280,10 @@ export interface CutGroup {
   volume: number;
   wastePct: number;
   overlong: { len: number; role: string; count: number }[];
-  spliced?: { len: number; role: string; count: number }[];
-  cost?: number;
+  /** длинномеры, уже разрезанные на сегменты: длина детали, сегмент и число частей */
+  spliced?: { len: number; role: string; count: number; seg: number; parts: number }[];
+  /** стоимость пиломатериала группы, ₽ */
+  cost: number;
 }
 
 export interface PackedPiece {

@@ -29,7 +29,7 @@ import Toasts from './components/Toasts';
 import Hints from './components/Hints';
 import StatusBar from './components/StatusBar';
 import MobileNav from './components/MobileNav';
-import { buildReportHtml, downloadBlob, toCsv, toJson } from './lib/report';
+import { downloadBlob, printReport, toCsv, toJson } from './lib/report';
 import type { exportGlb as ExportGlbFn } from './lib/glb';
 
 import type { Project } from './lib/types';
@@ -83,7 +83,14 @@ export default function App() {
       setStarted(true);
       return;
     }
-    const manual = localStorage.getItem('novostroy-manual') ?? localStorage.getItem('novostroy-v1');
+    // localStorage может быть недоступен (приватный режим, запрет cookies) —
+    // это не повод падать на старте: просто начинаем с нового проекта
+    let manual: string | null = null;
+    try {
+      manual = localStorage.getItem('novostroy-manual') ?? localStorage.getItem('novostroy-v1');
+    } catch {
+      /* хранилище закрыто браузером */
+    }
     if (manual) {
       try {
         const parsed = JSON.parse(manual);
@@ -211,26 +218,8 @@ export default function App() {
   const auditWarns = audit.filter((a) => a.level === 'warn').length;
 
 
-  const print = () => {
-    const html = buildReportHtml(project, c);
-    // в standalone-PWA (и на iOS) window.open блокируется — тогда печатаем через iframe
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(html);
-      w.document.close();
-      return;
-    }
-    const frame = document.createElement('iframe');
-    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-    frame.srcdoc = html;
-    frame.onload = () => {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-      setTimeout(() => frame.remove(), 60000);
-    };
-    document.body.append(frame);
-    useStore.getState().toast('Печать открыта в этом окне', 'info');
-  };
+  // общий с панелью материалов способ печати: отдельное окно, при блокировке — iframe
+  const print = () => printReport(project, c);
 
   const Panel = () => {
     switch (tab) {
@@ -412,7 +401,9 @@ export default function App() {
                     setExportOpen(false);
                     try {
                       const { exportGlb } = await import('./lib/glb');
-                      (exportGlb as typeof ExportGlbFn)(project, c.members, `${project.name}.glb`);
+                      // сборка модели может занять секунду — показываем, что идёт работа
+                      await (exportGlb as typeof ExportGlbFn)(project, c.members, `${project.name}.glb`);
+                      useStore.getState().toast('3D-модель сохранена в GLB', 'ok');
                     } catch {
                       useStore.getState().toast('Не удалось собрать GLB — попробуйте на компьютере', 'warn');
                     }
@@ -423,9 +414,22 @@ export default function App() {
                   title: 'Ссылка на проект',
                   desc: 'Поделиться конфигурацией',
                   run: async () => {
+                    // весь проект целиком может не влезть в адресную строку —
+                    // тогда честно предлагаем облачную ссылку вместо битой
                     const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
-                    await navigator.clipboard.writeText(`${location.origin}${location.pathname}#p=${data}`);
-                    useStore.getState().toast('Ссылка скопирована — откройте на телефоне или отправьте заказчику', 'ok');
+                    const url = `${location.origin}${location.pathname}#p=${data}`;
+                    if (url.length > 60000) {
+                      useStore.getState().toast('Проект слишком большой для ссылки — сохраните в облаке и отправьте /share/…', 'warn');
+                      setExportOpen(false);
+                      return;
+                    }
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      useStore.getState().toast('Ссылка скопирована — откройте на телефоне или отправьте заказчику', 'ok');
+                    } catch {
+                      useStore.getState().toast('Браузер не дал доступ к буферу — скопируйте из адресной строки', 'warn');
+                      window.prompt('Ссылка на проект:', url);
+                    }
                     setExportOpen(false);
                   },
                 },
@@ -441,8 +445,16 @@ export default function App() {
                             try {
                               const { url } = await cloud.share(st.openCloudId, 0);
                               const abs = url.startsWith('http') ? url : `${location.origin}${url}`;
-                              await navigator.clipboard?.writeText(abs).catch(() => undefined);
-                              st.toast('Ссылка для заказчика скопирована', 'ok');
+                              // закрываем окно экспорта сразу: иначе оно перекрывает
+                              // и подсказку с адресом, и вызов буфера в Safari
+                              setExportOpen(false);
+                              try {
+                                await navigator.clipboard.writeText(abs);
+                                st.toast('Ссылка для заказчика скопирована', 'ok');
+                              } catch {
+                                st.toast('Ссылка создана — скопируйте адрес из подсказки', 'info');
+                                window.prompt('Ссылка для заказчика:', abs);
+                              }
                               return;
                             } catch {
                               /* ниже предложим войти */

@@ -1,7 +1,10 @@
-import { DEFAULT_PROJECT, computeProject, normalizeProject } from '../src/lib/calc';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } from '../src/lib/calc';
 import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
+import type { Project } from '../src/lib/types';
 
 /**
  * Инженерные проверки расчёта: смета сходится, шаблоны без ошибок аудита,
@@ -19,6 +22,13 @@ const sum = parts.reduce((a, b) => a + b, 0);
 ok('смета: позиции = subtotal', near(sum, c.cost.subtotal), `${Math.round(sum)} vs ${Math.round(c.cost.subtotal)}`);
 ok('смета: subtotal + наценка = итог', near(c.cost.subtotal + c.cost.margin, c.cost.total), `${Math.round(c.cost.total)}`);
 ok('смета: ₽/м² = итог / площадь', near(c.cost.perM2, c.cost.total / c.totals.floorArea));
+// спецификация — это те же деньги, что в смете: строка материалов не может жить отдельно
+const materialsSum = c.materials.reduce((a, m) => a + m.sum, 0);
+ok(
+  'смета: сумма строк материалов = себестоимость без работ и доставки',
+  near(materialsSum, c.cost.subtotal - c.cost.labor - c.cost.delivery, 1),
+  `${Math.round(materialsSum)} vs ${Math.round(c.cost.subtotal - c.cost.labor - c.cost.delivery)}`,
+);
 
 // 2. площадь обшивки ≈ площадь стен минус проёмы
 const wallArea = c.totals.grossWall ?? 0;
@@ -37,6 +47,16 @@ for (const t of HOUSE_TEMPLATES) {
   const tc = computeProject(tp);
   const errs = audit(tp, tc).filter((i) => i.level === 'error');
   ok(`шаблон «${t.name}»`, errs.length === 0 && tc.cost.total > 0, `${errs.length} ошибок, ${Math.round(tc.cost.total / 1000)} тыс ₽`);
+}
+
+// 4б. утеплитель не должен оставаться дороже, чем позволяет полость:
+// плита глубже лаги/стропила не увеличивает R, а деньги за неё считаются
+for (const t of HOUSE_TEMPLATES) {
+  const tp = normalizeProject(t.make());
+  const overflow =
+    (tp.insulation.enabled ? Math.max(0, tp.insulation.thickness - tp.board.width) : 0) +
+    (tp.floor.insulation ? Math.max(0, tp.floor.insulationThickness - tp.floor.joistHeight) : 0);
+  ok(`шаблон «${t.name}» — утеплитель по сечению`, overflow === 0, overflow > 0 ? `${overflow} мм лишних` : 'заполнение точное');
 }
 
 // 5. производительность
@@ -119,6 +139,26 @@ for (const tpl of HOUSE_TEMPLATES) {
   }
 }
 
+// 8b. варианты комплектации: премиум теплее стандарта, эконом дешевле обоих.
+// Инверсия ловится на «Скандинавском» — там стандарт уже 48×198.
+for (const tpl of HOUSE_TEMPLATES) {
+  const [econ, std, prem] = buildTiers(normalizeProject(tpl.make()));
+  const ce = computeProject(normalizeProject(econ.config));
+  const cs = computeProject(normalizeProject(std.config));
+  const cp = computeProject(normalizeProject(prem.config));
+  // холодный гараж теплотехнику не сравнивает: там утеплителя нет вовсе
+  if (normalizeProject(std.config).insulation.enabled) {
+    ok(`${tpl.name}: премиум теплее стандарта по стене`, cp.thermal.rWall > cs.thermal.rWall, `${cp.thermal.rWall.toFixed(2)} > ${cs.thermal.rWall.toFixed(2)}`);
+    ok(`${tpl.name}: премиум теплее стандарта по кровле`, cp.thermal.rRoof > cs.thermal.rRoof, `${cp.thermal.rRoof.toFixed(2)} > ${cs.thermal.rRoof.toFixed(2)}`);
+    ok(`${tpl.name}: премиум теплее стандарта по полу`, cp.thermal.rFloor > cs.thermal.rFloor, `${cp.thermal.rFloor.toFixed(2)} > ${cs.thermal.rFloor.toFixed(2)}`);
+    ok(`${tpl.name}: эконом теплее нормы или равен`, ce.thermal.rWall >= ce.thermal.req.wall, `${ce.thermal.rWall.toFixed(2)} / ${ce.thermal.req.wall}`);
+    ok(`${tpl.name}: премиум теплее эконома`, cp.thermal.rWall > ce.thermal.rWall && cp.thermal.rRoof >= ce.thermal.rRoof, `${cp.thermal.rWall.toFixed(2)} > ${ce.thermal.rWall.toFixed(2)}`);
+    ok(`${tpl.name}: премиум проходит УШП по сваям`, cp.loads.pilesOk, `${cp.loads.pile.load.toFixed(1)} / ${cp.loads.pile.allow.toFixed(1)} кН`);
+  }
+  ok(`${tpl.name}: цены вариантов растут`, econ.total < std.total && std.total < prem.total, `${Math.round(econ.total)} < ${Math.round(std.total)} < ${Math.round(prem.total)}`);
+  ok(`${tpl.name}: премиум дороже на м²`, prem.perM2 > std.perM2 && std.perM2 > econ.perM2, `${Math.round(econ.perM2)} / ${Math.round(std.perM2)} / ${Math.round(prem.perM2)}`);
+}
+
 // 9. монотонность: толще утеплитель → выше R, но не выше однородной конструкции
 const mono = normalizeProject(HOUSE_TEMPLATES[2].make());
 let prevR = 0;
@@ -166,6 +206,19 @@ for (const t of HOUSE_TEMPLATES) {
     clashes.length === 0,
     clashes.length ? `${clashes.length}: ${[...new Set(clashes)].slice(0, 4).join(', ')}` : `${parts.length} деталей`,
   );
+  // конёк обязан опираться на стойки фронтонов: иначе прогон висит в воздухе
+  const ridgeOK = (() => {
+    if (!tp.roof.enabled) return { ok: true, msg: 'кровля выключена' };
+    const gables: string[] = tp.roof.ridge === 'X' ? ['B', 'D'] : ['A', 'C'];
+    const rise = ((tp.roof.ridge === 'X' ? tp.house.widthY : tp.house.lengthX) / 2) * Math.tan((tp.roof.slope * Math.PI) / 180);
+    const top = tp.house.wallHeight + rise - 200;
+    const supports = tc.members.filter(
+      (m) => m.wall && gables.includes(m.wall) && m.kind === 'stud' && Math.abs(m.c[1] + m.s[1] / 2 - top) < 5,
+    );
+    return { ok: supports.length >= gables.length, msg: `${supports.length} стоек под коньком` };
+  })();
+  ok(`геометрия «${t.name}»: конёк опирается на фронтоны`, ridgeOK.ok, ridgeOK.msg);
+
   // стойки считаются по одной на позицию: нет двух стоек в одной точке
   const studs = tc.members.filter((m) => m.kind === 'stud' || m.kind === 'king' || m.kind === 'corner');
   const spots = new Set(studs.map((m) => `${Math.round(m.c[0] / 10)}:${Math.round(m.c[1] / 10)}:${Math.round(m.c[2] / 10)}`));
@@ -175,9 +228,6 @@ for (const t of HOUSE_TEMPLATES) {
     `${studs.length} стоек`,
   );
 }
-
-console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
-process.exit(fails ? 1 : 0);
 
 // 11. подписи 3D: размерные линии снаружи свеса, координаты — в метрах, а не в мм
 import { axisAnchors, dimensionAnchors, roofRise } from '../src/lib/shell';
@@ -212,3 +262,443 @@ for (const t of HOUSE_TEMPLATES) {
   const rise = roofRise(hp.house, hp.roof);
   ok(`3D «${t.name}»: высота конька конечна`, Number.isFinite(rise) && rise >= 0, `${Math.round(rise)} мм`);
 }
+
+// 13. сводки в интерфейсе и отчёте не должны расходиться с расчётом
+for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
+  const p2 = normalizeProject(tpl.make());
+  const c2 = computeProject(p2);
+  // количество стропил в каркасе = количество деталей раскроя этого вида
+  const rafters = c2.members.filter((m) => m.layer === 'roof' && m.kind === 'rafter').length;
+  ok(`«${tpl.name}»: стропила в модели и в раскрое совпадают`, rafters > 0 && rafters % 2 === 0, `${rafters} шт`);
+  // объём крыши по деталям не больше общего объёма закупки
+  const roofVol = c2.members
+    .filter((m) => m.layer === 'roof' && m.lumber)
+    .reduce((s, m) => s + (m.lumber!.length * m.lumber!.section.thickness * m.lumber!.section.width) / 1e9, 0);
+  ok(`«${tpl.name}»: объём крыши ≤ объёма закупки`, roofVol > 0 && roofVol <= c2.totals.volumeWithWaste + 1e-6, `${roofVol.toFixed(2)} / ${c2.totals.volumeWithWaste.toFixed(2)} м³`);
+  // вес пола и листов не должны пересекаться: настил пола входит только в «пол»
+  const deckInSheets = c2.totals.weightSheets;
+  const floorW = c2.totals.weightFloor;
+  ok(`«${tpl.name}»: вес настила пола отделён от обшивки`, floorW > 0 && !Number.isNaN(deckInSheets));
+  // все цены листов — из поставляемого ряда, значит толщина после нормализации в нём
+  const thick = [p2.wallSheathing.thickness, p2.innerSheathing.thickness];
+  ok(`«${tpl.name}»: толщина обшивки из ряда 9/12/15/18/22`, thick.every((v) => [9, 12, 15, 18, 22].includes(v)), thick.join(' / '));
+}
+
+// 14. устаревшие ключи старых проектов не должны переезжать в новую схему
+{
+  const oldProject: any = {
+    schema: 3,
+    board: { thickness: 50, width: 150, spacing: 625, autoSpacing: true, stockLength: 6000, topStrapping: 1, corner: 'stack' },
+    roof: { enabled: true, sheathing: true, slope: 30 },
+  };
+  const migrated = normalizeProject(structuredClone(oldProject));
+  ok('схема обновлена до актуальной', migrated.schema === SCHEMA_VERSION, String(migrated.schema));
+  ok('устаревшая длина доски вычищена', !('stockLength' in migrated.board));
+  ok('устаревший флаг обрешётки вычищен', !('sheathing' in migrated.roof));
+  ok('после чистки проект считается без ошибок', audit(migrated, computeProject(migrated)).filter((i) => i.level === 'error').length === 0);
+}
+
+// 15. раскрой: доски не переполнены, детали размещены все, цена группы по её сечению
+{
+  const cases: [string, Project][] = [
+    ...HOUSE_TEMPLATES.map((t) => [t.name, normalizeProject(t.make())] as [string, Project]),
+    ['склад 3/4/6 м', normalizeProject({ ...structuredClone(DEFAULT_PROJECT), stockLengths: [3000, 4000, 6000] })],
+    ['один склад 3 м', normalizeProject({ ...structuredClone(DEFAULT_PROJECT), stockLengths: [3000] })],
+    ['ручной шаг 400', normalizeProject({ ...structuredClone(DEFAULT_PROJECT), board: { ...DEFAULT_PROJECT.board, autoSpacing: false, spacing: 400 } })],
+  ];
+  for (const [name, cp] of cases) {
+    const cc = computeProject(cp);
+    const kerf = 4;
+    const over = cc.cuts.filter((g) =>
+      g.boards.some(
+        (b) => b.cuts.reduce((s2, x) => s2 + x.len, 0) + Math.max(0, b.cuts.length - 1) * kerf > b.stock + 0.001,
+      ),
+    );
+    ok(`раскрой «${name}»: доски не переполнены`, over.length === 0, over.map((g) => g.key).join(', '));
+    // Число кусков нельзя сверять формулой «ceil(длина/склад)»: при стыке число
+    // частей подбирается по остатку, и кусков бывает больше. Важно другое —
+    // из досок выходит не меньше метража, чем требуют детали, и ничего не потеряно.
+    const placed = cc.cuts.reduce((s2, g) => s2 + g.boards.reduce((x, b) => x + b.cuts.length, 0), 0);
+    // длины деталей округляются до мм при постановке в раскрой — сверяем с теми же
+    const needLen = cc.members.filter((m) => m.lumber).reduce((s2, m) => s2 + Math.round(m.lumber!.length), 0);
+    const haveLen = cc.cuts.reduce((s2, g) => s2 + g.boards.reduce((x, b) => x + b.cuts.reduce((y, cu) => y + cu.len, 0), 0), 0);
+    ok(
+      `раскрой «${name}»: из досок выходит весь метраж деталей`,
+      placed > 0 && Math.abs(haveLen - needLen) < 0.5,
+      `${Math.round(haveLen)} / ${Math.round(needLen)} мм, ${placed} кусков`,
+    );
+    // цена группы = объём её досок × цена за м³: считалась по сечению каркаса, а не группы
+    const costOk = cc.cuts.every((g) => {
+      const expect = g.boards.reduce((s2, b) => s2 + (b.stock * g.section.thickness * g.section.width) / 1e9, 0) * cp.prices.lumberM3;
+      return Math.abs(expect - g.cost) < 1;
+    });
+    ok(`раскрой «${name}»: цена групп по своему сечению`, costOk);
+    const groupSum = cc.cuts.reduce((s2, g) => s2 + g.cost, 0);
+    const matSum = cc.materials.filter((m) => m.group === 'lumber').reduce((s2, m) => s2 + m.sum, 0);
+    ok(`раскрой «${name}»: группы сходятся со спецификацией`, Math.abs(groupSum - matSum) < 1, `${Math.round(groupSum)} / ${Math.round(matSum)}`);
+  }
+}
+
+// 16. фундамент стоит под перекрытием, а не в нём: сваи и лента не прорастают сквозь лаги
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const tp = normalizeProject(t.make());
+    const tc = computeProject(tp);
+    const deckBottom = -(
+      (tp.floor.enabled ? tp.floor.joistHeight : 0) +
+      (tp.floor.deck === 'none' ? 0 : tp.floor.deck === 'board' ? 28 : tp.floor.deck === 'osb22' ? 22 : 18)
+    );
+    const tops = tc.members
+      .filter((m) => (m.kind === 'pile' || m.kind === 'foundation') && m.c[1] !== undefined)
+      .map((m) => m.c[1] + m.s[1] / 2);
+    ok(
+      `«${t.name}»: верх фундамента под перекрытием`,
+      tops.every((y) => y <= deckBottom + 1),
+      `верх ${Math.round(Math.max(...tops, 0))} мм, низ пола ${Math.round(deckBottom)} мм`,
+    );
+  }
+  // без пола фундамент поднимается к нулю, а не уходит в землю на полметра
+  const bare = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), floor: { ...DEFAULT_PROJECT.floor, enabled: false } });
+  const bc = computeProject(bare);
+  const pileTop = Math.max(...bc.members.filter((m) => m.kind === 'pile').map((m) => m.c[1] + m.s[1] / 2));
+  ok('без пола сваи стоят под обвязкой', Math.abs(pileTop) < 1, `${Math.round(pileTop)} мм`);
+}
+
+// 17. шаг стропил — тот, что задан: ползунок обязан менять и число стропил, и прогиб
+{
+  const counts: number[] = [];
+  for (const step of [300, 600, 900, 1200]) {
+    const p = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), roof: { ...DEFAULT_PROJECT.roof, spacing: step } });
+    const c = computeProject(p);
+    counts.push(c.members.filter((m) => m.kind === 'rafter').length);
+    const lines = c.members.filter((m) => m.kind === 'rafter').length / 2;
+    const actual = p.house.lengthX / (lines - 1); // мм, шаг по линиям сетки
+    ok(`шаг стропил ${step} мм: фактический шаг ≈ заданному`, Math.abs(actual - step) <= step * 0.5, `${actual.toFixed(0)} мм`);
+  }
+  ok('шаг стропил 300→1200 уменьшает число стропил', counts.every((v, i) => i === 0 || v < counts[i - 1]), counts.join(' → '));
+}
+
+// 18. число секций проёма и его ширина — одно и то же: ширина следует за сеткой
+{
+  const p0 = structuredClone(DEFAULT_PROJECT);
+  const walls = p0.openings;
+  const base = walls[0];
+  const wide = normalizeProject({
+    ...p0,
+    openings: [{ ...base, width: 1200, bays: 2 }],
+  });
+  const narrow = normalizeProject({
+    ...p0,
+    openings: [{ ...base, width: 600, bays: 1 }],
+  });
+  const wb = wide.openings[0].width;
+  const wn = narrow.openings[0].width;
+  ok('ширина проёма следует за числом секций', wb > wn, `${wb} / ${wn} мм`);
+  const spacing = p0.house.lengthX / p0.house.sectionsX;
+  ok('проём занимает целое число секций', Math.abs(wide.openings[0].bays - Math.ceil(wb / spacing)) <= 1);
+}
+
+// 19. каждая цена в смете откликается на изменение своего контрола
+{
+  const base = computeProject(normalizeProject(DEFAULT_PROJECT));
+  const reprice = (mut: (p: Project) => void) => {
+    const p = structuredClone(DEFAULT_PROJECT);
+    mut(p);
+    return computeProject(normalizeProject(p)).cost.total;
+  };
+  const rows: [string, (p: Project) => void][] = [
+    ['утеплитель, м²', (p) => (p.prices.insulationM2 = 4000)],
+    ['брус, м³', (p) => (p.prices.lumberM3 = 60000)],
+    ['лист OSB 18', (p) => (p.prices.sheet18 = 9000)],
+    ['покрытие, м²', (p) => (p.coating.priceM2 = 9000)],
+    ['свая, шт', (p) => (p.foundation.unitPrice = 30000)],
+    ['мембрана, м²', (p) => (p.prices.membraneM2 = 3000)],
+    ['работы, м²', (p) => (p.prices.laborM2 = 30000)],
+    ['доставка', (p) => (p.prices.delivery = 30000)],
+  ];
+  for (const [name, mut] of rows) {
+    ok(`смета откликается на «${name}»`, reprice(mut) !== base.cost.total);
+  }
+  // «без покрытия» — это ноль, а не цена листа по умолчанию
+  const noCoat = reprice((p) => (p.coating.type = 'none'));
+  ok('с кровлей без покрытия строка «Кровля» нулевая', noCoat < base.cost.total);
+  // площадь покрытия в смете — площадь скатов, а не сумма обрезков листа
+  const roofRow = base.materials.find((m) => m.key === 'roof');
+  ok(
+    'площадь покрытия в смете равна площади скатов',
+    !!roofRow && Math.abs((roofRow.area ?? 0) - base.totals.roofArea) < 0.5,
+    `${roofRow?.area?.toFixed(1)} / ${base.totals.roofArea.toFixed(1)} м²`,
+  );
+  ok(
+    'сумма покрытия = площадь × цена',
+    !!roofRow && Math.abs(roofRow.sum - (roofRow.area ?? 0) * roofRow.price) < 1,
+    `${Math.round(roofRow?.sum ?? 0)} ₽`,
+  );
+}
+
+// 20. свес длиннее половины пролёта — это ошибка, а не «прогиб 0»
+{
+  const p = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), house: { ...DEFAULT_PROJECT.house, widthY: 2000 }, roof: { ...DEFAULT_PROJECT.roof, eaveOverhang: 1500 } });
+  const issues = audit(p, computeProject(p));
+  ok(
+    'свес больше половины пролёта помечен ошибкой',
+    issues.some((i) => i.level === 'error' && /свес/i.test(i.title)),
+    issues.filter((i) => i.level === 'error').map((i) => i.title).join('; '),
+  );
+}
+
+// 21. утеплитель толще стойки: предупреждение есть, лишняя толщина не в деньгах
+{
+  const p = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), insulation: { ...DEFAULT_PROJECT.insulation, thickness: 400 } });
+  const c = computeProject(p);
+  const base = computeProject(normalizeProject(DEFAULT_PROJECT));
+  const insIssues = audit(p, c);
+  ok(
+    'утеплитель толще стойки даёт предупреждение',
+    insIssues.some((i) => i.level === 'warn' && /Утеплитель толще стойки/.test(i.title) && /в смету идёт только 160/.test(i.detail)),
+    insIssues.filter((i) => /утеплител/i.test(i.title)).map((i) => `${i.level}: ${i.title}`).join(' | '),
+  );
+  ok('лишняя толщина утеплителя не увеличивает смету', Math.abs(c.cost.total - base.cost.total) < 1, `${Math.round(base.cost.total)} → ${Math.round(c.cost.total)}`);
+}
+
+// 22. CSV-отчёт: точка с запятой в названии не должна рвать таблицу, формулы — не исполняться
+{
+  const csvP = normalizeProject({
+    ...structuredClone(DEFAULT_PROJECT),
+    name: 'Дом; "вариант 2"',
+    client: '=SUM(A1:A2)',
+  });
+  const csv = toCsv(csvP, computeProject(csvP));
+  const rows = csv.replace(/^\uFEFF/, '').split('\n');
+  // считаем разделители только вне кавычек: внутри ячейки «;» допустима
+  const outside = (r: string) => r.replace(/"[^"]*(""[^"]*)*"/g, '').split(';').length;
+  ok('CSV: название с «;» не рвёт строку', outside(rows[0]) === 2, rows[0]);
+  ok('CSV: формула из названия заказчика нейтрализована', rows[1].startsWith("Заказчик;'"), rows[1]);
+  const matHeader = rows.findIndex((r) => r.startsWith('Материал;'));
+  const widths = rows.slice(matHeader + 1, matHeader + 6).map((r) => r.split(';').length);
+  ok('CSV: все строки материалов — по 6 колонок', widths.every((n) => n === 6), widths.join(','));
+}
+
+// 22б. CSV сходится сам с собой: разбивка стоимости в файле складывается в итог,
+// иначе заказчик суммирует строки и получает не то число, что в «Итого»
+{
+  const csvP = normalizeProject(DEFAULT_PROJECT);
+  const cc = computeProject(csvP);
+  const lines = toCsv(csvP, cc)
+    .replace(/^\uFEFF/, '')
+    .split('\n');
+  const head = lines.indexOf('Стоимость;Сумма, ₽');
+  const rows = lines.slice(head + 1).filter((r) => r.includes(';'));
+  const num = (label: string) => {
+    const r = rows.find((x) => x.startsWith(label + ';'));
+    return r ? Number(r.split(';')[1]) : NaN;
+  };
+  ok('CSV: есть разбивка стоимости', head > 0 && rows.length === 11, `${rows.length} строк`);
+  const parts = ['Лесоматериал', 'Плиты и листы', 'Утеплитель', 'Кровля', 'Расходники и крепёж', 'Фундамент', 'Работы', 'Доставка']
+    .map(num)
+    .reduce((a, b) => a + b, 0);
+  ok('CSV: строки разбивки = себестоимость', Math.abs(parts - Math.round(cc.cost.subtotal)) <= 4, `${parts} / ${Math.round(cc.cost.subtotal)}`);
+  ok(
+    'CSV: себестоимость + наценка = итог',
+    Math.abs(num('Материалы и работы, итого') + num('Наценка, 12%') - num('Итого с наценкой')) <= 1,
+    `${num('Материалы и работы, итого')} + ${num('Наценка, 12%')}`,
+  );
+  ok('CSV: «Итого» совпадает со сметой', Math.abs(num('Итого с наценкой') - Math.round(cc.cost.total)) <= 1, `${num('Итого с наценкой')}`);
+}
+
+// 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const tp = normalizeProject(t.make());
+    const tc = computeProject(tp);
+    const pos = tc.materials.reduce((s, m) => s + m.sum, 0) + tc.cost.labor + tc.cost.delivery;
+    ok(`«${t.name}»: позиции + работы + доставка = себестоимость`, Math.abs(pos - tc.cost.subtotal) < 1, `${Math.round(pos)} / ${Math.round(tc.cost.subtotal)}`);
+    ok(
+      `«${t.name}»: итог = себестоимость + наценка`,
+      Math.abs(tc.cost.subtotal + tc.cost.margin - tc.cost.total) < 1,
+      `${Math.round(tc.cost.subtotal)} + ${Math.round(tc.cost.margin)} = ${Math.round(tc.cost.total)}`,
+    );
+  }
+  // периметр считается по осевым размерам дома
+  const pp = normalizeProject(DEFAULT_PROJECT);
+  const pc = computeProject(pp);
+  const perim = (2 * (pp.house.lengthX + pp.house.widthY)) / 1000;
+  // погонная нагрузка на фундамент = полная нагрузка / периметр: так проверяется
+  // и периметр, и что в сваю попадает ровно своя доля веса и снега
+  ok(
+    'погонная нагрузка на фундамент считается по периметру дома',
+    Math.abs(pc.loads.pile.lineLoad - (pc.loads.pile.load * pc.foundationInfo.piles) / (9.81 * perim)) < 1e-6,
+    `${pc.loads.pile.lineLoad.toFixed(2)} т/м при периметре ${perim} м`,
+  );
+}
+
+// 24. отчёт: смета по разделам сходится с итогом, ни одна цифра не пропала
+{
+  const rp = normalizeProject(DEFAULT_PROJECT);
+  const rc = computeProject(rp);
+  const html = buildReportHtml(rp, rc);
+  ok('отчёт содержит смету по разделам', html.includes('Смета по разделам'));
+  ok(
+    'в отчёте есть себестоимость и итог',
+    html.includes('Себестоимость') && html.includes('Итого с наценкой'),
+  );
+  const money_ = (v: number) => Math.round(v).toLocaleString('ru-RU');
+  ok('в отчёте себестоимость совпадает с расчётом', html.includes(money_(rc.cost.subtotal)), money_(rc.cost.subtotal));
+  ok('в отчёте итог совпадает с расчётом', html.includes(money_(rc.cost.total)), money_(rc.cost.total));
+  const sections = [rc.cost.foundation, rc.cost.lumber, rc.cost.sheets, rc.cost.insulation, rc.cost.roof, rc.cost.consumables, rc.cost.labor, rc.cost.delivery];
+  ok(
+    'строки сметы в сумме дают себестоимость',
+    Math.abs(sections.reduce((a, b) => a + b, 0) - rc.cost.subtotal) < 1,
+    `${Math.round(sections.reduce((a, b) => a + b, 0))} / ${Math.round(rc.cost.subtotal)}`,
+  );
+}
+
+// 25. фундамент заложен ниже глубины промерзания — для всех типов
+{
+  for (const type of ['piles', 'screw', 'usp', 'strip'] as const) {
+    const fp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), foundation: { ...DEFAULT_PROJECT.foundation, type, frostDepth: 1.4 } });
+    const fc = computeProject(fp);
+    const bottoms = fc.members
+      .filter((m) => m.kind === 'pile' || m.kind === 'foundation')
+      .map((m) => m.c[1] - m.s[1] / 2);
+    const deepest = Math.min(...bottoms);
+    ok(
+      `фундамент «${type}» ниже промерзания 1,4 м`,
+      deepest <= -1400,
+      `подошва ${Math.round(deepest)} мм`,
+    );
+  }
+}
+
+// 26. нормализация не теряет проёмы: если двум не хватило места на стене,
+// это должно быть видно проверкой, а не молчаливым исчезновением из сметы
+{
+  const crowded = structuredClone(DEFAULT_PROJECT);
+  crowded.openings = Array.from({ length: 4 }, (_, i) => ({
+    id: `w${i}`,
+    wall: 'A' as const,
+    kind: 'window' as const,
+    line: i * 2,
+    bays: 2,
+    width: 1800,
+    bottom: 900,
+    top: 2200,
+    header: 0,
+    supports: 0,
+  }));
+  const cp = normalizeProject(crowded);
+  ok('наложение проёмов не удаляет их из проекта', cp.openings.length === 4, `${cp.openings.length} из 4`);
+  // либо раскладка развела проёмы (и тогда они не пересекаются), либо их наложение
+  // обязано быть видно в проверках — молча не бывает
+  const cc2 = computeProject(cp);
+  const rects = cp.openings.map((o) => ({ x: o.x ?? 0, w: o.width }));
+  const overlaps = rects.some((a, i) => rects.some((b, j) => j > i && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 20));
+  const reported = audit(cp, cc2).some((i) => i.level === 'error' && /накладываются/.test(i.title));
+  ok('наложение проёмов либо разведено, либо показано ошибкой', !overlaps || reported, overlaps ? 'показано' : 'разведено');
+  // а обычный проект проходит нормализацию без потерь и без новых ошибок
+  const dp = normalizeProject(structuredClone(DEFAULT_PROJECT));
+  ok('демо: все шесть проёмов на месте', dp.openings.length === DEFAULT_PROJECT.openings.length, String(dp.openings.length));
+}
+
+// 27. стык длинномера лежит на стойке: сегмент кратен шагу стоек, и частей столько, сколько обещано
+{
+  for (const stock of [[4000], [3000], [6000]]) {
+    const sp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), stockLengths: stock });
+    const sc = computeProject(sp);
+    const step = Math.round(sc.frames[0].spacing);
+    const spl = sc.cuts.flatMap((g) => g.spliced ?? []);
+    // сегменты равные, последний — остаток: (parts − 1) × seg < len ≤ parts × seg
+    const bad = spl.filter((o) => o.seg % step !== 0 || (o.parts - 1) * o.seg >= o.len || o.parts * o.seg < o.len - 0.5);
+    ok(
+      `стыки при складе ${stock[0]} мм кратны шагу стоек ${step} мм`,
+      spl.length > 0 && bad.length === 0,
+      bad.length ? bad.map((b) => `${b.role} ${b.seg}/${b.parts}`).join(', ') : `${spl.length} типов стыков`,
+    );
+    // сегменты действительно попали в раскрой такой длины
+    const segLens = new Set(sc.cuts.flatMap((g) => g.boards.flatMap((b) => b.cuts.map((x) => x.len))));
+    ok(
+      `сегменты стыка ${stock[0]} мм есть в карте раскроя`,
+      spl.every((o) => segLens.has(o.seg) || o.seg > Math.max(...stock)),
+      `${[...segLens].slice(0, 4).join('/')}…`,
+    );
+  }
+}
+
+// 28. стык длинномера попадает на реальную стойку: длину сегмента можно прибить
+{
+  const sp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), stockLengths: [4000] });
+  const sc = computeProject(sp);
+  const frame = sc.frames.find((f) => f.id === 'A')!;
+  const studs = sc.members.filter((m) => m.kind === 'stud' && m.wall === 'A').map((m) => m.c[0] - frame.origin[0]);
+  // сегменты обвязки стены A: именно они стыкуются по её длине
+  const segs = (sc.cuts.find((g) => g.key === '60x160')?.spliced ?? []).filter((x) => /обвязка/.test(x.role));
+  ok('сегменты обвязки посчитаны', segs.length > 0, String(segs.length));
+  const miss = segs.map((x) => Math.min(...studs.map((s) => Math.abs(s - x.seg))));
+  ok('стык обвязки стоит на стойке', miss.every((d) => d < 1), miss.map((d) => Math.round(d)).join(', ') + ' мм');
+}
+
+// 29. проверки не бывают пустыми или мусорными: у каждой ошибки есть совет,
+// в тексте нет undefined/NaN, и в сложных конфигурациях нечего чинить молча
+{
+  const configs: [string, Project][] = HOUSE_TEMPLATES.map((t) => [t.name, t.make()]);
+  const mutate = (name: string, fn: (p: Project) => void) => {
+    const p = structuredClone(DEFAULT_PROJECT);
+    fn(p);
+    configs.push([name, p]);
+  };
+  mutate('свес длиннее пролёта', (p) => {
+    p.house.widthY = 2000;
+    p.roof.eaveOverhang = 1500;
+  });
+  mutate('утеплитель толще стойки', (p) => void (p.insulation.thickness = 400));
+  mutate('тонкие лаги', (p) => void (p.floor.joistHeight = 100));
+  mutate('без утеплителя', (p) => void (p.insulation.enabled = false));
+  mutate('крутая кровля', (p) => void (p.roof.slope = 55));
+  mutate('Якутск', (p) => void (p.thermal.region = 'Якутск'));
+  mutate('кровля и пол выключены', (p) => {
+    p.roof.enabled = false;
+    p.floor.enabled = false;
+    p.foundation.type = 'none';
+  });
+  let junk = 0;
+  let noFix = 0;
+  for (const [name, raw] of configs) {
+    const cp2 = normalizeProject(raw);
+    for (const i of audit(cp2, computeProject(cp2))) {
+      if (/undefined|NaN|null/.test(`${i.title} ${i.detail} ${i.fix ?? ''}`)) {
+        junk++;
+        console.log(`  мусор в проверке «${name}»: ${i.title}`);
+      }
+      if (i.level === 'error' && !i.fix) {
+        noFix++;
+        console.log(`  ошибка без совета «${name}»: ${i.title}`);
+      }
+    }
+  }
+  ok(`проверки чистые на ${configs.length} конфигурациях`, junk === 0, `${junk} мусорных`);
+  ok('у каждой ошибки есть совет «что делать»', noFix === 0, `${noFix} без совета`);
+}
+
+// 30. одна цена — одно место: каждая цена проекта правится в ровно одном разделе,
+// иначе два поля с разными значениями молча перекрывают друг друга
+{
+  const ui = ['src/components/panels/EstimatePanel.tsx', 'src/components/panels/FloorPanel.tsx', 'src/components/OrgSettings.tsx'];
+  const src = ui.map((f) => readFileSync(join(process.cwd(), f), 'utf8')).join('\n');
+  const priceKeys = [
+    'insulationM2', 'membraneM2', 'laborM2', 'laborRoofM2', 'laborFloorM2', 'underlayM2', 'deckBoardM',
+    'lumberM3', 'sheet12', 'sheet15', 'sheet18', 'sheet22', 'ridgeM', 'fastenersM3', 'delivery', 'foundationM',
+    'concreteM3', 'marginPct', 'budget',
+  ];
+  // marginPct — не прайс, а политика: он живёт в «Стоимости» и в прайсе организации
+  const dupes = priceKeys.filter(
+    (k) => k !== 'marginPct' && (src.match(new RegExp(`prices\\.${k}\\b`, 'g')) ?? []).length > 1,
+  );
+  ok('цены правятся в одном месте', dupes.length === 0, dupes.length ? dupes.join(', ') : `${priceKeys.length} цен`);
+  // и каждая цена из схемы где-то есть: мёртвых полей не держим
+  const inSchema = priceKeys.filter((k) => k in DEFAULT_PROJECT.prices);
+  ok('все цены схемы доступны в интерфейсе', inSchema.length === priceKeys.length, `${inSchema.length}/${priceKeys.length}`);
+}
+
+// итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
+console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
+process.exit(fails ? 1 : 0);

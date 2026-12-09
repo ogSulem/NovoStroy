@@ -3,19 +3,35 @@ import { ArrowDown, CheckCircle2, Command, Grid2x2, Keyboard, Undo2, X } from 'l
 
 const KEY = 'novostroy-hints-v1';
 
+/** localStorage в приватном режиме бросает исключения — приложение не должно падать из-за подсказки */
+const readFlag = () => {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+};
+const writeFlag = () => {
+  try {
+    localStorage.setItem(KEY, '1');
+  } catch {
+    /* приватный режим: подсказку просто покажем в следующий раз */
+  }
+};
+
 /** Короткий онбординг: что можно делать и как ускориться. */
 export default function Hints() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!localStorage.getItem(KEY)) {
+    if (!readFlag()) {
       const t = setTimeout(() => setOpen(true), 1600);
       return () => clearTimeout(t);
     }
   }, []);
 
   const close = () => {
-    localStorage.setItem(KEY, '1');
+    writeFlag();
     setOpen(false);
   };
 

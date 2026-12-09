@@ -20,6 +20,24 @@ const HOST = process.env.HOST ?? '0.0.0.0';
 const DIST = resolve(process.env.DIST_DIR ?? 'dist');
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/$/, '');
 const DEMO_EMAIL = process.env.DEMO_EMAIL ?? 'demo@novostroy.local';
+/** Демо-проект: данные описываем по схеме проекта, чтобы он открывался как обычный.
+ *  Раньше в базу клали заглушку { demo, project } — её нельзя было ни открыть,
+ *  ни изменить, и демо-аккаунт выглядел сломанным. */
+const DEMO_PROJECT = {
+  schema: 4,
+  name: 'Каркасный дом «Аврора»',
+  client: 'Иванов И. И.',
+  address: 'Ленинградская обл., п. Сосново',
+  house: { lengthX: 9600, widthY: 7200, wallHeight: 2700, sectionsX: 16, sectionsY: 12 },
+  board: { thickness: 60, width: 160, spacing: 600, autoSpacing: true, corner: 'stack', topStrapping: 2 },
+  openings: [
+    { id: 'o1', wall: 'A', kind: 'window', line: 3, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+    { id: 'o2', wall: 'A', kind: 'door', line: 8, bays: 2, width: 1000, bottom: 0, top: 2100, header: 0, supports: 1 },
+    { id: 'o3', wall: 'B', kind: 'window', line: 4, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 0 },
+    { id: 'o4', wall: 'C', kind: 'window', line: 5, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 0 },
+  ],
+  stockLengths: [4000, 6000],
+};
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'demo12345';
 const MAX_BODY = 6 * 1024 * 1024;
 const AUTO_SNAPSHOT_MS = 1000 * 60 * 30;
@@ -126,19 +144,14 @@ async function ensureDemo() {
     hashPassword(DEMO_PASSWORD),
     now,
   ]);
-  const demo = {
-    name: 'Каркасный дом «Аврора»',
-    client: 'Иванов И. И.',
-    address: 'Ленинградская обл., п. Сосново',
-  };
   await db.run('INSERT INTO projects (id, org_id, name, client, total, area, data, rev, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)', [
     randomUUID(),
     orgId,
-    demo.name,
-    demo.client,
+    DEMO_PROJECT.name,
+    DEMO_PROJECT.client,
     0,
     0,
-    JSON.stringify({ demo: true, project: demo }),
+    JSON.stringify(DEMO_PROJECT),
     1,
     now,
     userId,

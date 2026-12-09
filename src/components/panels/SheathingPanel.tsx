@@ -27,6 +27,16 @@ export function SheathingCard({
   const matKey = inner ? 'sheet-in' : 'sheet-out';
   const mat = c.sheetMaterials.find((m) => m.key === matKey);
   const area = c.totals.netWall;
+  // подъём фронтона считается по пролёту: при коньке вдоль X фронтоны — стены B и D,
+  // и подъём равен половине ДЛИНЫ, а не ширины дома (иначе схема рисовала не тот треугольник)
+  // пролёт ската: при коньке вдоль X он равен ширине дома (фронтоны — стены B и D)
+  const gableSpan = project.roof.ridge === 'X' ? project.house.widthY : project.house.lengthX;
+  const gableRise = (gableSpan / 2) * Math.tan((project.roof.slope * Math.PI) / 180);
+  const gableRiseFor = (id: string) => {
+    if (!project.roof.enabled) return 0;
+    const gables = project.roof.ridge === 'X' ? ['B', 'D'] : ['A', 'C'];
+    return gables.includes(id) ? gableRise : 0;
+  };
 
   return (
     <div className="space-y-3">
@@ -49,7 +59,19 @@ export function SheathingCard({
           <div className="mt-2.5 grid grid-cols-2 gap-2.5">
             <NumField label="Короткая, мм" value={cfg.short} min={500} max={3000} step={10} onNum={(v) => set({ short: v })} />
             <NumField label="Длинная, мм" value={cfg.long} min={1000} max={4000} step={10} onNum={(v) => set({ long: v })} />
-            <NumField label="Толщина, мм" value={cfg.thickness} min={8} max={25} onNum={(v) => set({ thickness: v })} />
+            {/* толщина из поставляемого ряда: цена считается по ней, дробные мм дали бы «чужой» прайс */}
+            <Select
+              label="Толщина, мм"
+              value={String(cfg.thickness)}
+              onChange={(v) => set({ thickness: Number(v) })}
+              options={[
+                { value: '9', label: '9 мм · под сайдинг' },
+                { value: '12', label: '12 мм · внутри' },
+                { value: '15', label: '15 мм · фасад' },
+                { value: '18', label: '18 мм · прочно' },
+                { value: '22', label: '22 мм · пол' },
+              ]}
+            />
             <NumField
               label="Мин. кусок, мм"
               value={cfg.minPiece}
@@ -96,7 +118,7 @@ export function SheathingCard({
                 ? 'Вертикально: лист стоит на всю высоту стены, стыки идут по стойкам вертикально'
                 : 'Горизонтально: лист лежит длинной стороной вдоль стены, ряды идут один над другим'}
               {cfg.stagger ? ', каждый второй ряд сдвинут на пол-листа — шов не идёт крестом.' : '; стыки рядов совпадают, поэтому перевязка выключена.'}{' '}
-              На углу обшивка заходит за угол на толщину листа ({(cfg.thickness / 10).toFixed(1)} см).
+              На углу обшивка заходит за угол на толщину листа ({fmt(cfg.thickness / 10, 1)} см).
             </div>
           )}
         </div>
@@ -116,11 +138,7 @@ export function SheathingCard({
                   height={project.house.wallHeight}
                   cfg={cfg}
                   xOffset={arr.slice(0, i).reduce((s2, x) => s2 + x.length, 0)}
-                  gableRise={
-                    project.roof.enabled && (project.roof.ridge === 'X' ? f.id === 'B' || f.id === 'D' : f.id === 'A' || f.id === 'C')
-                      ? (project.house.widthY / 2) * Math.tan((project.roof.slope * Math.PI) / 180)
-                      : 0
-                  }
+                  gableRise={gableRiseFor(f.id)}
                 />
               </div>
             ))}
@@ -138,7 +156,8 @@ export function SheathingCard({
         </Card>
       )}
 
-      {!inner && (
+      {/* утеплитель — это раздел «Утепление и отделка», а не «Обшивка фасада» */}
+      {inner && (
         <Card title="Утепление и мембрана" icon={<Wind size={15} />}>
           <Toggle
             label="Утеплитель в стены"
@@ -148,7 +167,21 @@ export function SheathingCard({
           />
           {project.insulation.enabled && (
             <div className="mt-2 grid grid-cols-2 gap-2.5">
-              <NumField label="Толщина, мм" value={project.insulation.thickness} min={50} max={300} step={10} onNum={(v) => setProject((p) => void (p.insulation.thickness = v))} />
+              {/* предел — по стойке: плита глубже полости не работает, платить за неё незачем */}
+              <NumField
+                label="Толщина, мм"
+                value={project.insulation.thickness}
+                min={50}
+                max={project.board.width}
+                step={10}
+                hint={`полость стойки ${project.board.width} мм`}
+                onNum={(v) => setProject((p) => void (p.insulation.thickness = v))}
+              />
+              {project.insulation.thickness > project.board.width && (
+                <p className="text-[11px] leading-snug" style={{ color: 'var(--warn)' }}>
+                  Плита толще стойки {project.board.width} мм: в расчёт и смету идёт только {project.board.width} мм.
+                </p>
+              )}
               <NumField label="Плотность, кг/м³" value={project.insulation.density} min={20} max={90} step={1} onNum={(v) => setProject((p) => void (p.insulation.density = v))} />
             </div>
           )}

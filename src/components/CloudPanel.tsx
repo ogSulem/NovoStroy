@@ -23,8 +23,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../store';
 import { cloud, cloudAvailable, type CloudProject, type Snapshot } from '../lib/cloud';
-import { computeProject } from '../lib/calc';
-import { money } from '../lib/cut';
+import { fmt, money } from '../lib/cut';
 
 type Tab = 'projects' | 'team' | 'history';
 
@@ -351,17 +350,31 @@ export default function CloudPanel({
                       <Link2 size={13} /> Ссылка заказчику
                     </button>
                     {shareUrl && (
-                      <button className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(shareUrl)}>
+                      <button
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(shareUrl);
+                            toast('Ссылка скопирована', 'ok');
+                          } catch {
+                            toast('Браузер не дал доступ к буферу — выделите ссылку вручную', 'warn');
+                          }
+                        }}
+                      >
                         <Copy size={13} /> скопировать
                       </button>
                     )}
                     <button
                       className="btn btn-sm"
-                      onClick={() => {
-                        const c = computeProject(project);
-                        void navigator.clipboard?.writeText(JSON.stringify({ app: 'NovoStroy', project }, null, 2));
-                        void c;
-                        toast('JSON проекта в буфере', 'ok');
+                      onClick={async () => {
+                        // копирование в буфер может быть запрещено (http, политика) —
+                        // «в буфере» говорить нельзя, не проверив
+                        try {
+                          await navigator.clipboard.writeText(JSON.stringify({ app: 'NovoStroy', project }, null, 2));
+                          toast('JSON проекта в буфере', 'ok');
+                        } catch {
+                          toast('Браузер не дал доступ к буферу — скачайте JSON кнопкой в «Мои проекты»', 'warn');
+                        }
                       }}
                     >
                       <Download size={13} /> JSON
@@ -413,7 +426,7 @@ export default function CloudPanel({
                           </div>
                         </div>
                         <div className="mt-2 flex items-center justify-between">
-                          <span className="chip">{(x.area || 0).toFixed(0)} м²</span>
+                          <span className="chip">{fmt(x.area || 0)} м²</span>
                           <span className="tnum text-[12px] font-extrabold">{money(x.total || 0)}</span>
                         </div>
                       </div>

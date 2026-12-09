@@ -6,6 +6,7 @@ import {
   Undo2,
   Redo2,
   SunMoon,
+  Tag,
   FileText,
 } from 'lucide-react';
 import { useStore } from '../store';
@@ -32,37 +33,39 @@ export default function CommandPalette({
   onPrint: () => void;
   onExport: () => void;
 }) {
-  const { setTab, theme, setTheme, undo, redo, reset, saveCurrent, toast } = useStore();
+  const { setTab, theme, setTheme, undo, redo, reset, saveCurrent, toast, showLabels, set } = useStore();
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // разделы берём из общего реестра: названия и подсказки совпадают с меню
-  const navCmds: Cmd[] = ALL_SECTIONS.map((s) => ({
-    id: `nav-${s.id}`,
-    label: s.label,
-    hint: s.hint,
-    group: 'Разделы',
-    icon: s.icon,
-    run: () => {
-      setTab(s.id);
-      onClose();
-    },
-  }));
-
+  // разделы берём из общего реестра: названия и подсказки совпадают с меню.
+  // Список мемоизируем вместе с командами: иначе он пересобирался на каждый ввод
+  // и тянул за собой полный пересчёт фильтра.
   const cmds = useMemo<Cmd[]>(
     () => [
-      ...navCmds,
+      ...ALL_SECTIONS.map((s) => ({
+        id: `nav-${s.id}`,
+        label: s.label,
+        hint: s.hint,
+        group: 'Разделы',
+        icon: s.icon,
+        run: () => {
+          setTab(s.id);
+          onClose();
+        },
+      })),
       { id: 'undo', label: 'Отменить изменение', group: 'Действия', icon: <Undo2 size={15} />, keys: '⌘Z', run: () => { undo(); onClose(); } },
       { id: 'redo', label: 'Повторить изменение', group: 'Действия', icon: <Redo2 size={15} />, keys: '⇧⌘Z', run: () => { redo(); onClose(); } },
       { id: 'theme', label: theme === 'dark' ? 'Светлая тема' : 'Тёмная тема', group: 'Действия', icon: <SunMoon size={15} />, run: () => { setTheme(theme === 'dark' ? 'light' : 'dark'); onClose(); } },
       { id: 'save', label: 'Сохранить проект в браузере', group: 'Действия', icon: <FileText size={15} />, run: () => { saveCurrent(); onClose(); } },
+      // подписи размеров живут в 3D, но переключать их удобнее горячей командой
+      { id: 'labels', label: showLabels ? 'Скрыть подписи размеров' : 'Показать подписи размеров', group: 'Действия', icon: <Tag size={15} />, run: () => { set({ showLabels: !showLabels }); onClose(); } },
       { id: 'print', label: 'Печать / PDF отчёта', group: 'Экспорт', icon: <FileText size={15} />, run: () => { onClose(); onPrint(); } },
       { id: 'export', label: 'Экспорт: CSV, JSON, GLB, ссылка', group: 'Экспорт', icon: <ArrowRight size={15} />, run: () => { onClose(); onExport(); } },
       { id: 'reset', label: 'Сбросить к демо-проекту', group: 'Опасное', icon: <Undo2 size={15} />, run: () => { reset(); toast('Проект сброшен к демо', 'info'); onClose(); } },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [theme, onClose],
+    [theme, onClose, showLabels],
   );
 
   const filtered = useMemo(() => {

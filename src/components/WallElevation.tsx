@@ -24,11 +24,15 @@ export default function WallElevation({
   const ops = openings.filter((o) => o.wall === frame.id);
   const pad = 300;
   const vbW = frame.length + pad * 2;
-  const vbH = height + gableRise + pad * 2 + 420;
+  const fs0 = frame.length / 12;
+  // подписи под стеной (название, длина, число секций) стоят на 3,4·fs ниже
+  // верхней обвязки: если viewBox кончается раньше, они обрезаются
+  const labelBottom = height + fs0 * 3.6;
   // фронтон уходит ВВЕРХ от стены: в SVG ось Y смотрит вниз, поэтому вершина — при y = −rise
   // над коньком ещё нужна полоса под номера осей, иначе цифры срезает рамка
   const topPad = Math.max(pad, frame.length / 12 * 1.5);
   const vbY = -topPad - gableRise;
+  const vbH = labelBottom + pad - vbY;
   const t = board.thickness;
   const straps = Math.max(1, board.topStrapping);
   // верхняя грань, до которой стоят стойки: у фронтона она наклонная
@@ -61,7 +65,7 @@ export default function WallElevation({
     studs.push({ x: u, cuts: segs });
   }
 
-  const fs = frame.length / 12;
+  const fs = fs0;
   // подписи осей не должны наезжать друг на друга: 20 секций — это 21 цифра на 12 м,
   // на телефоне они превращались в сплошную кашу «0123456789…»
   const labelStep = Math.max(1, Math.ceil(frame.sections / 8));

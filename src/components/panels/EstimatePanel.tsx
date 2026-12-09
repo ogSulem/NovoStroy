@@ -1,6 +1,6 @@
 import { Calculator, TrendingUp, Wallet, Hammer, Truck, Percent } from 'lucide-react';
 import { useStore } from '../../store';
-import { Card, NumField, Slider, Stat, Divider, Select } from '../ui';
+import { Card, Checkbox, NumField, Slider, Stat, Divider, Select } from '../ui';
 import type { Computed } from '../../lib/calc';
 import { fmt, money } from '../../lib/cut';
 
@@ -144,12 +144,19 @@ export default function EstimatePanel({ c }: { c: Computed }) {
         <div className="grid grid-cols-2 gap-2.5">
           <NumField label="Пиломатериал, ₽/м³" value={p.lumberM3} min={0} max={200000} step={500} onNum={(v) => set({ lumberM3: v })} />
           <NumField label="OSB 15 мм, ₽/лист" value={p.sheet15} min={0} max={20000} step={10} onNum={(v) => set({ sheet15: v })} />
+          <NumField label="OSB 18 мм, ₽/лист" value={p.sheet18} min={0} max={20000} step={10} onNum={(v) => set({ sheet18: v })} />
+          <NumField label="OSB 22 мм, ₽/лист" value={p.sheet22} min={0} max={20000} step={10} onNum={(v) => set({ sheet22: v })} />
           <NumField label="OSB 12 мм, ₽/лист" value={p.sheet12} min={0} max={20000} step={10} onNum={(v) => set({ sheet12: v })} />
           <NumField label="Утеплитель, ₽/м²" value={p.insulationM2} min={0} max={20000} step={10} onNum={(v) => set({ insulationM2: v })} />
-          <NumField label="Кровля, ₽/м²" value={p.roofM2} min={0} max={20000} step={10} onNum={(v) => set({ roofM2: v })} />
           <NumField label="Мембрана, ₽/м²" value={p.membraneM2} min={0} max={20000} step={5} onNum={(v) => set({ membraneM2: v })} />
           <NumField label="Крепёж, ₽/м³" value={p.fastenersM3} min={0} max={50000} step={100} onNum={(v) => set({ fastenersM3: v })} />
           <NumField label="Сборка, ₽/м²" value={p.laborM2} min={0} max={50000} step={100} onNum={(v) => set({ laborM2: v })} />
+          <NumField label="Работы по кровле, ₽/м²" value={p.laborRoofM2} min={0} max={20000} step={50} onNum={(v) => set({ laborRoofM2: v })} />
+          <NumField label="Работы по полу, ₽/м²" value={p.laborFloorM2} min={0} max={20000} step={50} onNum={(v) => set({ laborFloorM2: v })} />
+          <NumField label="Конёк и планки, ₽/м" value={p.ridgeM} min={0} max={20000} step={10} onNum={(v) => set({ ridgeM: v })} />
+          <NumField label="Гидроизоляция, ₽/м²" value={p.underlayM2} min={0} max={20000} step={5} onNum={(v) => set({ underlayM2: v })} />
+          <NumField label="Доска пола, ₽/м²" value={p.deckBoardM} min={0} max={20000} step={50} onNum={(v) => set({ deckBoardM: v })} />
+          <NumField label="Бетон ленты, ₽/м³" value={p.concreteM3} min={0} max={200000} step={250} onNum={(v) => set({ concreteM3: v })} />
           <NumField label="Доставка, ₽" value={p.delivery} min={0} max={2000000} step={1000} onNum={(v) => set({ delivery: v })} />
         </div>
         <div className="mt-3">
@@ -207,6 +214,17 @@ export default function EstimatePanel({ c }: { c: Computed }) {
             ]}
           />
           <NumField label="Цена, ₽/м²" value={project.coating.priceM2} min={0} max={5000} step={10} onNum={(v) => setProject((p) => void (p.coating.priceM2 = v))} />
+          {/* размер листа задаёт раскладку: от него зависят листы и подрезка */}
+          <NumField label="Лист: ширина, мм" value={project.coating.sheetW} min={300} max={2000} step={10} onNum={(v) => setProject((p) => void (p.coating.sheetW = v))} />
+          <NumField label="Лист: длина, мм" value={project.coating.sheetL} min={300} max={6000} step={50} onNum={(v) => setProject((p) => void (p.coating.sheetL = v))} />
+        </div>
+        <div className="mt-2">
+          <Checkbox
+            label="Подкладочный ковёр / гидроизоляция"
+            checked={project.coating.underlayment}
+            onChange={(v) => setProject((p) => void (p.coating.underlayment = v))}
+            hint="Обязателен для гибкой черепицы и малых уклонов"
+          />
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Stat label="Листов" value={String(c.coating.sheets)} unit="шт" tone="accent" />

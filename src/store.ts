@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Project } from './lib/types';
-import { DEFAULT_PROJECT, computeProject, normalizeProject } from './lib/calc';
+import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } from './lib/calc';
 import { cloud, type CloudUser } from './lib/cloud';
 
 export type Theme = 'dark' | 'light';
@@ -39,11 +39,11 @@ export interface Toast {
 
 interface State {
   project: Project;
+  /** опорная конфигурация для «Эконом / Стандарт / Премиум»: снимается при открытии проекта */
+  tierBase: Project | null;
   theme: Theme;
   tab: TabId;
-  selectedWall: string | null;
   selectedOpening: string | null;
-  selectedMember: string | null;
   showLabels: boolean;
   showDimensions: boolean;
   history: { past: Project[]; future: Project[] };
@@ -76,6 +76,8 @@ interface State {
   setTheme: (t: Theme) => void;
   reset: () => void;
   load: (p: Project) => void;
+  /** применить вариант комплектации: опорная конфигурация сравнения не сбрасывается */
+  applyTier: (p: Project) => void;
   pasteJson: (text: string) => boolean;
   undo: () => void;
   redo: () => void;
@@ -98,11 +100,10 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       project: DEFAULT_PROJECT,
+      tierBase: DEFAULT_PROJECT,
       theme: 'dark',
       tab: 'house',
-      selectedWall: null,
       selectedOpening: null,
-      selectedMember: null,
       showLabels: true,
       showDimensions: true,
       history: { past: [], future: [] },
@@ -142,14 +143,23 @@ export const useStore = create<State>()(
       reset: () =>
         set((state) => ({
           project: structuredClone(DEFAULT_PROJECT),
+          tierBase: structuredClone(DEFAULT_PROJECT),
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
         })),
 
       // смена открытого документа: облачная привязка сбрасывается, иначе автосейв
       // запишет локальный/чужой проект поверх облачного
+      applyTier: (project) =>
+        set((state) => ({
+          project: normalizeProject(structuredClone(project)),
+          history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
+          lastSavedAt: Date.now(),
+        })),
+
       load: (project) =>
         set((state) => ({
           project: normalizeProject(structuredClone(project)),
+          tierBase: normalizeProject(structuredClone(project)),
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
           openCloudId: null,
           cloudRev: 0,
@@ -161,9 +171,17 @@ export const useStore = create<State>()(
         try {
           const parsed = JSON.parse(text);
           const proj: Project | undefined = parsed?.project ?? parsed;
-          if (!proj?.house) return false;
+          if (!proj?.house) {
+            get().toast('В файле нет проекта — нужен JSON с полем house', 'warn');
+            return false;
+          }
+          // старый файл не отвергаем: доводим до текущей схемы и говорим, что изменилось
+          const oldSchema = typeof proj.schema === 'number' && proj.schema < SCHEMA_VERSION;
           get().load(proj);
-          get().toast('Проект загружен из JSON', 'ok');
+          get().toast(
+            oldSchema ? `Проект из файла схемы ${proj.schema} обновлён до ${SCHEMA_VERSION}` : 'Проект загружен из JSON',
+            'ok',
+          );
           return true;
         } catch {
           get().toast('Не удалось прочитать JSON', 'warn');
@@ -337,8 +355,18 @@ export const useStore = create<State>()(
         // сохранение поверх своей же записи вместо бесконечных копий
         const rest = saved.filter((x) => x.id !== entry.id);
         const existed = rest.length !== saved.length;
+        // при переполнении теряется самая старая запись — говорим об этом,
+        // иначе проект молча исчезает из рабочего пространства
+        const dropped = rest.length >= 24 ? rest[rest.length - 1] : null;
         set({ saved: [entry, ...rest].slice(0, 24), savedId: entry.id, lastSavedAt: Date.now() });
-        get().toast(existed ? 'Проект обновлён в браузере' : 'Проект сохранён в браузере', 'ok');
+        get().toast(
+          existed
+            ? 'Проект обновлён в браузере'
+            : dropped
+              ? `Проект сохранён · вместо самой старой записи «${dropped.name}» — в рабочем пространстве не больше 24 проектов`
+              : 'Проект сохранён в браузере',
+          'ok',
+        );
       },
 
       deleteSaved: (id) =>
@@ -372,7 +400,10 @@ export const useStore = create<State>()(
     }),
     {
       name: 'novostroy-v1',
-      version: 3,
+      // 4: из состояния убраны неиспользуемые selectedWall/selectedMember,
+      // из проекта — board.stockLength и roof.sheathing (устаревшие ключи
+      // в хранилище больше не нужны)
+      version: 4,
       // страховка от повреждённого хранилища: проект всегда есть, история и списки — массивы
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
@@ -380,6 +411,13 @@ export const useStore = create<State>()(
           ...current,
           ...p,
           project: p.project ? normalizeProject(p.project as Project) : DEFAULT_PROJECT,
+          // опорная конфигурация вариантов: если её нет (старое хранилище),
+          // берём текущий проект — панель просто пересоберёт сравнение от него
+          tierBase: p.tierBase
+            ? normalizeProject(p.tierBase as Project)
+            : p.project
+              ? normalizeProject(p.project as Project)
+              : DEFAULT_PROJECT,
           saved: Array.isArray(p.saved) ? p.saved : [],
           tab: p.tab ?? current.tab,
           theme: p.theme === 'light' ? 'light' : 'dark',
@@ -392,7 +430,15 @@ export const useStore = create<State>()(
         if (!Array.isArray(state.saved)) state.saved = [];
         return state as State;
       },
-      partialize: (s) => ({ project: s.project, theme: s.theme, saved: s.saved, savedId: s.savedId, openCloudId: s.openCloudId, cloudRev: s.cloudRev }),
+      partialize: (s) => ({
+        project: s.project,
+        tierBase: s.tierBase,
+        theme: s.theme,
+        saved: s.saved,
+        savedId: s.savedId,
+        openCloudId: s.openCloudId,
+        cloudRev: s.cloudRev,
+      }),
     },
   ),
 );

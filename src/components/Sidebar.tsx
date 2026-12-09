@@ -29,11 +29,21 @@ export default function Sidebar({
   onAudit: () => void;
   onHome: () => void;
 }) {
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('novostroy-nav') === 'mini');
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('novostroy-nav') === 'mini';
+    } catch {
+      return false; // хранилище закрыто — просто обычная ширина
+    }
+  });
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
-    localStorage.setItem('novostroy-nav', next ? 'mini' : 'full');
+    try {
+      localStorage.setItem('novostroy-nav', next ? 'mini' : 'full');
+    } catch {
+      /* настройка не сохранится — не критично */
+    }
   };
   const group = findGroupOf(active);
   const ok = audit.errors === 0 && audit.warns === 0;

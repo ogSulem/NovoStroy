@@ -89,7 +89,6 @@ export interface ThermalResult {
   /** конструкция просыхает наружу: конденсат не накапливается */
   vaporOk: boolean;
   layers: { name: string; r: number; mu: number }[];
-  u: number;
 }
 
 /** Давление насыщенного пара, Па (формула Магнуса). */
@@ -209,16 +208,15 @@ export function thermalEnvelope(opts: {
       r: l.thickness > 0 ? l.thickness / 1000 / l.lambda : 0,
       mu: l.mu,
     })),
-    u: 1 / rWallAvg,
   };
 }
 
 // ------------------------------------------------------------------ прочность
 /** Расчётное сопротивление сосны 2 сорта изгибу/сжатию, МПа (СП 64.13330). */
-export const R_BEND = 13;
-export const R_COMP = 13;
+const R_BEND = 13;
+const R_COMP = 13;
 /** Модуль упругости вдоль волокон, МПа. */
-export const E_WOOD = 10000;
+const E_WOOD = 10000;
 
 export interface SectionCheck {
   stress: number;

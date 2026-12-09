@@ -1,4 +1,4 @@
-import type { Computed } from './calc';
+import { SCHEMA_VERSION, type Computed } from './calc';
 import type { Project } from './types';
 import { fmt, money } from './cut';
 import { roofGeometry, autoHeader, openingRect } from './geometry';
@@ -8,7 +8,7 @@ import { buildTiers } from './tiers';
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string));
 
 export function buildReportHtml(p: Project, c: Computed): string {
-  const rg = roofGeometry(p.house, p.board, p.roof);
+  const rg = roofGeometry(p.house, p.roof);
   const rows = c.materials
     .map(
       (m) => `<tr><td>${esc(m.label)}<span class="dim">${esc(m.size)}</span></td>
@@ -34,7 +34,9 @@ export function buildReportHtml(p: Project, c: Computed): string {
       </div>
       ${
         (g.spliced ?? []).length
-          ? `<div class="dim">Стыки: ${(g.spliced ?? []).map((x) => `${x.role} ${x.len} мм × ${x.count}`).join(', ')} — над стойкой</div>`
+          ? `<div class="dim">Стыки: ${(g.spliced ?? [])
+              .map((x) => `${x.role} ${x.len} мм × ${x.count} → ${x.parts} × ~${x.seg} мм`)
+              .join(', ')} — стык над стойкой</div>`
           : ''
       }`,
     )
@@ -52,6 +54,24 @@ export function buildReportHtml(p: Project, c: Computed): string {
       )}</td><td class="r">${Math.round(r.z)}</td><td class="r">${header}</td></tr>`;
     })
     .join('');
+
+  // смета в отчёте: сначала деньги, потом физика — заказчик читает сверху вниз
+  const costRows: [string, number][] = (
+    [
+      ['Фундамент', c.cost.foundation],
+      ['Пиломатериал', c.cost.lumber],
+      ['Обшивка листами', c.cost.sheets],
+      ['Утепление и мембрана', c.cost.insulation],
+      ['Кровля', c.cost.roof],
+      ['Крепёж и расходники', c.cost.consumables],
+      ['Сборка (работы)', c.cost.labor],
+      ['Доставка', c.cost.delivery],
+    ] as [string, number][]
+  ).filter(([, v]) => v > 0);
+  const costBlock = `<table><tbody>${costRows
+    .map(([name, v]) => `<tr><td>${name}</td><td class="r">${money(v)}</td></tr>`)
+    .join('')}<tr><td><b>Себестоимость</b></td><td class="r"><b>${money(c.cost.subtotal)}</b></td></tr>
+<tr><td>Наценка ${p.prices.marginPct}%</td><td class="r">${money(c.cost.margin)}</td></tr></tbody></table>`;
 
   const B = p.branding;
   const issues = audit(p, c);
@@ -148,7 +168,7 @@ export function buildReportHtml(p: Project, c: Computed): string {
 <div class="kpis">
   <div class="kpi"><span>Габариты</span><b>${p.house.lengthX} × ${p.house.widthY}</b></div>
   <div class="kpi"><span>Стойки</span><b>${p.board.thickness} × ${p.board.width}</b></div>
-  <div class="kpi"><span>Шаг</span><b>${Math.round(p.house.lengthX / p.house.sectionsX)} мм</b></div>
+  <div class="kpi"><span>Шаг</span><b>${Math.round(c.frames[0]?.spacing ?? p.board.spacing)} мм</b></div>
   <div class="kpi"><span>Высота стен</span><b>${p.house.wallHeight} мм</b></div>
 </div>
 <div class="kpis">
@@ -170,6 +190,10 @@ ${budgetLine ? `<div class="kpis">${budgetLine}</div>` : ''}
 <table><thead><tr><th>Материал</th><th class="r">Купить</th><th class="r">Деталей</th><th class="r">Сумма</th></tr></thead>
 <tbody>${rows}</tbody></table>
 <div class="total"><span>Итого с наценкой ${p.prices.marginPct}%</span><span>${money(c.cost.total)}</span></div>
+
+<h2>Смета по разделам</h2>
+${costBlock}
+<p class="dim">Себестоимость включает материалы, работы и доставку; итог — с наценкой. Позиции материалов указаны без наценки.</p>
 
 <h2>Карта раскроя (склад: ${p.stockLengths.join(' / ')} мм)</h2>
 ${cuts}
@@ -198,6 +222,30 @@ ${physRows}
 </body></html>`;
 }
 
+/**
+ * Печать отчёта: новое окно, а если браузер его заблокировал (PWA, iOS) —
+ * скрытый iframe. Возвращает false, если печать вообще не удалось запустить.
+ */
+export function printReport(p: Project, c: Computed): boolean {
+  const html = buildReportHtml(p, c);
+  const w = window.open('', '_blank');
+  if (w) {
+    w.document.write(html);
+    w.document.close();
+    return true;
+  }
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  frame.srcdoc = html;
+  frame.onload = () => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 60000);
+  };
+  document.body.append(frame);
+  return true;
+}
+
 export function downloadBlob(name: string, content: string, type = 'text/plain') {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
@@ -208,39 +256,77 @@ export function downloadBlob(name: string, content: string, type = 'text/plain')
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/**
+ * Ячейка CSV: точка с запятой разделяет колонки, поэтому название проекта
+ * «Дом; вариант 2» раньше разваливало таблицу. Кавычим и заодно нейтрализуем
+ * формулы — Excel исполняет = + - @ из импортированного файла.
+ */
+function csvCell(v: string | number): string {
+  const s = String(v ?? '').replace(/\r?\n/g, ' ').trim();
+  // «-123» — это число, а не формула: под кавычку попадают только опасные строки
+  const safe = /^[=+@\t]/.test(s) || /^-\D/.test(s) ? `'${s}` : s;
+  // кавычки нужны только там, где ячейка иначе «развалится»: разделитель,
+  // кавычка, перевод строки или пробел по краям
+  return /[";\n]/.test(safe) || safe === '' || /^\s|\s$/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
 export function toCsv(p: Project, c: Computed) {
   const lines: string[] = [];
-  lines.push(`Проект;${p.name}`);
-  lines.push(`Заказчик;${p.client}`);
-  lines.push(`Адрес;${p.address}`);
-  lines.push(`Габариты;${p.house.lengthX}x${p.house.widthY} мм`);
-  lines.push(`Высота стен;${p.house.wallHeight} мм`);
-  lines.push(`Шаг стоек;${Math.round(p.house.lengthX / p.house.sectionsX)} мм`);
+  lines.push(`Проект;${csvCell(p.name)}`);
+  lines.push(`Заказчик;${csvCell(p.client)}`);
+  lines.push(`Адрес;${csvCell(p.address)}`);
+  lines.push(`Габариты;${csvCell(`${p.house.lengthX}x${p.house.widthY} мм`)}`);
+  lines.push(`Высота стен;${csvCell(`${p.house.wallHeight} мм`)}`);
+  lines.push(`Шаг стоек;${csvCell(`${Math.round(c.frames[0]?.spacing ?? p.board.spacing)} мм`)}`);
   lines.push('');
   lines.push('Материал;Размер;Купить;Ед.;Деталей;Сумма, ₽');
   for (const m of c.materials) {
-    lines.push(`${m.label};${m.size};${m.qty};${m.unit};${m.pieces};${Math.round(m.sum)}`);
+    lines.push(
+      [m.label, m.size, m.qty, m.unit, m.pieces, Math.round(m.sum)].map(csvCell).join(';'),
+    );
   }
   lines.push('');
-  lines.push('Проёмы;Стена;Тип;Линии;Ширина;Высота;Низ;Перемычка');
+  lines.push('Стена;Тип;Линии;Ширина;Высота;Низ;Перемычка');
   for (const o of p.openings) {
-  const f = c.frames.find((x) => x.id === o.wall);
-  if (!f) continue;
-  const r = openingRect(o, f);
-  const header = o.header > 0 ? o.header : autoHeader(r.w);
-  lines.push(`;${o.wall};${o.kind};${o.line}-${o.line + o.bays};${Math.round(r.w)};${Math.round(r.h)};${Math.round(r.z)};${header}`);
+    const f = c.frames.find((x) => x.id === o.wall);
+    if (!f) continue;
+    const r = openingRect(o, f);
+    const header = o.header > 0 ? o.header : autoHeader(r.w);
+    const kind = o.kind === 'window' ? 'Окно' : o.kind === 'door' ? 'Дверь' : 'Ворота';
+    lines.push(
+      [o.wall, kind, `${o.line}-${o.line + o.bays}`, Math.round(r.w), Math.round(r.h), Math.round(r.z), header]
+        .map(csvCell)
+        .join(';'),
+    );
   }
   lines.push('');
   lines.push('Проверка;Уровень;Описание');
-  for (const i of audit(p, c)) lines.push(`${i.title};${i.level};${i.detail.replace(/;/g, ',')}`);
+  for (const i of audit(p, c)) lines.push([i.title, i.level, i.detail].map(csvCell).join(';'));
   lines.push('');
   lines.push(`Пиломатериал, м³;${c.totals.volumeWithWaste.toFixed(2)}`);
   lines.push(`Вес, т;${(c.totals.weight / 1000).toFixed(2)}`);
   lines.push('');
-  lines.push(`Итого;${Math.round(c.cost.total)}`);
+  // «Итого» выше — сумма прайса основания и отделки, а не сумма строк таблицы
+  // материалов: работы и доставка в неё не входят. Печатаем разбивку целиком,
+  // чтобы бухгалтерия заказчика сходилась без вопросов.
+  lines.push('Стоимость;Сумма, ₽');
+  const costRows: [string, number][] = [
+    ['Лесоматериал', c.cost.lumber],
+    ['Плиты и листы', c.cost.sheets],
+    ['Утеплитель', c.cost.insulation],
+    ['Кровля', c.cost.roof],
+    ['Расходники и крепёж', c.cost.consumables],
+    ['Фундамент', c.cost.foundation],
+    ['Работы', c.cost.labor],
+    ['Доставка', c.cost.delivery],
+    ['Материалы и работы, итого', c.cost.subtotal],
+    [`Наценка, ${p.prices.marginPct}%`, c.cost.margin],
+    ['Итого с наценкой', c.cost.total],
+  ];
+  for (const [label, sum] of costRows) lines.push([label, Math.round(sum)].map(csvCell).join(';'));
   return '\uFEFF' + lines.join('\n');
 }
 
 export function toJson(p: Project) {
-  return JSON.stringify({ app: 'NovoStroy', version: 1, project: p }, null, 2);
+  return JSON.stringify({ app: 'NovoStroy', version: SCHEMA_VERSION, project: p }, null, 2);
 }

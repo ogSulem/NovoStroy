@@ -78,6 +78,8 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
   const T = c.thermal;
   const L = c.loads;
   const humidityLabel = t.humidity === 'dry' ? 'сухой' : t.humidity === 'wet' ? 'мокрый' : 'нормальный';
+  // снеговой район из справочника города (СП 131.13330): подсказка, если в проекте задан другой
+  const regionSnow = REGIONS.find((r) => r.name === t.region)?.snow ?? null;
 
   return (
     <div className="space-y-3">
@@ -122,27 +124,55 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             { label: 'Кровля', r: T.rRoof, req: T.req.roof },
             { label: 'Пол', r: T.rFloor, req: T.req.floor },
           ].map((row) => {
+            // Неотапливаемое строение (гараж, навес) по СП 50.13330 не нормируется:
+            // красная «двойка» у неутеплённой стены пугала и была неправдой
             const ok = row.r >= row.req;
+            const normed = project.insulation.enabled;
             return (
               <div key={row.label}>
                 <div className="mb-1 flex items-center justify-between gap-2 text-[11.5px]">
                   <span className="font-bold">{row.label}</span>
-                  <span className="tnum flex items-center gap-1.5 font-extrabold" style={{ color: ok ? 'var(--good)' : 'var(--bad)' }}>
-                    R = {fmt(row.r, 2)} <span style={{ color: 'var(--text-mute)', fontWeight: 600 }}>/ {fmt(row.req, 2)}</span>
-                    {ok ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                  <span
+                    className="tnum flex items-center gap-1.5 font-extrabold"
+                    style={{ color: !normed ? 'var(--text-dim)' : ok ? 'var(--good)' : 'var(--bad)' }}
+                  >
+                    R = {fmt(row.r, 2)}
+                    <span style={{ color: 'var(--text-mute)', fontWeight: 600 }}>
+                      {normed ? `/ ${fmt(row.req, 2)}` : '· без нормы'}
+                    </span>
+                    {normed && (ok ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />)}
                   </span>
                 </div>
-                <Ratio value={row.r} limit={row.req} />
+                {normed ? (
+                  <Ratio value={row.r} limit={row.req} />
+                ) : (
+                  <div className="h-2 rounded-full" style={{ background: 'color-mix(in oklab, var(--text-mute) 14%, transparent)' }} />
+                )}
               </div>
             );
           })}
+          {/* развёртка стены по слоям: видно, какой слой даёт основное R */}
+          <details className="rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
+            <summary className="cursor-pointer text-[11.5px] font-bold">Слои стены: откуда берётся R</summary>
+            <ul className="mt-1.5 space-y-0.5">
+              {T.layers.map((l, i) => (
+                <li key={`${l.name}-${i}`} className="flex items-baseline justify-between gap-2 text-[10.5px]">
+                  <span style={{ color: 'var(--text-dim)' }}>{l.name}</span>
+                  {/* у пароизоляции толщины нет — у неё нормируется сопротивление паропроницанию */}
+                  <span className="tnum shrink-0 font-semibold">
+                    {l.r > 0 ? `${fmt(l.r, 2)} м²·°С/Вт` : `μ ${fmt(l.mu, 2)}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
           <div className="rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
             <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
               <span className="font-bold">Среднее по фасаду</span>
               <span className="tnum font-extrabold" style={{ color: 'var(--text-dim)' }}>R = {fmt(T.rWallAvg, 2)}</span>
             </div>
             <p className="mt-0.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
-              Окна {(T.glazingShare * 100).toFixed(0)} % площади при R {fmt(T.rWindow, 2)}. Справочно: норму сравнивают со
+              Окна {fmt(T.glazingShare * 100)} % площади при R {fmt(T.rWindow, 2)}. Справочно: норму сравнивают со
               стеной и с окном по отдельности (СП 50.13330, табл. 3), а не со смешанным числом.
             </p>
           </div>
@@ -151,13 +181,21 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
         <div className="mt-2 grid grid-cols-3 gap-2">
           <Stat label="U стены" value={fmt(T.uWall, 2)} unit="Вт/(м²·К)" tone="muted" />
           <Stat label="ГСОП" value={fmt(T.gsop, 0)} unit="°С·сут" tone="muted" />
+          <Stat label="Снеговой район города" value={String(regionSnow ?? '—')} tone="muted" />
           <Stat label="Однородность" value={fmt(T.homogeneity, 2)} tone="muted" />
         </div>
-        {T.rWall < T.req.wall && (
-          <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--warn) 12%, transparent)', color: 'var(--warn)' }}>
-            Стена холоднее норматива для этого региона. R растёт почти линейно по толщине полости каркаса: +50 мм утеплителя
-            дают примерно +1,3 м²·°С/Вт.
+        {!project.insulation.enabled ? (
+          <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
+            Утеплитель выключен — здание считается неотапливаемым, требования к теплозащите не применяются. Включите
+            утепление в разделе «Утепление и отделка», чтобы получить проверку по СП 50.13330.
           </p>
+        ) : (
+          T.rWall < T.req.wall && (
+            <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--warn) 12%, transparent)', color: 'var(--warn)' }}>
+              Стена холоднее норматива для этого региона. R растёт почти линейно по толщине полости каркаса: +50 мм
+              утеплителя дают примерно +1,3 м²·°С/Вт.
+            </p>
+          )
         )}
       </Card>
 
@@ -245,6 +283,9 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             <div className="mt-1.5">
               <Gauge label="Прогиб" value={L.deflection} limit={L.deflectionLimit} unit="мм" />
             </div>
+            <p className="mt-1 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+              Сечение использовано на {Math.round(L.rafterUtilization * 100)} % · нагрузка {fmt(L.rafterLoad, 0)} кг/м
+            </p>
           </div>
           <div>
             <div className="mb-1.5 flex items-center justify-between">
@@ -264,6 +305,9 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             <div className="mt-1.5">
               <Gauge label="Прогиб" value={L.joistDeflection} limit={L.joistLimit} unit="мм" />
             </div>
+            <p className="mt-1 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+              Сечение использовано на {Math.round(L.joistUtilization * 100)} % · нагрузка {fmt(L.floorLoad, 0)} кг/м²
+            </p>
           </div>
         </div>
         <p className="mt-2 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
@@ -277,6 +321,14 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
           <NumField label="Снеговой район" value={l.snowRegion} min={1} max={8} onNum={(v) => setProject((p) => void (p.loads.snowRegion = Math.round(v)))} />
           <NumField label="Ветровой район" value={l.windRegion} min={1} max={7} onNum={(v) => setProject((p) => void (p.loads.windRegion = Math.round(v)))} />
         </div>
+        {regionSnow !== null && regionSnow !== l.snowRegion && (
+          <button
+            className="btn btn-sm mt-2 min-h-9 w-full justify-start text-left text-[11px]"
+            onClick={() => setProject((p) => void (p.loads.snowRegion = regionSnow))}
+          >
+            <AlertTriangle size={12} /> {t.region} по СП 131.13330 — район {regionSnow}. Поставить?
+          </button>
+        )}
         <div className="mt-2 grid grid-cols-2 gap-2.5">
           <NumField
             label="Полезная нагрузка, кг/м²"
@@ -286,7 +338,7 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             onNum={(v) => setProject((p) => void (p.loads.floorLive = Math.round(v)))}
           />
           <NumField
-            label="Обрешётка, кг/м²"
+            label="Кровельный пирог, кг/м²"
             value={l.roofDeck}
             min={0}
             max={120}
@@ -295,7 +347,8 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Stat label="Снег на грунте" value={fmt(L.snowGround, 0)} unit="кг/м²" tone="muted" />
-          <Stat label="Снег на кровле" value={fmt(L.snow, 0)} unit="кг/м²" tone="warn" />
+          {/* μ — коэффициент перехода от веса снега на грунте к нагрузке на кровлю (СП 20.13330 п. 10.4) */}
+          <Stat label={`Снег на кровле · μ ${fmt(L.mu, 2)}`} value={fmt(L.snow, 0)} unit="кг/м²" tone="warn" />
           <Stat label="Ветровое давление" value={fmt(L.windPressure, 0)} unit="кг/м²" tone="muted" />
           <Stat label="Кровля + снег" value={fmt(L.roofWeight, 0)} unit="кг/м²" tone="accent" />
         </div>

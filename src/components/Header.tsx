@@ -59,6 +59,11 @@ export function Header({
     const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
     // ссылка работает и из подпапки (GitHub Pages), и с корня домена
     const url = `${location.origin}${location.pathname}#p=${data}`;
+    // прокси и мессенджеры режут длинные адреса: предупреждаем, а не отдаём битую ссылку
+    if (url.length > 60000) {
+      toast('Проект слишком большой для ссылки — сохраните его в облаке и отправьте /share/…', 'warn');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
