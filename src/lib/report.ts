@@ -306,7 +306,24 @@ export function toCsv(p: Project, c: Computed) {
   lines.push(`Пиломатериал, м³;${c.totals.volumeWithWaste.toFixed(2)}`);
   lines.push(`Вес, т;${(c.totals.weight / 1000).toFixed(2)}`);
   lines.push('');
-  lines.push(`Итого;${Math.round(c.cost.total)}`);
+  // «Итого» выше — сумма прайса основания и отделки, а не сумма строк таблицы
+  // материалов: работы и доставка в неё не входят. Печатаем разбивку целиком,
+  // чтобы бухгалтерия заказчика сходилась без вопросов.
+  lines.push('Стоимость;Сумма, ₽');
+  const costRows: [string, number][] = [
+    ['Лесоматериал', c.cost.lumber],
+    ['Плиты и листы', c.cost.sheets],
+    ['Утеплитель', c.cost.insulation],
+    ['Кровля', c.cost.roof],
+    ['Расходники и крепёж', c.cost.consumables],
+    ['Фундамент', c.cost.foundation],
+    ['Работы', c.cost.labor],
+    ['Доставка', c.cost.delivery],
+    ['Материалы и работы, итого', c.cost.subtotal],
+    [`Наценка, ${p.prices.marginPct}%`, c.cost.margin],
+    ['Итого с наценкой', c.cost.total],
+  ];
+  for (const [label, sum] of costRows) lines.push([label, Math.round(sum)].map(csvCell).join(';'));
   return '\uFEFF' + lines.join('\n');
 }
 

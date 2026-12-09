@@ -479,6 +479,33 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   ok('CSV: все строки материалов — по 6 колонок', widths.every((n) => n === 6), widths.join(','));
 }
 
+// 22б. CSV сходится сам с собой: разбивка стоимости в файле складывается в итог,
+// иначе заказчик суммирует строки и получает не то число, что в «Итого»
+{
+  const csvP = normalizeProject(DEFAULT_PROJECT);
+  const cc = computeProject(csvP);
+  const lines = toCsv(csvP, cc)
+    .replace(/^\uFEFF/, '')
+    .split('\n');
+  const head = lines.indexOf('Стоимость;Сумма, ₽');
+  const rows = lines.slice(head + 1).filter((r) => r.includes(';'));
+  const num = (label: string) => {
+    const r = rows.find((x) => x.startsWith(label + ';'));
+    return r ? Number(r.split(';')[1]) : NaN;
+  };
+  ok('CSV: есть разбивка стоимости', head > 0 && rows.length === 11, `${rows.length} строк`);
+  const parts = ['Лесоматериал', 'Плиты и листы', 'Утеплитель', 'Кровля', 'Расходники и крепёж', 'Фундамент', 'Работы', 'Доставка']
+    .map(num)
+    .reduce((a, b) => a + b, 0);
+  ok('CSV: строки разбивки = себестоимость', Math.abs(parts - Math.round(cc.cost.subtotal)) <= 4, `${parts} / ${Math.round(cc.cost.subtotal)}`);
+  ok(
+    'CSV: себестоимость + наценка = итог',
+    Math.abs(num('Материалы и работы, итого') + num('Наценка, 12%') - num('Итого с наценкой')) <= 1,
+    `${num('Материалы и работы, итого')} + ${num('Наценка, 12%')}`,
+  );
+  ok('CSV: «Итого» совпадает со сметой', Math.abs(num('Итого с наценкой') - Math.round(cc.cost.total)) <= 1, `${num('Итого с наценкой')}`);
+}
+
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой
 {
   for (const t of HOUSE_TEMPLATES) {
