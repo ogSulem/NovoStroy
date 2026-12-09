@@ -3,7 +3,7 @@ import { useStore } from '../../store';
 import { Card, NumField, Select, Stat, Toggle, Divider } from '../ui';
 import type { Computed } from '../../lib/calc';
 import type { FoundationType } from '../../lib/types';
-import { fmt } from '../../lib/cut';
+import { fmt, money } from '../../lib/cut';
 
 const FOUNDATION: { id: FoundationType; label: string; note: string }[] = [
   { id: 'piles', label: 'Ж/б сваи 108 мм', note: 'Быстро, всесезонно, шаг 2 м' },
@@ -120,15 +120,11 @@ export default function FloorPanel({ c }: { c: Computed }) {
         </div>
       </Card>
 
-      <Card title="Цены основания" icon={<Ruler size={15} />}>
+      <Card title="Основание" icon={<Ruler size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
           {/* у свай своя цена в проекте, у бетона — общий прайс в «Стоимости»:
               одно и то же число не может жить в двух панелях */}
-          {fo.type === 'none' ? (
-            <span />
-          ) : fo.type === 'strip' ? (
-            <span />
-          ) : (
+          {fo.type !== 'none' && fo.type !== 'strip' && (
             <NumField
               label="Свая, ₽"
               value={fo.unitPrice || (fo.type === 'usp' ? 7200 : fo.type === 'screw' ? 4800 : 4200)}
@@ -139,9 +135,20 @@ export default function FloorPanel({ c }: { c: Computed }) {
               hint="0 — цена по типу фундамента"
             />
           )}
-          {/* «Работы по полу» и «Бетон ленты» правятся в разделе «Стоимость»:
-              два поля с одной ценой показывали бы разные числа */}
+          <Stat
+            label="Стоимость основания"
+            value={money(c.cost.foundation)}
+            tone="muted"
+            icon={<Ruler size={11} />}
+          />
         </div>
+        <p className="mt-1.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+          {fo.type === 'none'
+            ? 'Фундамент не выбран — основание не считается.'
+            : fo.type === 'strip'
+              ? 'Бетон ленты и работы по фундаменту — в разделе «Стоимость».'
+              : 'Сваи считаются по шагу и цене за сваю; монтаж входит в цену.'}
+        </p>
       </Card>
     </div>
   );
