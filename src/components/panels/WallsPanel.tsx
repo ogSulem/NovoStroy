@@ -196,8 +196,24 @@ export default function WallsPanel({ c }: { c: Computed }) {
               max={maxLine}
               onNum={(v) => update(sel.id, { line: Math.round(v) })}
             />
-            <NumField label="Секций" value={sel.bays} min={1} max={frame.sections} onNum={(v) => update(sel.id, { bays: Math.round(v) })} />
-            <NumField label="Ширина, мм" value={sel.width} min={400} max={frame.length} step={10} onNum={(v) => update(sel.id, { width: v })} />
+            {/* секции и ширина — одно и то же в разных единицах: правка секций
+                сразу ставит ширину по сетке, иначе значение откатывалось */}
+            <NumField
+              label="Секций"
+              value={Math.max(1, Math.ceil(sel.width / Math.max(1, frame.spacing) - 0.001))}
+              min={1}
+              max={frame.sections}
+              onNum={(v) => update(sel.id, { bays: Math.round(v), width: Math.round(Math.round(v) * frame.spacing) })}
+            />
+            <NumField
+              label="Ширина, мм"
+              value={sel.width}
+              min={400}
+              max={frame.length}
+              step={10}
+              hint={`${Math.max(1, Math.ceil(sel.width / Math.max(1, frame.spacing) - 0.001))} секц. по ${fmt(frame.spacing, 0)} мм`}
+              onNum={(v) => update(sel.id, { width: v, bays: Math.max(1, Math.ceil(v / Math.max(1, frame.spacing) - 0.001)) })}
+            />
             <div className="col-span-2 rounded-lg px-2.5 py-1.5 text-[11px] leading-snug" style={{ background: 'color-mix(in oklab, var(--panel-2) 60%, transparent)', color: 'var(--text-mute)' }}>
               Отступ от угла: {Math.round(openingRect(sel, frame).x)} мм, свободно справа:{' '}
               {Math.round(frame.length - openingRect(sel, frame).x - openingRect(sel, frame).w)} мм. Если два проёма

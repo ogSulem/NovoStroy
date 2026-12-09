@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Project } from './lib/types';
-import { DEFAULT_PROJECT, computeProject, normalizeProject } from './lib/calc';
+import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } from './lib/calc';
 import { cloud, type CloudUser } from './lib/cloud';
 
 export type Theme = 'dark' | 'light';
@@ -171,9 +171,17 @@ export const useStore = create<State>()(
         try {
           const parsed = JSON.parse(text);
           const proj: Project | undefined = parsed?.project ?? parsed;
-          if (!proj?.house) return false;
+          if (!proj?.house) {
+            get().toast('В файле нет проекта — нужен JSON с полем house', 'warn');
+            return false;
+          }
+          // старый файл не отвергаем: доводим до текущей схемы и говорим, что изменилось
+          const oldSchema = typeof proj.schema === 'number' && proj.schema < SCHEMA_VERSION;
           get().load(proj);
-          get().toast('Проект загружен из JSON', 'ok');
+          get().toast(
+            oldSchema ? `Проект из файла схемы ${proj.schema} обновлён до ${SCHEMA_VERSION}` : 'Проект загружен из JSON',
+            'ok',
+          );
           return true;
         } catch {
           get().toast('Не удалось прочитать JSON', 'warn');
@@ -347,8 +355,18 @@ export const useStore = create<State>()(
         // сохранение поверх своей же записи вместо бесконечных копий
         const rest = saved.filter((x) => x.id !== entry.id);
         const existed = rest.length !== saved.length;
+        // при переполнении теряется самая старая запись — говорим об этом,
+        // иначе проект молча исчезает из рабочего пространства
+        const dropped = rest.length >= 24 ? rest[rest.length - 1] : null;
         set({ saved: [entry, ...rest].slice(0, 24), savedId: entry.id, lastSavedAt: Date.now() });
-        get().toast(existed ? 'Проект обновлён в браузере' : 'Проект сохранён в браузере', 'ok');
+        get().toast(
+          existed
+            ? 'Проект обновлён в браузере'
+            : dropped
+              ? `Проект сохранён · вместо самой старой записи «${dropped.name}» — в рабочем пространстве не больше 24 проектов`
+              : 'Проект сохранён в браузере',
+          'ok',
+        );
       },
 
       deleteSaved: (id) =>

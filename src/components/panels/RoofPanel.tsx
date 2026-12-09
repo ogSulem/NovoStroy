@@ -66,7 +66,15 @@ export default function RoofPanel({ c }: { c: Computed }) {
             <NumField label="Балки: высота" value={r.joistHeight} min={100} max={300} step={10} onNum={(v) => set({ joistHeight: v })} />
             <NumField label="Свес по карнизу, мм" value={r.eaveOverhang} min={0} max={1500} step={50} onNum={(v) => set({ eaveOverhang: v })} />
             <NumField label="Свес по фронтону, мм" value={r.gableOverhang} min={0} max={1500} step={50} onNum={(v) => set({ gableOverhang: v })} />
-            <NumField label="Шаг стропил, мм" value={r.spacing} min={300} max={1200} step={25} onNum={(v) => set({ spacing: v })} />
+            <NumField
+              label="Шаг стропил, мм"
+              value={r.spacing}
+              min={300}
+              max={1200}
+              step={25}
+              hint="независимо от шага стоек — стропила стоят на обвязке"
+              onNum={(v) => set({ spacing: v })}
+            />
             {/* утеплитель кровли лежит между стропилами: своя толщина, своя цена */}
             <NumField
               label="Утеплитель кровли, мм"

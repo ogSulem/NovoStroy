@@ -13,6 +13,7 @@ export interface Issue {
 /** Engineering checks a foreman would actually run before cutting. */
 export function audit(p: Project, c: Computed): Issue[] {
   const out: Issue[] = [];
+  // предупреждения самого расчёта (поле задано, но принято другое значение)
   const t = p.board.thickness;
   const w = p.board.width;
   const hx = p.house.lengthX / p.house.sectionsX;
@@ -53,7 +54,7 @@ export function audit(p: Project, c: Computed): Issue[] {
       out.push({
         level: 'warn',
         title: 'Утеплитель толще стойки',
-        detail: `Плита ${p.insulation.thickness} мм не влезает в полость ${w} мм — нужен контробрешёточный слой или перекрёстное утепление.`,
+        detail: `Плита ${p.insulation.thickness} мм не влезает в полость ${w} мм: в расчёт R и в смету идёт только ${w} мм, остальное — деньги на ветер. Нужен контробрешёточный слой или перекрёстное утепление.`,
         fix: `Поставьте ${w} мм (полное заполнение) или добавьте перекрёстные 50 мм снаружи — второй вариант теплее при той же толщине стены.`,
       });
     } else {
@@ -113,8 +114,12 @@ export function audit(p: Project, c: Computed): Issue[] {
     if (r.w > 2400) {
       out.push({
         level: 'warn',
-        title: `Широкий проём ${Math.round(r.w)} мм`,
-        detail: 'Для пролёта больше 2,4 м нужна усиленная перемычка (ЛВЛ / сдвоенный брус) и расчёт.',
+        title: o.kind === 'gate' ? `Широкий проезд ${Math.round(r.w)} мм` : `Широкий проём ${Math.round(r.w)} мм`,
+        detail:
+          o.kind === 'gate'
+            ? 'Проезд шире 2,4 м: перемычка работает как балка на изгиб — нужен ЛВЛ или сдвоенная доска с расчётом, а стойки по бокам — на сдвоенных досках.'
+            : 'Для пролёта больше 2,4 м нужна усиленная перемычка (ЛВЛ / сдвоенный брус) и расчёт.',
+        fix: 'Сократите проём до 2,4 м либо поставьте усиленную перемычку и проверьте прогиб по СП 64.13330.',
       });
     }
     if (o.kind !== 'window' && r.z > 40) {
@@ -177,6 +182,14 @@ export function audit(p: Project, c: Computed): Issue[] {
         level: 'warn',
         title: 'Пролёт без ригелей',
         detail: 'Половина пролёта больше 5 м при отключённых ригелях — стропила получат большой распор.',
+      });
+    }
+    if (p.roof.eaveOverhang > span / 2) {
+      out.push({
+        level: 'error',
+        title: 'Свес длиннее половины пролёта',
+        detail: `Свес ${p.roof.eaveOverhang} мм при пролёте ${span} мм: стропило становится консолью, и расчёт по нормали ската даёт отрицательный пролёт.`,
+        fix: 'Уменьшите свес до 300–800 мм или добавьте выносные кобылки с расчётом консоли.',
       });
     }
     if (p.roof.eaveOverhang < 300) {

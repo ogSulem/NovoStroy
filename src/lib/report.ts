@@ -34,7 +34,9 @@ export function buildReportHtml(p: Project, c: Computed): string {
       </div>
       ${
         (g.spliced ?? []).length
-          ? `<div class="dim">Стыки: ${(g.spliced ?? []).map((x) => `${x.role} ${x.len} мм × ${x.count}`).join(', ')} — над стойкой</div>`
+          ? `<div class="dim">Стыки: ${(g.spliced ?? [])
+              .map((x) => `${x.role} ${x.len} мм × ${x.count} → ${x.parts} × ~${x.seg} мм`)
+              .join(', ')} — стык над стойкой</div>`
           : ''
       }`,
     )
@@ -52,6 +54,24 @@ export function buildReportHtml(p: Project, c: Computed): string {
       )}</td><td class="r">${Math.round(r.z)}</td><td class="r">${header}</td></tr>`;
     })
     .join('');
+
+  // смета в отчёте: сначала деньги, потом физика — заказчик читает сверху вниз
+  const costRows: [string, number][] = (
+    [
+      ['Фундамент', c.cost.foundation],
+      ['Пиломатериал', c.cost.lumber],
+      ['Обшивка листами', c.cost.sheets],
+      ['Утепление и мембрана', c.cost.insulation],
+      ['Кровля', c.cost.roof],
+      ['Крепёж и расходники', c.cost.consumables],
+      ['Сборка (работы)', c.cost.labor],
+      ['Доставка', c.cost.delivery],
+    ] as [string, number][]
+  ).filter(([, v]) => v > 0);
+  const costBlock = `<table><tbody>${costRows
+    .map(([name, v]) => `<tr><td>${name}</td><td class="r">${money(v)}</td></tr>`)
+    .join('')}<tr><td><b>Себестоимость</b></td><td class="r"><b>${money(c.cost.subtotal)}</b></td></tr>
+<tr><td>Наценка ${p.prices.marginPct}%</td><td class="r">${money(c.cost.margin)}</td></tr></tbody></table>`;
 
   const B = p.branding;
   const issues = audit(p, c);
@@ -171,6 +191,10 @@ ${budgetLine ? `<div class="kpis">${budgetLine}</div>` : ''}
 <tbody>${rows}</tbody></table>
 <div class="total"><span>Итого с наценкой ${p.prices.marginPct}%</span><span>${money(c.cost.total)}</span></div>
 
+<h2>Смета по разделам</h2>
+${costBlock}
+<p class="dim">Себестоимость включает материалы, работы и доставку; итог — с наценкой. Позиции материалов указаны без наценки.</p>
+
 <h2>Карта раскроя (склад: ${p.stockLengths.join(' / ')} мм)</h2>
 ${cuts}
 
@@ -232,18 +256,34 @@ export function downloadBlob(name: string, content: string, type = 'text/plain')
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/**
+ * Ячейка CSV: точка с запятой разделяет колонки, поэтому название проекта
+ * «Дом; вариант 2» раньше разваливало таблицу. Кавычим и заодно нейтрализуем
+ * формулы — Excel исполняет = + - @ из импортированного файла.
+ */
+function csvCell(v: string | number): string {
+  const s = String(v ?? '').replace(/\r?\n/g, ' ').trim();
+  // «-123» — это число, а не формула: под кавычку попадают только опасные строки
+  const safe = /^[=+@\t]/.test(s) || /^-\D/.test(s) ? `'${s}` : s;
+  // кавычки нужны только там, где ячейка иначе «развалится»: разделитель,
+  // кавычка, перевод строки или пробел по краям
+  return /[";\n]/.test(safe) || safe === '' || /^\s|\s$/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
 export function toCsv(p: Project, c: Computed) {
   const lines: string[] = [];
-  lines.push(`Проект;${p.name}`);
-  lines.push(`Заказчик;${p.client}`);
-  lines.push(`Адрес;${p.address}`);
-  lines.push(`Габариты;${p.house.lengthX}x${p.house.widthY} мм`);
-  lines.push(`Высота стен;${p.house.wallHeight} мм`);
-  lines.push(`Шаг стоек;${Math.round(c.frames[0]?.spacing ?? p.board.spacing)} мм`);
+  lines.push(`Проект;${csvCell(p.name)}`);
+  lines.push(`Заказчик;${csvCell(p.client)}`);
+  lines.push(`Адрес;${csvCell(p.address)}`);
+  lines.push(`Габариты;${csvCell(`${p.house.lengthX}x${p.house.widthY} мм`)}`);
+  lines.push(`Высота стен;${csvCell(`${p.house.wallHeight} мм`)}`);
+  lines.push(`Шаг стоек;${csvCell(`${Math.round(c.frames[0]?.spacing ?? p.board.spacing)} мм`)}`);
   lines.push('');
   lines.push('Материал;Размер;Купить;Ед.;Деталей;Сумма, ₽');
   for (const m of c.materials) {
-    lines.push(`${m.label};${m.size};${m.qty};${m.unit};${m.pieces};${Math.round(m.sum)}`);
+    lines.push(
+      [m.label, m.size, m.qty, m.unit, m.pieces, Math.round(m.sum)].map(csvCell).join(';'),
+    );
   }
   lines.push('');
   lines.push('Стена;Тип;Линии;Ширина;Высота;Низ;Перемычка');
@@ -253,11 +293,15 @@ export function toCsv(p: Project, c: Computed) {
     const r = openingRect(o, f);
     const header = o.header > 0 ? o.header : autoHeader(r.w);
     const kind = o.kind === 'window' ? 'Окно' : o.kind === 'door' ? 'Дверь' : 'Ворота';
-    lines.push(`${o.wall};${kind};${o.line}-${o.line + o.bays};${Math.round(r.w)};${Math.round(r.h)};${Math.round(r.z)};${header}`);
+    lines.push(
+      [o.wall, kind, `${o.line}-${o.line + o.bays}`, Math.round(r.w), Math.round(r.h), Math.round(r.z), header]
+        .map(csvCell)
+        .join(';'),
+    );
   }
   lines.push('');
   lines.push('Проверка;Уровень;Описание');
-  for (const i of audit(p, c)) lines.push(`${i.title};${i.level};${i.detail.replace(/;/g, ',')}`);
+  for (const i of audit(p, c)) lines.push([i.title, i.level, i.detail].map(csvCell).join(';'));
   lines.push('');
   lines.push(`Пиломатериал, м³;${c.totals.volumeWithWaste.toFixed(2)}`);
   lines.push(`Вес, т;${(c.totals.weight / 1000).toFixed(2)}`);

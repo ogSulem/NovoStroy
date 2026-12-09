@@ -89,14 +89,12 @@ export default function CutsPanel({ c }: { c: Computed }) {
                       Длинномеры со стыком на стойке
                     </div>
                     {(g.spliced ?? []).map((o) => {
-                      // стык ставится на стойку: показываем, сколько частей и какой длины
-                      const parts = Math.max(2, Math.ceil(o.len / Math.max(...project.stockLengths)));
-                      const seg = Math.round(o.len / parts / 50) * 50;
+                      // числа берём из раскроя: сегменты уже нарезаны и лежат на досках
                       return (
                         <div key={o.len} className="flex justify-between gap-2 text-[11px]">
                           <span style={{ color: 'var(--text-dim)' }}>{o.role}</span>
                           <span className="tnum whitespace-nowrap font-bold">
-                            {o.len} мм × {o.count} {plural(o.count, 'штука', 'штуки', 'штук')} → {parts} × ~{seg} мм
+                            {o.len} мм × {o.count} {plural(o.count, 'штука', 'штуки', 'штук')} → {o.parts} × ~{o.seg} мм
                           </span>
                         </div>
                       );

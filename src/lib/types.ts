@@ -280,7 +280,8 @@ export interface CutGroup {
   volume: number;
   wastePct: number;
   overlong: { len: number; role: string; count: number }[];
-  spliced?: { len: number; role: string; count: number }[];
+  /** длинномеры, уже разрезанные на сегменты: длина детали, сегмент и число частей */
+  spliced?: { len: number; role: string; count: number; seg: number; parts: number }[];
   /** стоимость пиломатериала группы, ₽ */
   cost: number;
 }

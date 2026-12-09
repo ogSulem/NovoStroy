@@ -167,7 +167,21 @@ export function SheathingCard({
           />
           {project.insulation.enabled && (
             <div className="mt-2 grid grid-cols-2 gap-2.5">
-              <NumField label="Толщина, мм" value={project.insulation.thickness} min={50} max={300} step={10} onNum={(v) => setProject((p) => void (p.insulation.thickness = v))} />
+              {/* предел — по стойке: плита глубже полости не работает, платить за неё незачем */}
+              <NumField
+                label="Толщина, мм"
+                value={project.insulation.thickness}
+                min={50}
+                max={project.board.width}
+                step={10}
+                hint={`полость стойки ${project.board.width} мм`}
+                onNum={(v) => setProject((p) => void (p.insulation.thickness = v))}
+              />
+              {project.insulation.thickness > project.board.width && (
+                <p className="text-[11px] leading-snug" style={{ color: 'var(--warn)' }}>
+                  Плита толще стойки {project.board.width} мм: в расчёт и смету идёт только {project.board.width} мм.
+                </p>
+              )}
               <NumField label="Плотность, кг/м³" value={project.insulation.density} min={20} max={90} step={1} onNum={(v) => setProject((p) => void (p.insulation.density = v))} />
             </div>
           )}

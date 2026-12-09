@@ -46,7 +46,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
           <div>
             <h2 className="text-[15px] font-extrabold tracking-tight">Мои проекты</h2>
             <p className="text-[11.5px]" style={{ color: 'var(--text-mute)' }}>
-              Сохраняются в браузере · {saved.length} из 24
+              Сохраняются в браузере · занято {saved.length} из 24 мест
             </p>
           </div>
           <div className="flex items-center gap-2">

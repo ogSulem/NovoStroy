@@ -323,11 +323,11 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
   const eave = roof.eaveOverhang;
   const rafterLen = (run + eave) / Math.cos(slope);
   const ridgeLen = (alongX ? h.lengthX : h.widthY) + roof.gableOverhang * 2;
-  const spacing = Math.min(
-    roof.spacing,
-    (alongX ? h.lengthX : h.widthY) / Math.max(1, alongX ? h.sectionsX : h.sectionsY),
-  );
-  const positions = Math.max(1, Math.round((alongX ? h.lengthX : h.widthY) / spacing));
+  // Шаг стропил — ровно тот, что задан: раньше он молча урезался до шага стоек,
+  // и на модели с шагом 625 ползунок до 1200 ничего не менял. Кратность пролёту
+  // выдерживаем счётом пролётов, а не подменой шага.
+  const along = alongX ? h.lengthX : h.widthY;
+  const positions = Math.max(1, Math.round(along / Math.max(150, roof.spacing)));
   const topOfWall = h.wallHeight;
 
   const rafterSec: Section = { thickness: roof.rafterThickness, width: roof.rafterHeight };
@@ -674,6 +674,11 @@ export function buildFoundation(
   spacing: number,
   /** глубина промерзания, м: пятно сваи должно быть ниже неё (СП 24.13330) */
   frostDepth = 1.4,
+  /**
+   * низ перекрытия, мм (0 — пола нет). Верх фундамента встаёт ровно под обвязку
+   * перекрытия: раньше сваи и лента начинались от нуля и прорастали сквозь лаги.
+   */
+  topY = 0,
 ): FoundationPlan {
   const out: Member[] = [];
   const L = h.lengthX;
@@ -683,12 +688,14 @@ export function buildFoundation(
 
   if (type === 'strip') {
     const t = 300;
-    const hgt = 500;
+    // подошва ленты должна лежать на глубине промерзания (СП 24.13330 п. 5.5),
+    // а не «500 мм на глаз»: при промерзании 1,4 м блок просто вспучило бы
+    const hgt = Math.max(500, Math.round(frostDepth * 1000 - topY) + 100);
     for (const z of [-W / 2, W / 2]) {
-      out.push({ id: uid('fs'), kind: 'foundation', c: [0, -hgt / 2, z], s: [L + t * 2, hgt, t] });
+      out.push({ id: uid('fs'), kind: 'foundation', c: [0, topY - hgt / 2, z], s: [L + t * 2, hgt, t] });
     }
     for (const x of [-L / 2, L / 2]) {
-      out.push({ id: uid('fs'), kind: 'foundation', c: [x, -hgt / 2, 0], s: [t, hgt, W + t * 2] });
+      out.push({ id: uid('fs'), kind: 'foundation', c: [x, topY - hgt / 2, 0], s: [t, hgt, W + t * 2] });
     }
     const length = 2 * (L + W) + 4 * t;
     return { members: out.map((m) => ({ ...m, layer: 'foundation' as const })), piles: 0, points, length, volumeConcrete: (length * t * hgt) / 1e9 };
@@ -710,22 +717,26 @@ export function buildFoundation(
       points.push({ x, z });
       // ствол сваи уходит ниже глубины промерзания (+300 мм на несущий слой);
       // при глубоком промерзании 1,8 м перестало быть «заглушкой»
-      const pileH = type === 'usp' ? 400 : Math.max(1800, Math.round(frostDepth * 1000) + 300);
+      // УШП — плита на грунте: её подушка тоже закладывается ниже промерзания
+      const pileH =
+        type === 'usp'
+          ? Math.max(400, Math.round(frostDepth * 1000 - topY) + 100)
+          : Math.max(1800, Math.round(frostDepth * 1000) + 300);
       out.push({
         id: uid('pile'),
         kind: 'pile',
-        c: [x, -pileH / 2 - 100, z],
+        c: [x, topY - pileH / 2, z],
         s: [type === 'usp' ? 300 : 108, pileH, type === 'usp' ? 300 : 108],
       });
     }
   }
-  // ростверк (обвязочный брус по сваям)
+  // ростверк (обвязочный брус по сваям) — под обвязкой перекрытия, а не в её толще
   const rim = 100;
   for (const z of [-W / 2, W / 2]) {
-    out.push({ id: uid('gr'), kind: 'foundation', c: [0, -80 - rim / 2, z], s: [L + 200, rim, 150] });
+    out.push({ id: uid('gr'), kind: 'foundation', c: [0, topY - rim / 2, z], s: [L + 200, rim, 150] });
   }
   for (const x of [-L / 2, L / 2]) {
-    out.push({ id: uid('gr'), kind: 'foundation', c: [x, -80 - rim / 2, 0], s: [150, rim, W + 200] });
+    out.push({ id: uid('gr'), kind: 'foundation', c: [x, topY - rim / 2, 0], s: [150, rim, W + 200] });
   }
   return { members: out.map((m) => ({ ...m, layer: 'foundation' as const })), piles: points.length, points, length: 0, volumeConcrete: 0 };
 }

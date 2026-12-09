@@ -71,7 +71,8 @@ export const HOUSE_TEMPLATES: HouseTemplate[] = [
       p.floor = { ...p.floor, joistHeight: 240, joistThickness: 60 };
       p.roof = { ...p.roof, rafterHeight: 220 };
       p.openings = [
-        { id: 'g1', wall: 'A', kind: 'door', line: 3, bays: 4, width: 2500, bottom: 0, top: 2200, header: 0, supports: 1 },
+        // это ворота, а не дверь: тип меняет текст проверок и высоту порога
+        { id: 'g1', wall: 'A', kind: 'gate', line: 3, bays: 4, width: 2500, bottom: 0, top: 2200, header: 0, supports: 1 },
         { id: 'g2', wall: 'B', kind: 'door', line: 3, bays: 1, width: 900, bottom: 0, top: 2100, header: 0, supports: 0 },
       ];
       p.innerSheathing = { ...p.innerSheathing, enabled: false };

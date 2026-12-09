@@ -363,13 +363,20 @@ export function normalizeProject(input: Project): Project {
       const sections = wall === 'A' || wall === 'C' ? h.sectionsX : h.sectionsY;
       const spacing = wallLen / Math.max(1, sections);
       const kind = ['window', 'door', 'gate'].includes(o.kind) ? o.kind : 'window';
-      let bays = Math.round(num(o.bays, 1, 1, Math.max(1, sections)));
-      let line = Math.round(num(o.line, 0, 0, Math.max(0, sections - bays)));
+      // Секции и ширина — две проекции одного размера: проём занимает целое число
+      // шагов сетки. Раньше bays пересчитывался из ширины и правка «Секций»
+      // в панели молча откатывалась; теперь поле «Секций» реально задаёт проём,
+      // а ширина, введённая вручную, растягивает его до целого числа секций.
+      // Ширина — источник истины, число секций выводится из неё: проём занимает
+      // целое число шагов сетки. Раньше bays пересчитывался из ширины, а панель
+      // правила только bays — правка «Секций» молча откатывалась. Теперь панель
+      // при смене числа секций проставляет и ширину, поэтому оба поля живые.
+      const sectionCount = Math.max(1, Math.round(sections));
       let width = Math.round(num(o.width, Math.min(1200, wallLen), 300, wallLen));
-      // если проём шире, чем занимает по сетке — расширяем число секций
-      if (width > bays * spacing + 1) bays = Math.max(1, Math.min(sections, Math.ceil(width / spacing)));
-      line = Math.min(line, Math.max(0, sections - bays));
-      width = Math.min(width, Math.round(bays * spacing));
+      let bays = Math.max(1, Math.min(sectionCount, Math.ceil(width / spacing - 0.001)));
+      // шире, чем вся стена, проём быть не может
+      if (width > bays * spacing) width = Math.round(bays * spacing);
+      let line = Math.round(num(o.line, 0, 0, Math.max(0, sectionCount - bays)));
       const bottomRaw = kind === 'window' ? num(o.bottom, 900, 0, h.wallHeight - 400) : num(o.bottom, 0, 0, h.wallHeight - 600);
       // верх проёма ограничен не только обвязкой, но и перемычкой: она должна
       // целиком встать между проёмом и верхней обвязкой, иначе доска перемычки
@@ -392,29 +399,38 @@ export function normalizeProject(input: Project): Project {
         supports: Math.round(num(o.supports, 1, 0, 3)),
       };
     });
-  // проёмы не должны наезжать друг на друга: разводим по стене, лишние убираем
-  const byWall = new Map<string, typeof p.openings>();
+  // Проёмы не должны наезжать друг на друга: раскладываем по стене слева направо.
+  // Если места не осталось — проём не выбрасываем (раньше он молча исчезал, и
+  // смета «худела» без единого объяснения), а сужаем до свободного места:
+  // проём уже покажет проверка «Проём впритык к углу».
+  const byWall = new Map<string, Opening[]>();
   for (const o of p.openings) {
     const arr = byWall.get(o.wall) ?? [];
     arr.push(o);
     byWall.set(o.wall, arr);
   }
-  const kept: typeof p.openings = [];
+  const kept: Opening[] = [];
   for (const [wall, list] of byWall) {
     const h2 = p.house;
     const frameLen = wall === 'A' || wall === 'C' ? h2.lengthX : h2.widthY;
     const sections = wall === 'A' || wall === 'C' ? h2.sectionsX : h2.sectionsY;
     const bay = frameLen / Math.max(1, sections);
-    list.sort((a: any, b: any) => a.line - b.line || a.x - b.x);
+    list.sort((a, b) => a.line - b.line || (a.x ?? 0) - (b.x ?? 0));
     let cursor = 0;
-    for (const o of list as any[]) {
-      const w = o.width;
-      const want = (o.line ?? 0) * bay;
+    for (const o of list) {
+      const want = o.line * bay;
       const x = Math.max(want, cursor);
-      if (x + w > frameLen + 1) continue; // места нет — проём не влезает
-      o.x = Math.round(x);
+      const room = Math.floor(frameLen - x);
+      // 300 мм — самый узкий осмысленный проём; если и его нет, место занято
+      if (room < 300) {
+        o.x = Math.round(Math.min(Math.max(0, frameLen - 300), Math.max(0, frameLen - o.width)));
+        o.width = Math.min(o.width, Math.max(300, frameLen - o.x));
+      } else {
+        o.x = Math.round(x);
+        o.width = Math.min(o.width, room);
+      }
       kept.push(o);
-      cursor = x + w + Math.max(100, bay * 0.15);
+      cursor = o.x + o.width + Math.max(100, bay * 0.15);
     }
   }
   p.openings = kept;
@@ -443,8 +459,12 @@ export function normalizeProject(input: Project): Project {
   pr.marginPct = num(pr.marginPct, base.prices.marginPct, -50, 200);
 
   p.coating.priceM2 = price(p.coating.priceM2, base.coating.priceM2, 100_000);
+  // лист должен накрывать скат хотя бы одним пролётом: при листе 300×300
+  // раскладка давала сотни «листов» с отходом 90 %, и смета крыши раздувалась
   p.coating.sheetW = Math.round(num(p.coating.sheetW, base.coating.sheetW, 300, 2000));
-  p.coating.sheetL = Math.round(num(p.coating.sheetL, base.coating.sheetL, 300, 6000));
+  p.coating.sheetL = Math.round(
+    num(p.coating.sheetL, base.coating.sheetL, Math.max(300, Math.min(p.coating.sheetW, 300)), 6000),
+  );
   p.coating.underlayment = Boolean(p.coating.underlayment);
   if (!['metal', 'seam', 'shingle', 'ondulin', 'none'].includes(p.coating.type)) p.coating.type = 'metal';
 
@@ -498,7 +518,17 @@ export function computeProject(input: Project): Computed {
   const { members } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
   const roofMembers = buildRoof(p.house, p.roof);
   const floorMembers = p.floor.enabled ? buildFloor(p.house, p.floor) : [];
-  const foundation = buildFoundation(p.house, p.foundation.type, p.foundation.pileSpacing, p.foundation.frostDepth);
+  // верх фундамента — низ перекрытия (обвязка + лаги + настил), а не «нулевая отметка»:
+  // иначе сваи и лента прорастали сквозь лаги и торчали внутри дома
+  const deckThkMm = p.floor.deck === 'none' ? 0 : p.floor.deck === 'board' ? 28 : p.floor.deck === 'osb22' ? 22 : 18;
+  const floorThk = p.floor.enabled ? p.floor.joistHeight + deckThkMm : 0;
+  const foundation = buildFoundation(
+    p.house,
+    p.foundation.type,
+    p.foundation.pileSpacing,
+    p.foundation.frostDepth,
+    -floorThk,
+  );
   const allMembers = [...members, ...roofMembers, ...floorMembers, ...foundation.members];
 
   // ---- lumber cut requests
@@ -648,10 +678,16 @@ export function computeProject(input: Project): Computed {
     });
   }
   if (p.insulation.enabled) {
+    // берём ровно то, что влезает в полость стойки: плита толще каркаса не
+    // работает (R не растёт) и не должна попадать в смету и вес дома
+    const wallInsInFrame = Math.min(p.insulation.thickness, p.board.width);
     materials.push({
       key: 'ins',
       label: 'Утеплитель стен',
-      size: `${p.insulation.thickness} мм · ${p.insulation.density} кг/м³ · плита 1200×600`,
+      size:
+        wallInsInFrame < p.insulation.thickness
+          ? `${wallInsInFrame} мм (задано ${p.insulation.thickness}) · ${p.insulation.density} кг/м³ · плита 1200×600`
+          : `${p.insulation.thickness} мм · ${p.insulation.density} кг/м³ · плита 1200×600`,
       unit: 'м²',
       qty: Math.ceil(insulationQty * 1.05),
       pieces: 0,
@@ -690,7 +726,11 @@ export function computeProject(input: Project): Computed {
   }
   if (p.roof.enabled && p.coating.type !== 'none') {
     const cl = coatingLayout(rg, p.coating.sheetW, p.coating.sheetL);
-    const total = cl.sheets * p.coating.priceM2 * ((p.coating.sheetW * p.coating.sheetL) / 1e6);
+    // платим за площадь покрытия, а не за обрезки: отход раскроя — это совет
+    // «возьмите лист короче», а не сумма в счёте
+    const needed = rg.area / 1e6;
+    const rate = p.coating.priceM2;
+    const total = needed * rate;
     materials.push({
       key: 'roof',
       label: COATING_LABEL[p.coating.type],
@@ -698,8 +738,8 @@ export function computeProject(input: Project): Computed {
       unit: 'лист',
       qty: cl.sheets,
       pieces: cl.sheets,
-      area: cl.area,
-      price: p.coating.priceM2,
+      area: needed,
+      price: rate,
       sum: total,
       group: 'roof',
     });
@@ -844,7 +884,7 @@ export function computeProject(input: Project): Computed {
   // иначе вес дома не менялся вместе с выбранным материалом.
   const DENSITY = { lumber: 500, osb: 650, osb18: 680, insulation: p.insulation.density } as const;
   /** толщина настила пола, м — нужна и для массы, и для состава пирога */
-  const deckThk = p.floor.deck === 'none' ? 0 : p.floor.deck === 'board' ? 0.028 : p.floor.deck === 'osb22' ? 0.022 : 0.018;
+  const deckThk = deckThkMm / 1000;
   let wLumber = 0;
   for (const m of allMembers) {
     if (!m.lumber) continue;
@@ -857,8 +897,9 @@ export function computeProject(input: Project): Computed {
   const wSheets = sheetThk * DENSITY.osb;
   const roofInsArea = p.insulation.enabled && p.roof.enabled ? rg.area / 1e6 : 0;
   const floorInsArea = p.floor.enabled && p.floor.insulation ? floorArea : 0;
+  // утеплитель стены считается по толщине, которая реально в полости каркаса
   const wIns =
-    insulationQty * (p.insulation.thickness / 1000) * DENSITY.insulation +
+    insulationQty * (Math.min(p.insulation.thickness, p.board.width) / 1000) * DENSITY.insulation +
     floorInsArea * (p.floor.insulationThickness / 1000) * DENSITY.insulation +
     roofInsArea * (p.insulation.roofThickness / 1000) * DENSITY.insulation;
   const roofKgM2 = p.coating.type === 'shingle' ? 42 : p.coating.type === 'none' ? 0 : 12;
@@ -1013,8 +1054,17 @@ export function computeProject(input: Project): Computed {
 
   // стропило (СП 64.13330): равномерная нагрузка на погонный метр, пролёт от
   // обвязки до конька без свеса; прогиб по нормали скатa ограничен 1/200
-  const rafterSpan = (rg.rafterLen / 1000) * Math.cos(roofAngleRad) - p.roof.eaveOverhang / 1000;
-  const rafterStep = p.roof.spacing / 1000;
+  // пролёт стропила: от обвязки до конька без свеса; при свесе длиннее половины
+  // пролёта выражение уходит в минус — это ловит аудит, а считать нечего
+  const rafterSpan = Math.max(
+    0.3,
+    (rg.rafterLen / 1000) * Math.cos(roofAngleRad) - p.roof.eaveOverhang / 1000,
+  );
+  // фактический шаг, а не поле настроек: стропила встают по линиям сетки, и при
+  // шаге 300…1200 число пролётов округляется — прочность должна считать то же
+  const rafterLines = roofMembers.filter((m) => m.kind === 'rafter').length / 2;
+  const rafterAlong = (p.roof.ridge === 'X' ? p.house.lengthX : p.house.widthY) / 1000;
+  const rafterStep = rafterLines > 1 ? rafterAlong / (rafterLines - 1) : p.roof.spacing / 1000;
   const rafterLoad = roofWeight * rafterStep; // кг/м
   const rafterChk = bending(p.roof.rafterThickness, p.roof.rafterHeight, Math.max(1, rafterSpan), (rafterLoad * 9.81) / 1000, 200);
 
