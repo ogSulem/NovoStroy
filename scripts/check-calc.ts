@@ -608,6 +608,48 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   ok('стык обвязки стоит на стойке', miss.every((d) => d < 1), miss.map((d) => Math.round(d)).join(', ') + ' мм');
 }
 
+// 29. проверки не бывают пустыми или мусорными: у каждой ошибки есть совет,
+// в тексте нет undefined/NaN, и в сложных конфигурациях нечего чинить молча
+{
+  const configs: [string, Project][] = HOUSE_TEMPLATES.map((t) => [t.name, t.make()]);
+  const mutate = (name: string, fn: (p: Project) => void) => {
+    const p = structuredClone(DEFAULT_PROJECT);
+    fn(p);
+    configs.push([name, p]);
+  };
+  mutate('свес длиннее пролёта', (p) => {
+    p.house.widthY = 2000;
+    p.roof.eaveOverhang = 1500;
+  });
+  mutate('утеплитель толще стойки', (p) => void (p.insulation.thickness = 400));
+  mutate('тонкие лаги', (p) => void (p.floor.joistHeight = 100));
+  mutate('без утеплителя', (p) => void (p.insulation.enabled = false));
+  mutate('крутая кровля', (p) => void (p.roof.slope = 55));
+  mutate('Якутск', (p) => void (p.thermal.region = 'Якутск'));
+  mutate('кровля и пол выключены', (p) => {
+    p.roof.enabled = false;
+    p.floor.enabled = false;
+    p.foundation.type = 'none';
+  });
+  let junk = 0;
+  let noFix = 0;
+  for (const [name, raw] of configs) {
+    const cp2 = normalizeProject(raw);
+    for (const i of audit(cp2, computeProject(cp2))) {
+      if (/undefined|NaN|null/.test(`${i.title} ${i.detail} ${i.fix ?? ''}`)) {
+        junk++;
+        console.log(`  мусор в проверке «${name}»: ${i.title}`);
+      }
+      if (i.level === 'error' && !i.fix) {
+        noFix++;
+        console.log(`  ошибка без совета «${name}»: ${i.title}`);
+      }
+    }
+  }
+  ok(`проверки чистые на ${configs.length} конфигурациях`, junk === 0, `${junk} мусорных`);
+  ok('у каждой ошибки есть совет «что делать»', noFix === 0, `${noFix} без совета`);
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);
