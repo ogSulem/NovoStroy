@@ -39,7 +39,8 @@ function corners(m) {
   return out;
 }
 
-const ROOF_PARTS = ['ridge', 'rafter', 'roof', 'collar', 'joist'];
+// 'post' — подкос под коньковый прогон: он законно стоит выше обвязки стены
+const ROOF_PARTS = ['ridge', 'rafter', 'roof', 'collar', 'joist', 'post'];
 let failed = 0;
 
 for (const t of HOUSE_TEMPLATES) {

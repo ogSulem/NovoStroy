@@ -468,6 +468,28 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
     }
   }
 
+  // Коньковый прогон держит стойки фронтонов, а между ним и обвязкой нужны
+  // подкосы: без них прогон в пролёте 8–12 м работает на изгиб один.
+  // Показываем их в каркасе — это те доски, которые покупают и ставят.
+  {
+    const H = topOfWall;
+    // низ конькового бруса: конёк лежит на 100 мм ниже верха, высота 200 мм
+    const purlinBottom = H + rise - 300;
+    const postH = purlinBottom - H;
+    if (postH > 80) {
+      for (const side of [-1, 1]) {
+        const u = (side * (alongX ? h.lengthX : h.widthY)) / 3;
+        out.push({
+          id: uid('pp'),
+          kind: 'post',
+          c: alongX ? [u, H + postH / 2, 0] : [0, H + postH / 2, u],
+          s: alongX ? [60, postH, 100] : [100, postH, 60],
+          lumber: { section: { thickness: 60, width: 100 }, length: Math.round(postH) },
+        });
+      }
+    }
+  }
+
   // roof planes (visual only)
   for (const side of [-1, 1]) {
     out.push({

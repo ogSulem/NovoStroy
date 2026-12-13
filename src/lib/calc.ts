@@ -1331,6 +1331,12 @@ function roleLabel(kind: string, s: { thickness: number; width: number }) {
       return 'блок';
     case 'collar':
       return 'ригель';
+    case 'post':
+      return 'подкос прогона';
+    case 'window':
+      return 'обвязка окна';
+    case 'leaf':
+      return 'полотно двери';
     default:
       return `${s.thickness}×${s.width}`;
   }
