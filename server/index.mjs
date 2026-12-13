@@ -374,8 +374,10 @@ async function handleApi(req, res, url) {
       // ?purge=1 — стереть навсегда (из корзины), иначе мягкое удаление
       const purge = url.searchParams.get('purge') === '1';
       if (purge) {
-        await db.run('DELETE FROM projects WHERE id = ?', [id]);
+        // в проекте могут быть сотни версий: удаляем их первыми, чтобы тело
+        // запроса не обрывалось посреди операции
         await db.run('DELETE FROM snapshots WHERE project_id = ?', [id]);
+        await db.run('DELETE FROM projects WHERE id = ?', [id]);
         await log(user.org_id, user.id, 'project-purge', id, { name: row.name });
         return json(res, 200, { ok: true, purged: true });
       }
