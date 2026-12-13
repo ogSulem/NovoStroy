@@ -38,6 +38,7 @@ import Welcome from './components/Welcome';
 
 import { cloud, cloudAvailable } from './lib/cloud';
 import { decodeProject, encodeProject } from './lib/link';
+import { useModal } from './lib/useModal';
 
 async function loadFromShare(): Promise<Project | null> {
   const m = location.pathname.match(/\/share\/([\w-]+)$/);
@@ -227,6 +228,9 @@ export default function App() {
 
   // общий с панелью материалов способ печати: отдельное окно, при блокировке — iframe
   const print = () => printReport(project, c);
+
+  // окно экспорта закрывается по Esc, фон не прокручивается
+  useModal(exportOpen, () => setExportOpen(false));
 
   const Panel = () => {
     switch (tab) {

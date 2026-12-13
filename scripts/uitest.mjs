@@ -169,7 +169,7 @@ section('стартовый экран');
 section('разделы (десктоп 1440)');
 {
   const app = await boot();
-  const { doc, click, navItem, tick, errors } = app;
+  const { doc, click, navItem, tick, errors, w } = app;
   click([...doc.querySelectorAll('button')].find((b) => /Открыть демо-проект/.test(b.textContent)));
   await tick(260);
 
@@ -217,6 +217,16 @@ section('разделы (десктоп 1440)');
     ['Дом', 'Каркас', 'Обшивка', 'Крыша'].includes(b.getAttribute('aria-label')),
   );
   check('все четыре режима сцены доступны', modeButtons.length === 4, `${modeButtons.length}`);
+
+  // доступность диалогов: Esc закрывает, фон не прокручивается, aria-modal на месте
+  click([...doc.querySelectorAll('header button')].find((b) => b.getAttribute('aria-label') === 'Экспорт проекта'));
+  await tick(120);
+  const exportDialog = doc.querySelector('[role="dialog"][aria-label="Экспорт проекта"]');
+  check('окно экспорта: aria-modal и блокировка прокрутки', !!exportDialog && exportDialog.getAttribute('aria-modal') === 'true' && w.document.body.style.overflow === 'hidden');
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await tick(120);
+  check('Esc закрывает окно экспорта', !doc.querySelector('[role="dialog"][aria-label="Экспорт проекта"]'));
+  check('после закрытия прокрутка возвращается', w.document.body.style.overflow !== 'hidden', `"${w.document.body.style.overflow}"`);
 
   // паспорт дома: сводка для заказчика — цены, состав и итог проверок
   click(navItem('Паспорт дома'));

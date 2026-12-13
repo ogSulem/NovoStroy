@@ -1,11 +1,13 @@
 import { Clock, Cloud, Copy, FolderOpen, Layers, Plus, Trash2, X, Search, FileJson, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
+import { useModal } from '../lib/useModal';
 import { DEFAULT_PROJECT } from '../lib/calc';
 import { HOUSE_TEMPLATES, templateSummary } from '../lib/templates';
 import { fmt, money } from '../lib/cut';
 
 export default function ProjectGallery({ open, onClose, onCloud }: { open: boolean; onClose: () => void; onCloud?: () => void }) {
+  useModal(open, onClose);
   const { saved, openSaved, deleteSaved, duplicateSaved, load, setTab, toast, pasteJson, applyTemplate } = useStore();
   const [q, setQ] = useState('');
   const [templates, setTemplates] = useState(false);
@@ -30,6 +32,9 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
       className="no-print fixed inset-0 z-[55] flex items-end justify-center p-0 sm:grid sm:place-items-center sm:p-4"
       style={{ background: 'rgba(8,6,16,.6)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Мои проекты"
     >
       <div
         className="flex w-full max-w-[760px] flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl"

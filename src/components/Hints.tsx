@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useModal } from '../lib/useModal';
 import { ArrowDown, CheckCircle2, Command, Grid2x2, Keyboard, Undo2, X } from 'lucide-react';
 
 const KEY = 'novostroy-hints-v1';
@@ -34,6 +35,8 @@ export default function Hints() {
     writeFlag();
     setOpen(false);
   };
+  // подсказки тоже модальны: Esc закрывает и отмечает, что их видели
+  useModal(open, close);
 
   if (!open) return null;
 
@@ -54,7 +57,7 @@ export default function Hints() {
       ];
 
   return (
-    <div className="no-print fixed inset-0 z-[65] flex items-end justify-center p-0 sm:grid sm:place-items-center sm:p-4" style={{ background: 'rgba(8,6,16,.55)', backdropFilter: 'blur(7px)' }} onClick={close} role="dialog" aria-label="Подсказки">
+    <div className="no-print fixed inset-0 z-[65] flex items-end justify-center p-0 sm:grid sm:place-items-center sm:p-4" style={{ background: 'rgba(8,6,16,.55)', backdropFilter: 'blur(7px)' }} onClick={close} role="dialog" aria-modal="true" aria-label="Подсказки">
       <div className="card w-full max-w-[420px] overflow-hidden rounded-b-none sm:rounded-3xl" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between px-4 pb-1 pt-4">
           <div>

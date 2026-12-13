@@ -21,6 +21,7 @@ import {
 import { useStore } from '../store';
 import { money } from '../lib/cut';
 import { encodeProject } from '../lib/link';
+import { useModal } from '../lib/useModal';
 
 export function Header({
   computedTotal,
@@ -73,6 +74,8 @@ export function Header({
       toast('Браузер не дал доступ к буферу обмена', 'warn');
     }
   };
+
+  useModal(menu, () => setMenu(false));
 
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
@@ -233,6 +236,7 @@ export function Header({
           style={{ background: 'rgba(8,6,16,.6)', backdropFilter: 'blur(4px)' }}
           onClick={() => setMenu(false)}
           role="dialog"
+          aria-modal="true"
           aria-label="Действия с проектом"
         >
           <div

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Building2, Check, Cloud, RotateCcw, Save, X } from 'lucide-react';
 import { useStore } from '../store';
+import { useModal } from '../lib/useModal';
 import { cloud } from '../lib/cloud';
 import { money } from '../lib/cut';
 
@@ -65,6 +66,8 @@ export default function OrgSettings({ open, onClose }: { open: boolean; onClose:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, user]);
 
+  useModal(open, onClose);
+
   if (!open) return null;
 
   const setPrice = (k: string, v: number) => setData((d) => ({ ...d, prices: { ...d.prices, [k]: v } }));
@@ -116,6 +119,7 @@ export default function OrgSettings({ open, onClose }: { open: boolean; onClose:
       style={{ background: 'rgba(8,6,16,.62)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
       role="dialog"
+      aria-modal="true"
       aria-label="Настройки организации"
     >
       <div

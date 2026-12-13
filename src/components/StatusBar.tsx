@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cloud, HardDrive, Layers, Ruler, Timer, Undo2, Weight } from 'lucide-react';
+import { Cloud, CloudOff, HardDrive, Layers, Ruler, Timer, Undo2, Weight } from 'lucide-react';
 import { useStore } from '../store';
 import type { Computed } from '../lib/calc';
 import { plural } from '../lib/plural';
@@ -11,6 +11,19 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
   // Date.now() в начальном состоянии — нестабильное значение при повторном рендере:
   // ставим часы в эффекте, чтобы рендер оставался чистым
   const [now, setNow] = useState(0);
+  // офлайн: на площадке связи нет, и «сохранено в браузере» должно честно
+  // говорить, что данные локальные до появления сети
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine !== false);
+    sync();
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+  }, []);
 
   useEffect(() => {
     setNow(Date.now());
@@ -42,9 +55,15 @@ export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
       className="no-print hidden h-7 shrink-0 items-center gap-3 overflow-hidden border-t px-3 text-[11px] font-semibold sm:flex"
       style={{ borderColor: 'var(--border)', background: 'color-mix(in oklab, var(--bg) 90%, transparent)', color: 'var(--text-mute)' }}
     >
-      <span className="flex items-center gap-1" style={{ color: openCloudId ? 'var(--accent)' : 'var(--good)' }}>
-        <Cloud size={11} /> {cloudBusy ? 'Сохраняем…' : openCloudId ? 'В облаке' : 'Сохранено в браузере'}
-      </span>
+      {!online ? (
+        <span className="flex items-center gap-1" style={{ color: 'var(--warn)' }} title="Нет сети — проект хранится в браузере">
+          <CloudOff size={11} /> Офлайн · в браузере
+        </span>
+      ) : (
+        <span className="flex items-center gap-1" style={{ color: openCloudId ? 'var(--accent)' : 'var(--good)' }}>
+          <Cloud size={11} /> {cloudBusy ? 'Сохраняем…' : openCloudId ? 'В облаке' : 'Сохранено в браузере'}
+        </span>
+      )}
       {user && (
         <span className="hidden items-center gap-1 sm:flex" title={`${user.name} · ${user.org?.name ?? ''}`}>
           {user.name.split(' ')[0]}

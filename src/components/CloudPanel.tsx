@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../store';
+import { useModal } from '../lib/useModal';
 import { cloud, cloudAvailable, type CloudProject, type Snapshot } from '../lib/cloud';
 import { fmt, money } from '../lib/cut';
 
@@ -98,6 +99,9 @@ export default function CloudPanel({
       .catch(() => setSnaps([]));
   }, [open, user, tab, openCloudId]);
 
+  // хук обязателен до раннего return — вынесен выше проверки open
+  useModal(open, onClose);
+
   if (!open) return null;
 
   const filtered = (list ?? []).filter((x) => !q.trim() || `${x.name} ${x.client ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -141,6 +145,7 @@ export default function CloudPanel({
       style={{ background: 'rgba(8,6,16,.62)', backdropFilter: 'blur(8px)' }}
       onClick={onClose}
       role="dialog"
+      aria-modal="true"
       aria-label="Облако и команда"
     >
       <div
