@@ -685,9 +685,10 @@ function Scene({
                 полупрозрачный скат закрывал стропила и читался как серая плита */}
             {/* В «Обшивке» кровля не нужна: там читаются листы, а серый скат
                 закрывал половину стены и мешал считать панели глазами. */}
-            {showRoofSkin && view !== 'roof' && (
-              <RoofSlab p={project} theme={theme} ghost={view !== 'house'} />
-            )}
+            {/* Скат показываем только в готовом доме. В «Каркасе» полупрозрачный
+                лист читался как странное серое пятно над стропилами — там нужны
+                сами стропила, обрешётка и фронтоны. */}
+            {showRoofSkin && view === 'house' && <RoofSlab p={project} theme={theme} />}
           </group>
         )}
 
@@ -821,8 +822,16 @@ export default function HouseModel({
       for (const a of axisAnchors(model.house, model.roof)) {
         out.push({ key: `axis-${a.text}`, pos: a.pos, text: a.text, variant: 'axis' });
       }
+      // «конёк» без цифры висел над домом как случайное слово: теперь подпись
+      // несёт высоту конька и стоит вплотную к нему, а не в воздухе
       if (model.roof.enabled) {
-        out.push({ key: 'peak', pos: [0, model.wallHeight + model.rise + 0.3, 0], text: 'конёк', variant: 'peak' });
+        const riseMm = Math.round(model.rise * 1000);
+        out.push({
+          key: 'peak',
+          pos: [0, model.wallHeight + model.rise + 0.18, 0],
+          text: `конёк +${riseMm.toLocaleString('ru-RU')}`,
+          variant: 'peak',
+        });
       }
     }
     if (showDimensions) {
