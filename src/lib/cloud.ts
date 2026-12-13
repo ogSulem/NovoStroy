@@ -103,7 +103,9 @@ export const cloud = {
       headers: { 'if-match': String(rev) },
       body: JSON.stringify(payload),
     }),
-  remove: (id: string) => call<{ ok: true }>(`/projects/${id}`, { method: 'DELETE' }),
+  remove: (id: string, purge = false) => call<{ ok: true }>(`/projects/${id}${purge ? '?purge=1' : ''}`, { method: 'DELETE' }),
+  restore: (id: string) => call<{ ok: true }>(`/projects/${id}/restore`, { method: 'POST' }),
+  trash: () => call<{ projects: CloudProject[] }>('/trash'),
   duplicate: (id: string) => call<{ id: string }>(`/projects/${id}/duplicate`, { method: 'POST' }),
   snapshots: (id: string) => call<{ snapshots: Snapshot[] }>(`/projects/${id}/snapshots`),
   createSnapshot: (id: string, label: string, data: Project) =>

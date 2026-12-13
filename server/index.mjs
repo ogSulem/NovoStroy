@@ -314,8 +314,12 @@ async function handleApi(req, res, url) {
   if (projMatch) {
     const id = projMatch[1];
     const sub = projMatch[2] ?? '';
-    const row = await db.get('SELECT * FROM projects WHERE id = ? AND org_id = ? AND deleted = 0', [id, user.org_id]);
+    const row = await db.get('SELECT * FROM projects WHERE id = ? AND org_id = ?', [id, user.org_id]);
     if (!row) return fail(res, 404, 'Проект не найден');
+    // удалённый проект доступен только для возврата и стирания — всё остальное 404
+    const deleted = Number(row.deleted) === 1;
+    const revival = sub === '/restore' || (sub === '' && method === 'DELETE' && req.url?.includes('purge=1'));
+    if (deleted && !revival) return fail(res, 410, 'Проект в корзине: восстановите его или удалите окончательно');
     const author = row.updated_by ? await db.get('SELECT name FROM users WHERE id = ?', [row.updated_by]) : null;
 
     if (sub === '' && method === 'GET') {
@@ -367,8 +371,23 @@ async function handleApi(req, res, url) {
     }
 
     if (sub === '' && method === 'DELETE') {
+      // ?purge=1 — стереть навсегда (из корзины), иначе мягкое удаление
+      const purge = url.searchParams.get('purge') === '1';
+      if (purge) {
+        await db.run('DELETE FROM projects WHERE id = ?', [id]);
+        await db.run('DELETE FROM snapshots WHERE project_id = ?', [id]);
+        await log(user.org_id, user.id, 'project-purge', id, { name: row.name });
+        return json(res, 200, { ok: true, purged: true });
+      }
       await db.run('UPDATE projects SET deleted = 1, updated_at = ? WHERE id = ?', [Date.now(), id]);
       await log(user.org_id, user.id, 'project-delete', id, { name: row.name });
+      return json(res, 200, { ok: true });
+    }
+
+    // корзина: мягко удалённый проект можно вернуть или стереть окончательно
+    if (sub === '/restore' && method === 'POST') {
+      await db.run('UPDATE projects SET deleted = 0, updated_at = ? WHERE id = ?', [Date.now(), id]);
+      await log(user.org_id, user.id, 'project-restore', id, { name: row.name });
       return json(res, 200, { ok: true });
     }
 
@@ -433,6 +452,15 @@ async function handleApi(req, res, url) {
       await log(user.org_id, user.id, 'project-share', id, { link });
       return json(res, 201, { token, url: link });
     }
+  }
+
+  // ---------- корзина
+  if (path === '/trash' && method === 'GET') {
+    const rows = await db.all(
+      'SELECT id, name, client, total, area, rev, updated_at FROM projects WHERE org_id = ? AND deleted = 1 ORDER BY updated_at DESC LIMIT 100',
+      [user.org_id],
+    );
+    return json(res, 200, { projects: rows.map((r) => ({ ...r, total: Number(r.total), area: Number(r.area) })) });
   }
 
   // ---------- team

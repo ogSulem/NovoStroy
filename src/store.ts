@@ -69,7 +69,8 @@ interface State {
   pushCurrent: () => Promise<boolean>;
   openCloud: (id: string) => Promise<boolean>;
   newCloud: (name?: string) => Promise<boolean>;
-  deleteCloud: (id: string) => Promise<boolean>;
+  deleteCloud: (id: string, purge?: boolean) => Promise<boolean>;
+  restoreCloud: (id: string) => Promise<boolean>;
   duplicateCloud: (id: string) => Promise<boolean>;
   syncCloudList: () => Promise<void>;
   setProject: (updater: (p: Project) => void, opts?: { silent?: boolean }) => void;
@@ -317,11 +318,21 @@ export const useStore = create<State>()(
         set({ openCloudId: null, cloudRev: 0 });
         return get().saveToCloud(p.name);
       },
-      deleteCloud: async (id) => {
+      restoreCloud: async (id) => {
         try {
-          await cloud.remove(id);
+          await cloud.restore(id);
+          get().toast('Проект восстановлен из корзины', 'ok');
+          return true;
+        } catch (e) {
+          get().toast(e instanceof Error ? e.message : 'Не удалось восстановить', 'warn');
+          return false;
+        }
+      },
+      deleteCloud: async (id, purge = false) => {
+        try {
+          await cloud.remove(id, purge);
           if (get().openCloudId === id) set({ openCloudId: null, cloudRev: 0 });
-          get().toast('Проект удалён из облака', 'info');
+          get().toast(purge ? 'Проект стёрт навсегда' : 'Проект в корзине — можно вернуть', 'info');
           return true;
         } catch (e) {
           get().toast(e instanceof Error ? e.message : 'Не удалось удалить', 'warn');

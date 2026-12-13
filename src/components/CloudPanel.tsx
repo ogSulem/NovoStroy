@@ -41,7 +41,7 @@ export default function CloudPanel({
   onClose: () => void;
   onOrgSettings?: () => void;
 }) {
-  const { user, cloudBusy, login, register, logout, openCloud, newCloud, deleteCloud, duplicateCloud, openCloudId, pushCurrent, toast, project } =
+  const { user, cloudBusy, login, register, logout, openCloud, newCloud, deleteCloud, restoreCloud, duplicateCloud, openCloudId, pushCurrent, toast, project } =
     useStore();
   // setState — ссылка на уровне модуля: в зависимостях эффекта она не меняется
   // и писать её в useMemo-массив незачем
@@ -61,6 +61,8 @@ export default function CloudPanel({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [invite, setInvite] = useState({ email: '', name: '', password: '' });
   const [shareUrl, setShareUrl] = useState('');
+  const [trash, setTrash] = useState<CloudProject[]>([]);
+  const [showTrash, setShowTrash] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -125,6 +127,31 @@ export default function CloudPanel({
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Не удалось создать ссылку', 'warn');
     }
+  };
+
+  /** корзина: список удалённых и возврат — удаление больше не «навсегда» */
+  const loadTrash = async () => {
+    try {
+      const { projects } = await cloud.trash();
+      setTrash(projects ?? []);
+    } catch {
+      setTrash([]);
+    }
+  };
+
+  const restoreProject = async (id: string, name: string) => {
+    const ok = await restoreCloud(id);
+    if (ok) {
+      await loadTrash();
+      void refresh();
+      toast(`«${name}» вернулся в проекты`, 'ok');
+    }
+  };
+
+  const purgeProject = async (id: string, name: string) => {
+    if (!confirm(`Стереть «${name}» навсегда? Вернуть будет нельзя.`)) return;
+    const ok = await deleteCloud(id, true);
+    if (ok) await loadTrash();
   };
 
   const restore = async (snap: Snapshot) => {
@@ -335,6 +362,20 @@ export default function CloudPanel({
                       <input className="field pl-7" placeholder="Поиск по проектам и заказчикам" value={q} onChange={(e) => setQ(e.target.value)} />
                     </div>
                     <button
+                      className="btn btn-sm min-h-9 min-w-9 !px-0"
+                      title="Корзина"
+                      aria-label="Корзина"
+                      aria-pressed={showTrash}
+                      onClick={() => {
+                        const next = !showTrash;
+                        setShowTrash(next);
+                        if (next) void loadTrash();
+                      }}
+                      style={{ color: showTrash ? 'var(--accent)' : 'var(--text-dim)' }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    <button
                       className="btn btn-primary btn-sm"
                       onClick={async () => {
                         const ok = await newCloud();
@@ -388,6 +429,38 @@ export default function CloudPanel({
                     </button>
                   </div>
 
+                  {showTrash && (
+                    <div className="rounded-xl border p-2.5" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-[11.5px] font-extrabold">Корзина</span>
+                        <span className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
+                          {trash.length ? `${trash.length} удалённых` : 'пусто'}
+                        </span>
+                      </div>
+                      {trash.length === 0 && (
+                        <p className="text-[11px]" style={{ color: 'var(--text-mute)' }}>
+                          Удалённые проекты хранятся здесь, пока вы не сотрёте их окончательно.
+                        </p>
+                      )}
+                      {trash.map((x) => (
+                        <div key={x.id} className="flex items-center gap-2 border-t py-1.5 first:border-0" style={{ borderColor: 'var(--border)' }}>
+                          <span className="min-w-0 flex-1 truncate text-[11.5px]">{x.name}</span>
+                          <button className="btn btn-sm !px-1.5" onClick={() => void restoreProject(x.id, x.name)} title="Вернуть проект">
+                            Вернуть
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-sm !p-1"
+                            title="Стереть навсегда"
+                            aria-label={`Стереть «${x.name}» навсегда`}
+                            onClick={() => void purgeProject(x.id, x.name)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {filtered.length === 0 && (
                     <div className="grid place-items-center gap-1 py-12 text-center">
                       <FolderOpen size={26} style={{ color: 'var(--text-mute)' }} />
@@ -425,7 +498,11 @@ export default function CloudPanel({
                               className="btn btn-ghost btn-sm !p-1"
                               title="Удалить"
                               onClick={() => {
-                                if (confirm(`Удалить «${x.name}» из облака?`)) void deleteCloud(x.id).then(() => refresh());
+                                if (confirm(`Удалить «${x.name}»? Проект попадёт в корзину — вернуть можно оттуда.`))
+                                  void deleteCloud(x.id).then(async () => {
+                                    await refresh();
+                                    if (showTrash) await loadTrash();
+                                  });
                               }}
                             >
                               <Trash2 size={12} />

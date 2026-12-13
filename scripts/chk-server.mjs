@@ -129,6 +129,26 @@ try {
   const badShare = await call('/api/share/does-not-exist');
   ok('несуществующая ссылка — 404', badShare.status === 404);
 
+  // корзина: удаление мягкое, проект пропадает из списка, но возвращается
+  const del = await call(`/api/projects/${demo.id}`, { method: 'DELETE' });
+  ok('удаление проекта — 200', del.status === 200);
+  const afterDel = await call('/api/projects');
+  ok('удалённый проект исчез из списка', !afterDel.json?.projects?.some((x) => x.id === demo.id));
+  const hidden = await call(`/api/projects/${demo.id}`);
+  ok('удалённый проект не открывается напрямую', hidden.status === 410);
+  const bin = await call('/api/trash');
+  ok('корзина показывает удалённый проект', bin.json?.projects?.some((x) => x.id === demo.id));
+  const back = await call(`/api/projects/${demo.id}/restore`, { method: 'POST' });
+  ok('восстановление из корзины — 200', back.status === 200);
+  const afterRestore = await call('/api/projects');
+  ok('проект вернулся в список', afterRestore.json?.projects?.some((x) => x.id === demo.id));
+  // окончательное удаление стирает запись без следа
+  await call(`/api/projects/${demo.id}`, { method: 'DELETE' });
+  const purge = await call(`/api/projects/${demo.id}?purge=1`, { method: 'DELETE' });
+  ok('окончательное удаление стирает проект', purge.status === 200 && purge.json?.purged === true);
+  const gone = await call(`/api/projects/${demo.id}`);
+  ok('стёртого проекта больше нет (404)', gone.status === 404);
+
   const noAuth = await fetch(`${BASE}/api/projects`);
   ok('без сессии проекты не отдаются', noAuth.status === 401);
 
