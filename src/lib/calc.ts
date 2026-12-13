@@ -561,6 +561,9 @@ export function computeProject(input: Project): Computed {
     : 0;
   // подушка столбика встаёт на ту же глубину, что подошва свай и ленты, —
   // иначе в разрезе опоры прогона висели выше фундамента
+  // Прогон идёт по центру дома, где нет ни сваи, ни ленты: под ним нужны свои
+  // столбики на подушках, заложенных на ту же глубину, что подошва фундамента.
+  // По-другому прогон «висит» — это и было видно в разрезе.
   const supportY = p.foundation.type === 'none' ? null : Math.round(foundBottom) + 200;
   const floorMembers = p.floor.enabled
     ? buildFloor(p.house, { ...p.floor, supportY, deckThickness: deckThkMm })
@@ -843,6 +846,24 @@ export function computeProject(input: Project): Computed {
       pieces: 0,
       price: p.foundation.type === 'strip' ? price : price / Math.max(1, foundation.piles),
       sum: price,
+      group: 'foundation',
+    });
+  }
+  // Подушки под столбики прогона — бетон, а не дерево: раньше они были видны
+  // в 3D и в разрезе, но в смету не попадали.
+  const pads = floorMembers.filter((m) => m.kind === 'foundation');
+  if (pads.length) {
+    const vol = pads.reduce((s, m) => s + (m.s[0] * m.s[1] * m.s[2]) / 1e9, 0);
+    materials.push({
+      key: 'pads',
+      label: 'Бетонные подушки под прогон перекрытия',
+      size: `${pads.length} шт 400×400×200 мм`,
+      unit: 'компл.',
+      qty: 1,
+      pieces: pads.length,
+      volume: vol,
+      price: p.prices.concreteM3,
+      sum: vol * p.prices.concreteM3,
       group: 'foundation',
     });
   }
