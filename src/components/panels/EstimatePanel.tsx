@@ -1,4 +1,4 @@
-import { Calculator, TrendingUp, Wallet, Hammer, Truck, Percent, Sparkles } from 'lucide-react';
+import { Calculator, TrendingUp, Wallet, Hammer, Truck, Percent, Sparkles, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { useStore } from '../../store';
 import { Card, Checkbox, NumField, Slider, Stat, Divider, Select } from '../ui';
@@ -6,6 +6,7 @@ import type { Computed } from '../../lib/calc';
 import { fmt, money } from '../../lib/cut';
 import { fitBudget } from '../../lib/budget';
 import { costScope, costScopeText } from '../../lib/scope';
+import { printProposal } from '../../lib/proposal';
 
 /**
  * Подбор конфигурации под бюджет. Показываем честно: либо ближайший вариант
@@ -104,7 +105,7 @@ function ScopeCard({ c }: { c: Computed }) {
 }
 
 export default function EstimatePanel({ c }: { c: Computed }) {
-  const { project, setProject, applyTier } = useStore();
+  const { project, setProject, applyTier, toast } = useStore();
   const p = project.prices;
   const set = (v: Partial<typeof p>) => setProject((proj) => void Object.assign(proj.prices, v));
   const budgetPct = p.budget > 0 ? Math.min(100, (c.cost.total / p.budget) * 100) : 0;
@@ -246,6 +247,17 @@ export default function EstimatePanel({ c }: { c: Computed }) {
               </span>
             )}
           </div>
+        </div>
+        {/* КП для заказчика: одна страница вместо 20-страничного отчёта */}
+        <div className="mt-2.5 flex gap-1.5">
+          <button
+            className="btn btn-sm min-h-10 flex-1"
+            onClick={() => {
+              if (!printProposal(project, c)) toast('Браузер заблокировал новое окно — разрешите всплывающие для печати КП', 'warn');
+            }}
+          >
+            <FileText size={14} /> КП заказчику
+          </button>
         </div>
         {/* подбор под бюджет: менеджер не щёлкает вариантами вручную */}
         {p.budget > 0 && <BudgetFit onApply={applyTier} />}

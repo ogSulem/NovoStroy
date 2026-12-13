@@ -4,9 +4,11 @@ import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } fro
 import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
+import { buildProposalHtml } from '../src/lib/proposal';
 import { buildSheet, buildSheetText, leftoverText, roleTip } from '../src/lib/build';
 import { fitBudget } from '../src/lib/budget';
 import { costScope, costScopeText } from '../src/lib/scope';
+import { money } from '../src/lib/cut';
 import type { Project } from '../src/lib/types';
 
 /**
@@ -654,6 +656,23 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   const proj = normalizeProject(structuredClone(DEFAULT_PROJECT));
   const txt = buildSheetText(proj, computeProject(proj));
   ok('памятка монтажа попадает в текст для бригады', /Заглубление ниже промерзания/.test(txt) && /гвозди 2×90/.test(txt));
+}
+
+// 22и. КП: одна страница, цена и границы сметы совпадают с расчётом
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const proj = normalizeProject(t.make());
+    const cc = computeProject(proj);
+    const kp = buildProposalHtml(proj, cc);
+    ok(`КП «${t.name}»: итог совпадает со сметой`, kp.includes(money(cc.cost.total)), money(cc.cost.total));
+    ok(`КП «${t.name}»: есть «входит» и «не входит»`, kp.includes('Что входит в стоимость') && kp.includes('покупает отдельно'));
+    ok(
+      `КП «${t.name}»: короткое, без раскроя и аудита`,
+      kp.length < 30000 && !kp.includes('Карта раскроя') && !kp.includes('Проверки инженера'),
+      `${(kp.length / 1024).toFixed(0)} КБ`,
+    );
+    ok(`КП «${t.name}»: без пустых плейсхолдеров`, !/undefined|NaN|\[object Object\]/.test(kp));
+  }
 }
 
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой
