@@ -4,7 +4,7 @@ import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } fro
 import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
-import { buildSheet, buildSheetText, leftoverText } from '../src/lib/build';
+import { buildSheet, buildSheetText, leftoverText, roleTip } from '../src/lib/build';
 import { fitBudget } from '../src/lib/budget';
 import { costScope, costScopeText } from '../src/lib/scope';
 import type { Project } from '../src/lib/types';
@@ -638,6 +638,22 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
     const real = onScreen.reduce((s, r) => s + r, 0) / 1000;
     return Math.abs(total - real) < 0.2;
   })());
+}
+
+// 22з. памятка монтажа: у каждой роли детали есть инструкция, и она в тексте
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const proj = normalizeProject(t.make());
+    const cc = computeProject(proj);
+    const miss = buildSheet(proj, cc)
+      .flatMap((g) => g.rows)
+      .filter((r) => !roleTip(r.role))
+      .map((r) => r.role);
+    ok(`памятка монтажа «${t.name}»: у всех ролей есть инструкция`, miss.length === 0, [...new Set(miss)].join(', '));
+  }
+  const proj = normalizeProject(structuredClone(DEFAULT_PROJECT));
+  const txt = buildSheetText(proj, computeProject(proj));
+  ok('памятка монтажа попадает в текст для бригады', /Заглубление ниже промерзания/.test(txt) && /гвозди 2×90/.test(txt));
 }
 
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой

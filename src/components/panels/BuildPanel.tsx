@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
-import { buildSheet, buildSheetText, leftoverText } from '../../lib/build';
+import { buildSheet, buildSheetText, leftoverText, roleTip } from '../../lib/build';
 import { printReport } from '../../lib/report';
 import { fmt } from '../../lib/cut';
 import { plural } from '../../lib/plural';
@@ -83,16 +83,23 @@ export default function BuildPanel({ c }: { c: Computed }) {
             {expanded && (
               <ul className="divide-y border-t" style={{ borderColor: 'var(--border)' }}>
                 {s.rows.map((r) => (
-                  <li key={r.role} className="flex items-baseline justify-between gap-2 px-3 py-[7px]">
-                    <span className="min-w-0 text-[11.5px]" style={{ color: 'var(--text-dim)' }}>
-                      {r.role}
-                      <span className="ml-1 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
-                        {r.sections}
+                  <li key={r.role} className="px-3 py-[7px]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 text-[11.5px]" style={{ color: 'var(--text-dim)' }}>
+                        {r.role}
+                        <span className="ml-1 text-[10.5px]" style={{ color: 'var(--text-mute)' }}>
+                          {r.sections}
+                        </span>
                       </span>
-                    </span>
-                    <span className="tnum shrink-0 text-[11.5px] font-bold">
-                      {r.count} × {(r.totalLength / 1000).toFixed(1)} м
-                    </span>
+                      <span className="tnum shrink-0 text-[11.5px] font-bold">
+                        {r.count} × {(r.totalLength / 1000).toFixed(1)} м
+                      </span>
+                    </div>
+                    {roleTip(r.role) && (
+                      <p className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+                        {roleTip(r.role)}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
