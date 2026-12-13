@@ -257,7 +257,7 @@ section('разделы (десктоп 1440)');
     await tick(250);
     click([...doc.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Мои проекты'));
     await tick(250);
-    const delBtn = [...doc.querySelectorAll('[role="dialog"] button')].find((b) => /^Удалить «/.test(b.getAttribute('aria-label') || ''));
+    const delBtn = [...doc.querySelectorAll('[role="dialog"] button')].find((b) => (b.getAttribute('aria-label') || '').startsWith('Удалить «'));
     check('в «Моих проектах» есть проект с кнопкой удаления', !!delBtn);
     if (delBtn) {
       const name = (delBtn.getAttribute('aria-label') || '').replace(/^Удалить «|»$/g, '');
