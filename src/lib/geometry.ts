@@ -230,22 +230,71 @@ export function buildFraming(
       add('header', r.x + r.w / 2, r.z + r.h + header / 2, along, w, header);
       if (o.kind === 'window') {
         add('sill', r.x + r.w / 2, r.z + t / 2, along, w, t);
-        // Опоры под подоконником уже стоят: стойки на линиях сетки внутри
-        // проёма нарезаются циклом выше (от обвязки до подоконника).
-        // Раньше здесь добавлялся ещё и свой ряд с шагом t*4 ≈ 200 мм —
-        // под каждым окном получался «частокол» втрое чаще каркаса,
-        // и доска уходила в отход. Ряд убран.
+        // Опоры под подоконником: каждая линия сетки внутри проёма уже нарезана
+        // циклом стоек. Добор ставим только там, где пролёт между опорами
+        // больше 700 мм — иначе под окном появлялся «частокол» с шагом ~200 мм
+        // и пара досок в 75 мм друг от друга (2425 и 2500 на демо-доме).
+        const posts: number[] = [];
+        for (let i = 1; i < f.sections; i++) {
+          const u = i * f.spacing;
+          if (u > r.x + t && u < r.x + r.w - t) posts.push(u);
+        }
+        const xs = [r.x, ...posts, r.x + r.w];
+        const used = new Set(posts.map((u) => Math.round(u)));
+        for (let i = 1; i < xs.length; i++) {
+          const gap = xs[i] - xs[i - 1];
+          const need = Math.ceil(gap / 700) - 1;
+          for (let k = 1; k <= need; k++) {
+            const u = Math.round((xs[i - 1] + (gap * k) / (need + 1)) / 5) * 5;
+            if (used.has(u) || u < r.x + t || u > r.x + r.w - t) continue;
+            used.add(u);
+            const len = Math.max(0, r.z - t);
+            if (len > 80) add('cripple', u, t + len / 2, t, w, len);
+          }
+        }
       }
-      // glass / leaf
+      // Заполнение проёма: рама из обвязки, стекло внутри неё и импост.
+      // Раньше стекло было одним голубым прямоугольником от края до края —
+      // окно читалось как «синяя заливка», а не как окно.
       const d = o.kind === 'gate' ? 45 : 32;
+      const fw = o.kind === 'gate' ? 50 : 40; // толщина обвязки окна, мм
+      const glassOpacity = o.kind === 'door' ? 0.34 : o.kind === 'gate' ? 0.3 : 0.2;
+      // стекло чуть тоньше обвязки и внутри неё по всем сторонам
+      const gw = Math.max(60, r.w - fw * 2);
+      const gh = Math.max(60, r.h - fw * 2);
       members.push({
         id: uid('gl'),
-        kind: 'glass',
+        // дверь и ворота — не стекло: полотно непрозрачное, отдельным материалом,
+        // иначе в 3D дверь читалась как ещё одно окно во всю высоту
+        kind: o.kind === 'window' ? 'glass' : 'leaf',
         c: forward(f, r.x + r.w / 2, 0, r.z + r.h / 2),
-        s: axis === 'x' ? [r.w, r.h, d] : [d, r.h, r.w],
-        opacity: o.kind === 'door' ? 0.4 : 0.26,
+        s: axis === 'x' ? [gw, gh, d] : [d, gh, gw],
+        opacity: glassOpacity,
         wall: f.id,
       });
+      // обвязка: два косяка, подоконник/порог и верхняя планка — они и дают
+      // «окно» в каркасе вместо дыры; окно и дверь выглядят по-разному
+      // обвязка окна заподлицо с каркасом: выступ за плоскость стены ломал проверку габарита
+      const frameDepth = w;
+      const frame = (u: number, z: number, along: number, vert: number) => {
+        members.push({
+          id: uid('wf'),
+          kind: 'window',
+          c: forward(f, u, 0, z),
+          s: axis === 'x' ? [along, vert, frameDepth] : [frameDepth, vert, along],
+          wall: f.id,
+        });
+      };
+      // косяки
+      frame(r.x + fw / 2, r.z + fw + (r.h - fw * 2) / 2, fw, Math.max(0, r.h - fw * 2));
+      frame(r.x + r.w - fw / 2, r.z + fw + (r.h - fw * 2) / 2, fw, Math.max(0, r.h - fw * 2));
+      // подоконник / порог и верхняя обвязка
+      frame(r.x + r.w / 2, r.z + fw / 2, r.w, fw);
+      frame(r.x + r.w / 2, r.z + r.h - fw / 2, r.w, fw);
+      // импост: у окон шире 1100 мм створка делится — иначе витраж «на всю стену»
+      if (o.kind !== 'gate' && r.w > 1100) {
+        frame(r.x + r.w / 2, r.z + fw + (r.h - fw * 2) / 2, 34, Math.max(0, r.h - fw * 2));
+      }
     }
 
     // Угол: на каждый из четырёх углов дома — ровно одна сборка. Стены берут
@@ -253,12 +302,25 @@ export function buildFraming(
     // месте стояли две доски и пиломатериал считался дважды.
     //   stack — три доски в накладку (прочно и привычно на стройке);
     //   flush — сдвоенный угол: две доски вместо трёх, экономия на каждой вершине.
-    const cornerU = f.id === 'A' || f.id === 'D' ? t / 2 : f.length - t / 2;
+    //
+    // Узел угла (замок): стойка стены A лежит плашмя по X, стойка стены B — плашмя
+    // по Z, и они перекрывают друг друга на толщину доски. Раньше три доски
+    // ставились «в ряд» вдоль одной стены — в 3D это читалось как забор, а не угол.
+    // Теперь: внутренняя стойка, наружная (на глубине стены) и третья — в другом
+    // направлении, чтобы угол был связным по двум плоскостям.
     const cornerH = H - t * (straps + 1);
-    const cornerCount = board.corner === 'flush' ? 2 : 3;
-    for (let k = 0; k < cornerCount; k++) {
-      const off = k * t; // доски угла стоят вплотную друг к другу вдоль стены
-      const u = f.id === 'A' || f.id === 'D' ? cornerU + off : cornerU - off;
+    const atStart = f.id === 'A' || f.id === 'D';
+    // Угловой замок в три доски: продольные стены (A, C) дают ДВЕ доски по
+    // своей длине, поперечные (B, D) — одну внутри своего корпуса. Доски
+    // соседних стен стоят в разных плоскостях и только касаются торцами,
+    // поэтому угол перекрыт в двух направлениях и ни одна доска не влезает
+    // в другую. Раньше три доски шли в ряд вдоль одной стены: в 3D это
+    // читалось как забор, а соседняя стена примыкала встык.
+    // «flush» — по одной доске с каждой стены: экономия на каждой вершине.
+    const boards = board.corner === 'flush' ? 1 : f.id === 'A' || f.id === 'C' ? 2 : 1;
+    const cornerU = atStart ? t / 2 : f.length - t / 2;
+    for (let k = 0; k < boards; k++) {
+      const u = atStart ? cornerU + k * t : cornerU - k * t;
       add('corner', u, t + cornerH / 2, t, w, cornerH);
     }
 

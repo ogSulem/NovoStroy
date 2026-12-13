@@ -35,22 +35,58 @@ export default function WallElevation({
   const vbH = labelBottom + pad - vbY;
   const t = board.thickness;
   const straps = Math.max(1, board.topStrapping);
+  /** толщина обвязки окна на развёртке, мм (как в 3D) */
+  const FW = 40;
   // верхняя грань, до которой стоят стойки: у фронтона она наклонная
   const rakeTop = (u: number) =>
     gableRise > 0 ? height + gableRise * (1 - Math.abs((2 * u) / frame.length - 1)) - t : height - t * straps;
 
-  // Развёртка обязана совпадать с 3D-каркасом: крайние линии сетки — это углы,
-  // там стоит угловая стойка (одна на угол), а над проёмом стойка начинается
-  // от перемычки, а не от верха проёма.
+  // Развёртка обязана совпадать с 3D-каркасом один к одному: доска, которую
+  // видят на чертеже, — это ровно та доска, что попадёт в раскрой.
+  //   • крайние линии сетки — углы (там доска угла);
+  //   • стойка проёма стоит снаружи проёма на расстоянии t/2 от его края;
+  //   • опоры проёма — добавленные при сборке (усиление, подоконные доборы);
+  //   • всё остальное — стойки по линиям сетки с нарезкой по проёмам.
+  const openingsRects = ops.map((o) => ({ o, r: openingRect(o, frame) }));
   const studs: { x: number; cuts: [number, number][]; corner?: boolean }[] = [];
-  for (let i = 0; i <= frame.sections; i++) {
-    const u = i * frame.spacing;
-    if (i === 0 || i === frame.sections) {
-      studs.push({ x: u, cuts: [[t, height - t * straps]], corner: true });
-      continue;
+  // 1. угловые
+  for (const u of [t / 2, frame.length - t / 2]) {
+    const top = Math.min(rakeTop(u), gableRise > 0 ? height + gableRise - 200 : Infinity);
+    if (top - t > 80) studs.push({ x: u, cuts: [[t, top - t]], corner: true });
+  }
+  // 2. стойки проёма (по краям) и подоконные доборы — как в сборке
+  for (const { o, r } of openingsRects) {
+    const header = o.header > 0 ? o.header : autoHeader(r.w);
+    for (const edge of [-1, 1]) {
+      const u = edge < 0 ? r.x - t / 2 : r.x + r.w + t / 2;
+      if (u <= t || u >= frame.length - t) continue;
+      studs.push({ x: u, cuts: [[t, height - t * straps - t]] });
     }
-    const cuts = ops
-      .map((o) => ({ o, r: openingRect(o, frame) }))
+    if (o.kind === 'window') {
+      const posts: number[] = [];
+      for (let i = 1; i < frame.sections; i++) {
+        const u = i * frame.spacing;
+        if (u > r.x + t && u < r.x + r.w - t) posts.push(u);
+      }
+      const xs = [r.x, ...posts, r.x + r.w];
+      const used = new Set(posts.map((u) => Math.round(u)));
+      for (let i = 1; i < xs.length; i++) {
+        const gap = xs[i] - xs[i - 1];
+        const need = Math.ceil(gap / 700) - 1;
+        for (let k = 1; k <= need; k++) {
+          const u = Math.round((xs[i - 1] + (gap * k) / (need + 1)) / 5) * 5;
+          if (used.has(u) || u < r.x + t || u > r.x + r.w - t) continue;
+          used.add(u);
+          if (r.z - t > 80) studs.push({ x: u, cuts: [[t, r.z - t]] });
+        }
+      }
+    }
+    void header;
+  }
+  // 3. стойки по линиям сетки
+  for (let i = 1; i < frame.sections; i++) {
+    const u = i * frame.spacing;
+    const cuts = openingsRects
       .filter(({ r }) => u > r.x - t / 2 && u < r.x + r.w + t / 2)
       .sort((a, b) => a.r.z - b.r.z);
     const segs: [number, number][] = [];
@@ -61,8 +97,9 @@ export default function WallElevation({
       z = Math.max(z, c.r.z + c.r.h + hdr);
     }
     const top = Math.min(rakeTop(u), gableRise > 0 ? height + gableRise - 200 : Infinity);
-    if (top - z > 80) segs.push([z, top - z]);
-    studs.push({ x: u, cuts: segs });
+    const rest = top - t * (gableRise > 0 ? 0 : straps) - z;
+    if (rest > 80) segs.push([z, rest]);
+    if (segs.length) studs.push({ x: u, cuts: segs });
   }
 
   const fs = fs0;
@@ -197,16 +234,43 @@ export default function WallElevation({
         const dimFs = Math.min(fs * 0.78, r.w / (dim.length * unit + 0.6));
         return (
           <g key={o.id} style={{ cursor: 'pointer' }} onClick={() => onSelect(isSel ? null : o.id)}>
+            {/* стекло внутри обвязки, а не от края до края: окно читается окном */}
+            <rect
+              x={r.x + FW}
+              y={height - r.z - r.h + FW}
+              width={Math.max(20, r.w - FW * 2)}
+              height={Math.max(20, r.h - FW * 2)}
+              fill={o.kind === 'window' ? 'url(#glassG)' : '#8a6a48'}
+              opacity={o.kind === 'window' ? 1 : 0.9}
+              stroke={isSel ? 'var(--accent)' : 'var(--border-strong)'}
+              strokeWidth={isSel ? 8 : 3}
+              rx={3}
+            />
+            {/* обвязка проёма: косяки, подоконник и верхняя планка */}
             <rect
               x={r.x}
               y={height - r.z - r.h}
               width={r.w}
               height={r.h}
-              fill="url(#glassG)"
-              stroke={isSel ? 'var(--accent)' : 'var(--border-strong)'}
-              strokeWidth={isSel ? 10 : 5}
-              rx={4}
+              fill="none"
+              stroke={isSel ? 'var(--accent)' : '#8a6d4b'}
+              strokeWidth={FW * 2}
             />
+            {/* импост: у широких окон створка делится — как в 3D */}
+            {o.kind === 'window' && r.w > 1100 && (
+              <line
+                x1={r.x + r.w / 2}
+                y1={height - r.z - r.h + FW}
+                x2={r.x + r.w / 2}
+                y2={height - r.z - FW}
+                stroke="#8a6d4b"
+                strokeWidth={FW * 1.4}
+              />
+            )}
+            {/* ручка двери — мелкая деталь, по которой дверь узнаётся сразу */}
+            {o.kind !== 'window' && (
+              <circle cx={r.x + r.w - FW * 1.6} cy={height - r.z - r.h / 2} r={FW * 0.5} fill="#d9bd92" />
+            )}
             <rect
               x={r.x}
               y={height - r.z - r.h - header}

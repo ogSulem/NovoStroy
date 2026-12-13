@@ -101,6 +101,8 @@ const MAT = {
     metalness: 0.5,
     side: THREE.DoubleSide,
   }),
+  // полотно двери и ворот: дерево темнее каркаса — дверь отличается от стены
+  leaf: new THREE.MeshStandardMaterial({ color: '#8a6a48', roughness: 0.72, metalness: 0.04 }),
   foundation: new THREE.MeshStandardMaterial({ color: '#a9a6ae', roughness: 0.95, metalness: 0.02 }),
   foundationDark: new THREE.MeshStandardMaterial({ color: '#4a4752', roughness: 0.95, metalness: 0.02 }),
 };
@@ -117,7 +119,7 @@ function InstancedMembers({ members, role }: { members: Member[]; role: MemberRo
   const groups = useMemo(() => {
     const pick = (m: Member): string => {
       if (role === 'foundation') return 'foundation';
-      if (role === 'glass') return 'glass';
+      if (role === 'glass') return m.kind === 'leaf' ? 'leaf' : 'glass';
       if (m.kind === 'frame') return 'deck';
       if (m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar') return 'roofFrame';
       return (m.wall as WallId) === 'B' || (m.wall as WallId) === 'D' ? 'lumberB' : 'lumberA';
@@ -569,7 +571,7 @@ function Scene({
   const isDark = theme === 'dark';
 
   const wallMembers = members.filter((m) => m.kind !== 'roof' && m.wall);
-  const glassMembers = members.filter((m) => m.kind === 'glass');
+  const glassMembers = members.filter((m) => m.kind === 'glass' || m.kind === 'leaf');
   // Детали разложены по узлам явной меткой: иначе лаги пола (kind 'joist')
   // попадали в «Крышу» и висели под скатом вместо потолочных балок.
   const roofMembers = members.filter((m) => m.layer === 'roof' || (!m.wall && !m.layer && m.kind !== 'pile' && m.kind !== 'foundation'));
@@ -664,12 +666,14 @@ function Scene({
           </group>
         )}
         {/* заполнение проёмов: в режиме «Крыша» стен нет, и стёкла висели бы в воздухе */}
-        {glassMembers.length > 0 && view !== 'roof' && (
+        {glassMembers.length > 0 && view !== 'roof' && view !== 'sheathing' && (
           <group>
             <InstancedMembers members={glassMembers} role="glass" />
           </group>
         )}
         {sheetPanels}
+        {/* «Обшивка» — только панели: кровля в этом режиме закрывала скатом
+            половину стены и мешала считать листы глазами (showRoof там уже false) */}
         {showRoof && (
           <group>
             {/* стропила, конёк и ригели — только в разрезах «Каркас» и «Крыша».
@@ -679,7 +683,11 @@ function Scene({
             {showFrame && <InstancedMembers members={roofFrame} role="wall" />}
             {/* в «Крыше» показываем саму стропильную систему без листа:
                 полупрозрачный скат закрывал стропила и читался как серая плита */}
-            {showRoofSkin && view !== 'roof' && <RoofSlab p={project} theme={theme} ghost={view !== 'house'} />}
+            {/* В «Обшивке» кровля не нужна: там читаются листы, а серый скат
+                закрывал половину стены и мешал считать панели глазами. */}
+            {showRoofSkin && view !== 'roof' && (
+              <RoofSlab p={project} theme={theme} ghost={view !== 'house'} />
+            )}
           </group>
         )}
 

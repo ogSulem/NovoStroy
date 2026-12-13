@@ -63,14 +63,26 @@ export const PRESETS = [
   { id: 'eco-50', name: 'Эконом 50×100', t: 50, w: 100, spacing: 600, note: 'Бытовка / гараж' },
 ];
 
-/** Базовые проёмы для сетки 10 × 7,5 м (16 / 12 секций по 625 мм). */
+/**
+ * Проёмы демо-дома. Специально разные: панорамное окно гостиной, входная дверь,
+ * окно спальни, узкое окно санузла, дверь на террасу. Одинаковые окна во всех
+ * стенах не показывали, что приложение умеет — и выглядели как заглушка.
+ * Сетка 10 × 7,5 м: 16 секций по 625 мм по длине, 12 по ширине.
+ */
 export const DEFAULT_OPENINGS: Opening[] = [
-  { id: 'o1', wall: 'A', kind: 'window', line: 3, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
-  { id: 'o2', wall: 'A', kind: 'door', line: 9, bays: 3, width: 900, bottom: 0, top: 2100, header: 0, supports: 1 },
-  { id: 'o3', wall: 'A', kind: 'window', line: 13, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
-  { id: 'o4', wall: 'B', kind: 'window', line: 4, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
-  { id: 'o5', wall: 'C', kind: 'window', line: 6, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
-  { id: 'o6', wall: 'D', kind: 'window', line: 4, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+  // стена A (фасад, 10000 мм, линия = 625 мм)
+  { id: 'o1', wall: 'A', kind: 'window', line: 1, bays: 4, width: 2400, bottom: 600, top: 2300, header: 0, supports: 2 },
+  { id: 'o2', wall: 'A', kind: 'door', line: 8, bays: 2, width: 1000, bottom: 0, top: 2100, header: 0, supports: 1 },
+  { id: 'o3', wall: 'A', kind: 'window', line: 12, bays: 2, width: 1400, bottom: 800, top: 2200, header: 0, supports: 1 },
+  // стена B (левый фронтон, 7500 мм)
+  { id: 'o4', wall: 'B', kind: 'window', line: 7, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+  { id: 'o5', wall: 'B', kind: 'window', line: 2, bays: 1, width: 700, bottom: 1500, top: 2100, header: 0, supports: 0 },
+  // стена C (задняя, 10000 мм)
+  { id: 'o6', wall: 'C', kind: 'window', line: 3, bays: 3, width: 1800, bottom: 700, top: 2200, header: 0, supports: 1 },
+  { id: 'o7', wall: 'C', kind: 'window', line: 12, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
+  // стена D (правый фронтон): дверь на террасу и окно кухни
+  { id: 'o8', wall: 'D', kind: 'door', line: 3, bays: 2, width: 900, bottom: 0, top: 2100, header: 0, supports: 1 },
+  { id: 'o9', wall: 'D', kind: 'window', line: 8, bays: 2, width: 1200, bottom: 900, top: 2200, header: 0, supports: 1 },
 ];
 
 export const DEFAULT_PROJECT: Project = {

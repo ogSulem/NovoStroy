@@ -820,7 +820,11 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   const sp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), stockLengths: [4000] });
   const sc = computeProject(sp);
   const frame = sc.frames.find((f) => f.id === 'A')!;
-  const studs = sc.members.filter((m) => m.kind === 'stud' && m.wall === 'A').map((m) => m.c[0] - frame.origin[0]);
+  // стык можно прибить к любой вертикальной детали: стойке каркаса, стойке
+  // проёма или углу — проверяем все, а не только «stud»
+  const studs = sc.members
+    .filter((m) => m.wall === 'A' && m.lumber && ['stud', 'king', 'cripple', 'corner'].includes(m.kind))
+    .map((m) => m.c[0] - frame.origin[0]);
   // сегменты обвязки стены A: именно они стыкуются по её длине
   const segs = (sc.cuts.find((g) => g.key === '60x160')?.spliced ?? []).filter((x) => /обвязка/.test(x.role));
   ok('сегменты обвязки посчитаны', segs.length > 0, String(segs.length));
