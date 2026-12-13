@@ -49,10 +49,10 @@ const SECTIONS = [
 ];
 
 /** поднимает сборку в jsdom и возвращает хелперы */
-async function boot({ width = 1440, webgl = false } = {}) {
+async function boot({ width = 1440, webgl = false, url = 'https://ogsulem.github.io/NovoStroy/' } = {}) {
   const mobile = width < 768;
   const html = readFileSync(join(DIST, 'index.html'), 'utf8').replace(/<script[^>]*src=[^>]*><\/script>/g, '');
-  const dom = new JSDOM(html, { url: 'https://ogsulem.github.io/NovoStroy/', pretendToBeVisual: true });
+  const dom = new JSDOM(html, { url, pretendToBeVisual: true });
   const w = dom.window;
   const define = (k, v) => {
     try {
@@ -290,6 +290,35 @@ section('разделы (десктоп 1440)');
     !/hidden/.test(w.document.body.style.overflow),
     `"${w.document.body.style.overflow}" · открыто: ${[...doc.querySelectorAll('[role="dialog"]')].map((d) => d.getAttribute('aria-label')).join(', ') || 'ничего'}`,
   );
+}
+
+// ───────────────────────────── ссылка на проект ─────────────────────────────
+section('ссылка на проект');
+{
+  // тот же код проекта, что даёт кнопка «Ссылка»: UTF-8 → Base64URL.
+  // Проект с эмодзи и кириллицей раньше открывался битым из-за escape().
+  const project = {
+    schema: 4,
+    name: 'Дом «Лисий» 🏠',
+    client: 'Петров П. П.',
+    address: 'Тверская обл.',
+    house: { lengthX: 8400, widthY: 6000, wallHeight: 2700, sectionsX: 14, sectionsY: 10 },
+    board: { thickness: 60, width: 160, spacing: 600, autoSpacing: true, corner: 'stack', topStrapping: 2 },
+    openings: [],
+    stockLengths: [4000, 6000],
+  };
+  const code = Buffer.from(JSON.stringify(project), 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  const app = await boot({ url: `https://ogsulem.github.io/NovoStroy/#p=${code}` });
+  await app.tick(400);
+  const text = app.doc.body.textContent || '';
+  check('проект открывается по ссылке', text.includes('Дом «Лисий» 🏠'), text.includes('Лисий') ? '' : 'название не найдено');
+  check('по ссылке сразу рабочий экран, а не стартовый', !text.includes('Открыть демо-проект'));
+  check('в проекте из ссылки есть расчёт', /₽/.test(text));
+  check('нет ошибок JS при открытии ссылки', app.errors.length === 0, app.errors.slice(0, 2).join(' | '));
 }
 
 // ───────────────────────────── телефон 390 ─────────────────────────────
