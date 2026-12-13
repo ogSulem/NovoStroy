@@ -103,8 +103,9 @@ export default function RoofPanel({ c }: { c: Computed }) {
           </div>
 
           <div className="rounded-xl border p-2.5 text-[11px] leading-snug" style={{ borderColor: 'var(--border)', background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
-            Висячие стропила: потолочные балки поперёк дома на каждой линии сетки и служат затяжками. На каждой линии
-            сетки — стропила с запилом на коньке и опиранием на верхнюю обвязку.
+            Стропила парами с запилом на коньковом прогоне и опиранием на верхнюю обвязку, потолочные балки на каждой
+            линии сетки работают затяжками, ригели стягивают пары в пролёте. Конёк режется по длине доски, стык — над
+            стойкой, стойка передаёт нагрузку на затяжку.
           </div>
         </div>
       </Card>
@@ -126,6 +127,27 @@ export default function RoofPanel({ c }: { c: Computed }) {
             <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Ригелей</span>
               <span className="tnum font-bold">{roofMembers.filter((m) => m.kind === 'collar').length} шт</span>
+            </li>
+            <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
+              <span style={{ color: 'var(--text-dim)' }}>Ветровых стропил</span>
+              <span className="tnum font-bold">{roofMembers.filter((m) => m.kind === 'barge').length} шт</span>
+            </li>
+            <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
+              {/* обрешётка — доска под покрытие: под гибкую черепицу её нет,
+                  там сплошной настил, поэтому строка не должна вводить в заблуждение */}
+              <span style={{ color: 'var(--text-dim)' }}>Досок обрешётки</span>
+              <span className="tnum font-bold">
+                {roofMembers.filter((m) => m.kind === 'batten').length} шт
+                {roofMembers.filter((m) => m.kind === 'batten').length === 0 && (
+                  <span className="ml-1 font-semibold" style={{ color: 'var(--text-mute)' }}>
+                    (сплошной настил)
+                  </span>
+                )}
+              </span>
+            </li>
+            <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
+              <span style={{ color: 'var(--text-dim)' }}>Стоек под прогон</span>
+              <span className="tnum font-bold">{roofMembers.filter((m) => m.kind === 'post').length} шт</span>
             </li>
             <li className="flex items-center justify-between gap-3 py-[7px] first:pt-0 last:pb-0">
               <span style={{ color: 'var(--text-dim)' }}>Объём пиломатериала крыши</span>

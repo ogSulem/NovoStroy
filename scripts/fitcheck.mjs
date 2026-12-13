@@ -67,7 +67,7 @@ for (const t of HOUSE_TEMPLATES) {
     for (const [x, y, z] of corners(m)) {
       if (Math.abs(x) > limX + 1) issues.push(m.kind + ': X ' + Math.round(x) + ' > ' + Math.round(limX));
       if (Math.abs(z) > limZ + 1) issues.push(m.kind + ': Z ' + Math.round(z) + ' > ' + Math.round(limZ));
-      if ((m.kind === 'rafter' || m.kind === 'barge') && y > plane(x, z) + 1) issues.push('rafter: Y ' + Math.round(y) + ' над плоскостью ' + Math.round(plane(x, z)));
+      if ((m.kind === 'rafter' || m.kind === 'barge' || m.kind === 'batten') && y > plane(x, z) + 1) issues.push(m.kind + ': Y ' + Math.round(y) + ' над плоскостью ' + Math.round(plane(x, z)));
       if (!m.wall && !roofPart && y > H + 1) issues.push(m.kind + ': Y ' + Math.round(y) + ' выше стены ' + H);
     }
   }
