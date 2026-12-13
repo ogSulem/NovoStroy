@@ -15,6 +15,7 @@ import {
   buildFraming,
   buildRoof,
   coatingLayout,
+  battenSpec,
   roofGeometry,
   sheathingPieces,
   wallFrames,
@@ -574,10 +575,14 @@ export function computeProject(input: Project): Computed {
     }
   }
   const { members } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
-  const roofMembers = buildRoof(p.house, p.roof, {
-    stock: Math.max(...p.stockLengths),
-    snap: p.board.spacing,
-  });
+  // шаг обрешётки диктует покрытие (см. battenSpec): под металл — 350 мм
+  // по модулю волны, под ондулин — 450 мм, под фальц — 500 мм под кляммеры
+  const roofMembers = buildRoof(
+    p.house,
+    p.roof,
+    { stock: Math.max(...p.stockLengths), snap: p.board.spacing },
+    p.roof.enabled ? battenSpec(p.coating.type) : null,
+  );
   // верх фундамента — низ перекрытия (обвязка + лаги + настил), а не «нулевая отметка»:
   // иначе сваи и лента прорастали сквозь лаги и торчали внутри дома
   const deckThkMm = p.floor.deck === 'none' ? 0 : p.floor.deck === 'board' ? 28 : p.floor.deck === 'osb22' ? 22 : 18;
@@ -1010,6 +1015,9 @@ export function computeProject(input: Project): Computed {
   let wLumber = 0;
   for (const m of allMembers) {
     if (!m.lumber) continue;
+    // обрешётка входит в вес кровельного пирога (loads.roofDeck) — иначе
+    // доска считалась бы дважды: и в весе пиломатериала, и в весе кровли
+    if (m.kind === 'batten') continue;
     wLumber += (m.lumber.length * m.lumber.section.thickness * m.lumber.section.width * DENSITY.lumber) / 1e9;
   }
   // кг: площадь (м²) × толщина (м) × плотность (кг/м³).
@@ -1406,6 +1414,8 @@ function roleLabel(kind: string, s: { thickness: number; width: number }) {
       return 'стропило';
     case 'barge':
       return 'ветровое стропило';
+    case 'batten':
+      return 'обрешётка';
     case 'joist':
       return 'балка / лага';
     case 'ridge':

@@ -1100,6 +1100,56 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 38. обрешётка: есть под металл/ондулин/фальц по шагу покрытия, нет под
+// гибкую черепицу (сплошной настил), сегменты не длиннее склада, стык на стропиле
+{
+  const expect: Record<string, number> = { metal: 350, ondulin: 450, seam: 500, shingle: 0 };
+  for (const [type, step] of Object.entries(expect)) {
+    const bp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), coating: { ...DEFAULT_PROJECT.coating, type: type as 'metal' } });
+    const bc = computeProject(bp);
+    const bt = bc.members.filter((m) => m.kind === 'batten');
+    ok(
+      `обрешётка под ${type}: ${step ? `шаг ${step} мм` : 'сплошной настил, доски нет'}`,
+      step === 0 ? bt.length === 0 : bt.length > 0 && bt.every((m) => Math.abs(m.c[1]) > 0),
+      `${bt.length} досок`,
+    );
+    if (step > 0) {
+      const stock = Math.max(...bp.stockLengths);
+      ok(
+        `обрешётка под ${type}: сегменты не длиннее доски ${stock} мм`,
+        bt.every((m) => m.lumber!.length <= stock + 1),
+        [...new Set(bt.map((m) => Math.round(m.lumber!.length)))].join(','),
+      );
+      // стык доски обрешётки должен быть на стропиле
+      const alongX = bp.roof.ridge === 'X';
+      const rafters = new Set(
+        bc.members.filter((m) => m.kind === 'rafter' || m.kind === 'barge').map((m) => Math.round(alongX ? m.c[0] : m.c[2])),
+      );
+      const ends = bt.map((m) => Math.round((alongX ? m.c[0] : m.c[2]) + (alongX ? m.s[0] : m.s[2]) / 2));
+      const inner = ends.filter((v) => Math.abs(v) < Math.abs(alongX ? bp.house.lengthX : bp.house.widthY) / 2 + 1);
+      ok(
+        `обрешётка под ${type}: стык лежит на стропиле`,
+        inner.every((v) => rafters.has(v)),
+        `${inner.length} стыков`,
+      );
+    }
+  }
+  // высота обрешётки не должна вылезать за плоскость ската (её не срезает кровля)
+  for (const t of HOUSE_TEMPLATES) {
+    const tp = normalizeProject(t.make());
+    const tc = computeProject(tp);
+    const slope = (tp.roof.slope * Math.PI) / 180;
+    const rg = tc.members.filter((m) => m.kind === 'ridge');
+    // верх конькового бруса — конёк скатов: обрешётка не должна выходить над ним
+    const ridgeTop = rg.length ? Math.max(...rg.map((m) => m.c[1] + m.s[1] / 2)) : Infinity;
+    ok(
+      `«${t.name}»: обрешётка не выше конька`,
+      tc.members.filter((m) => m.kind === 'batten').every((m) => m.c[1] + m.s[1] / 2 <= ridgeTop + 1),
+      `${Math.round((slope * 180) / Math.PI)}°`,
+    );
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);

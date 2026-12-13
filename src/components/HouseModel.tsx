@@ -128,6 +128,7 @@ function InstancedMembers({ members, role }: { members: Member[]; role: MemberRo
       if (
         m.kind === 'rafter' ||
         m.kind === 'barge' ||
+        m.kind === 'batten' ||
         m.kind === 'ridge' ||
         m.kind === 'joist' ||
         m.kind === 'collar' ||

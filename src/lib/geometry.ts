@@ -23,6 +23,23 @@ export interface WallFrame {
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /**
+ * Шаг и сечение обрешётки под покрытие. Гибкая черепица требует сплошного
+ * настила (лист, а не доска), поэтому для неё обрешётки нет.
+ */
+export function battenSpec(type: string): { spacing: number; thickness: number; width: number } | null {
+  switch (type) {
+    case 'metal':
+      return { spacing: 350, thickness: 25, width: 100 };
+    case 'ondulin':
+      return { spacing: 450, thickness: 25, width: 100 };
+    case 'seam':
+      return { spacing: 500, thickness: 25, width: 100 };
+    default:
+      return null;
+  }
+}
+
+/**
  * Стойка сетки стоит слишком близко к краю проёма: рядом с ней уже есть стойка
  * проёма и доборная стойка усиления. Доска в 150–200 мм от них — это «лишняя
  * доска» в раскрое и полоска-частокол в 3D, а несущей работы у неё нет.
@@ -392,6 +409,8 @@ export function buildRoof(
   roof: RoofConfig,
   /** длина доски и шаг стоек: по ним режется коньковый прогон, стык — на стойку */
   ridge: { stock?: number; snap?: number } = {},
+  /** обрешётка: шаг и сечение берутся из покрытия (металл 350, ондулин 450…) */
+  battens: { spacing: number; thickness: number; width: number } | null = null,
 ): Member[] {
   const out: Member[] = [];
   if (!roof.enabled) return out;
@@ -551,6 +570,64 @@ export function buildRoof(
             : { axis: [0, 0, 1], angle: -side * slope },
           lumber: { section: rafterSec, length: rafterLen },
         });
+      }
+    }
+  }
+
+  // Обрешётка: доска поперёк стропил. Без неё металлочерепицу не к чему крепить,
+  // а в смете и раскрое доски не было вовсе — покупали «на глаз» на объекте.
+  // Шаг задаёт покрытие: у металла 350 мм по модулю волны, у ондулина 450 мм,
+  // под фальц — 500 мм под кляммеры. Гибкая черепица требует сплошного настила:
+  // это лист, а не доска, и он учитывается весом кровельного пирога.
+  if (battens) {
+    const b = battens;
+    const slopeRun = run + eave;
+    const rows = Math.floor(slopeRun / b.spacing);
+    const rafterTop = (d: number) =>
+      topOfWall + rise - Math.tan(slope) * d + rafterSec.width / 2 / Math.cos(slope);
+    // доска 10,6 м не продаётся: обрешётку режем по складу, а стык ставим
+    // на стропило — линии стропил и есть сетка стыка
+    const btStock = Math.max(1000, ridge.stock ?? 6000);
+    const btParts = Math.max(1, Math.ceil(ridgeLen / btStock));
+    const btBounds: number[] = [-ridgeLen / 2];
+    for (let k = 1; k < btParts; k++) {
+      const ideal = -ridgeLen / 2 + (ridgeLen * k) / btParts;
+      let best = ideal;
+      let bestD = Infinity;
+      for (let i = 0; i <= positions; i++) {
+        const cand = lineAt(i);
+        if (cand <= btBounds[btBounds.length - 1] + 200 || cand >= ridgeLen / 2 - 200) continue;
+        const d = Math.abs(cand - ideal);
+        if (d < bestD) {
+          bestD = d;
+          best = cand;
+        }
+      }
+      btBounds.push(best);
+    }
+    btBounds.push(ridgeLen / 2);
+    // ряд у самого конька не ставим: он поднимался бы выше конькового бруса
+    // и протыкал коньковую планку. Этот участок закрывает сам конёк.
+    const ridgeTop = topOfWall + rise;
+    for (const side of [-1, 1]) {
+      for (let k = 1; k <= rows; k++) {
+        const d = k * b.spacing;
+        if (rafterTop(d) + b.thickness > ridgeTop - 5) continue;
+        for (let i = 0; i < btBounds.length - 1; i++) {
+          const a = Math.round(btBounds[i]);
+          const c = Math.round(btBounds[i + 1]);
+          const len = c - a;
+          out.push({
+            id: uid('bt'),
+            kind: 'batten',
+            // обрешётка лежит на стропилах: низ доски = верх стропила
+            c: alongX
+              ? [(a + c) / 2, rafterTop(d) + b.thickness / 2, side * d]
+              : [side * d, rafterTop(d) + b.thickness / 2, (a + c) / 2],
+            s: alongX ? [len, b.thickness, b.width] : [b.width, b.thickness, len],
+            lumber: { section: { thickness: b.thickness, width: b.width }, length: len },
+          });
+        }
       }
     }
   }
