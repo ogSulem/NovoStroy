@@ -836,12 +836,16 @@ export function computeProject(input: Project): Computed {
       materials.push({
         key: 'ridge',
         label: 'Конёк и планки',
-        size: 'конёк + торцевые + карнизные',
+        // Доборные элементы считаются по фактической длине, а не «плюс-минус»:
+        // конёк — длина конька, торцевые (ветровые) — по 4 ската фронтонов,
+        // карнизные — по 2 карниза во всю длину конька. Раньше карнизных планок
+        // не было вовсе, и на объекте докупали их «по факту».
+        size: `конёк ${Math.ceil(rg.ridgeLen / 1000)} + торцевые ${Math.ceil((rg.rafterLen * 4) / 1000)} + карнизные ${Math.ceil(rg.ridgeLen / 1000) * 2} м`,
         unit: 'м.п.',
-        qty: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4),
+        qty: Math.ceil(rg.ridgeLen / 1000) * 3 + Math.ceil((rg.rafterLen * 4) / 1000),
         pieces: 0,
         price: p.prices.ridgeM,
-        sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * p.prices.ridgeM,
+        sum: (Math.ceil(rg.ridgeLen / 1000) * 3 + Math.ceil((rg.rafterLen * 4) / 1000)) * p.prices.ridgeM,
         group: 'roof',
       });
     }
