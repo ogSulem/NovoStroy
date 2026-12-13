@@ -1176,6 +1176,32 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 40. уклон кровли проверяется по минимуму покрытия, а не «на глаз»:
+// ниже минимума производитель снимает гарантию, вода заходит под нахлёст
+{
+  const min: Record<string, number> = { metal: 14, seam: 7, shingle: 11, ondulin: 10, none: 0 };
+  for (const type of ['metal', 'seam', 'shingle', 'ondulin'] as const) {
+    const need = min[type];
+    const bad = structuredClone(DEFAULT_PROJECT);
+    bad.coating.type = type;
+    bad.roof.slope = need - 1;
+    const badIssues = audit(normalizeProject(bad), computeProject(normalizeProject(bad)));
+    const hit = badIssues.find((i) => i.title === 'Уклон меньше минимального для покрытия');
+    ok(`${type}: уклон ${need - 1}° ловится`, (hit?.level ?? '—') === 'error', hit ? 'error' : 'молчит');
+
+    const good = structuredClone(DEFAULT_PROJECT);
+    good.coating.type = type;
+    good.roof.slope = need;
+    const gp = normalizeProject(good);
+    const goodIssues = audit(gp, computeProject(gp));
+    ok(
+      `${type}: уклон ${need}° не ругается`,
+      !goodIssues.some((i) => i.title === 'Уклон меньше минимального для покрытия'),
+      `ошибок ${goodIssues.filter((i) => i.level === 'error').length}`,
+    );
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);

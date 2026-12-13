@@ -2,6 +2,7 @@ import type { Project } from './types';
 import { plural } from './plural';
 import type { Computed } from './calc';
 import { openingRect } from './geometry';
+import { COATING_LABEL } from './calc';
 
 export interface Issue {
   level: 'error' | 'warn' | 'info' | 'ok';
@@ -219,6 +220,24 @@ export function audit(p: Project, c: Computed): Issue[] {
   // roof checks
   if (p.roof.enabled) {
     const slope = p.roof.slope;
+    // минимальный уклон — свойство покрытия, а не вкуса: ниже него производитель
+    // снимает гарантию, и вода заходит под нахлёст
+    const minSlope: Record<Project['coating']['type'], number> = {
+      metal: 14,
+      seam: 7,
+      shingle: 11,
+      ondulin: 10,
+      none: 0,
+    };
+    const need = minSlope[p.coating.type];
+    if (need > 0 && slope < need) {
+      out.push({
+        level: 'error',
+        title: 'Уклон меньше минимального для покрытия',
+        detail: `${slope}° при минимуме ${need}° для покрытия «${COATING_LABEL[p.coating.type]}»: под нахлёст задувает и затекает, гарантия не действует.`,
+        fix: `Поднимите конёк до ${need}° или смените покрытие на фальц (от 7°) либо на сплошной настил с усиленной гидроизоляцией.`,
+      });
+    }
     if (slope < 18) {
       out.push({
         level: 'warn',
