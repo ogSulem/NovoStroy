@@ -1429,7 +1429,9 @@ function roleLabel(kind: string, s: { thickness: number; width: number }) {
     case 'collar':
       return 'ригель';
     case 'post':
-      return 'подкос прогона';
+      // это вертикальная стойка под коньковый прогон, а не раскос:
+      // «подкос» путал бригаду — ждали наклонную деталь
+      return 'стойка под конёк';
     case 'column':
       return 'стойка прогона';
     case 'window':
