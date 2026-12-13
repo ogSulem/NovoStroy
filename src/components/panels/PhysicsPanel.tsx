@@ -43,14 +43,14 @@ function Check({
   ok,
   value,
   norm,
-  ref: src,
+  normRef: src,
   children,
 }: {
   title: string;
   ok: boolean;
   value: string;
   norm: string;
-  ref: string;
+  normRef: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -210,14 +210,14 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
             ok={T.dewMargin >= 0.5}
             value={`${fmt(T.dewMargin, 1)} °С`}
             norm={`режим ${humidityLabel} · снаружи ${fmt(T.tOut, 0)} °С`}
-            ref="п. 5.1"
+            normRef="п. 5.1"
           />
           <Check
             title="Перепад на поверхности"
             ok={t.tIn - T.surfaceTemp <= 4}
             value={`${fmt(t.tIn - T.surfaceTemp, 1)} °С`}
             norm="не более 4 °С для стен жилых"
-            ref="табл. 5"
+            normRef="табл. 5"
           />
           <Check
             title="Паропроницание"
@@ -228,7 +228,7 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
                 ? `за сезон при потоке ${fmt(T.vaporFlux, 2)} мг/(м²·ч) — ${T.condensPlane.toLowerCase()}`
                 : 'конденсат в толще не образуется'
             }
-            ref="п. 5.7"
+            normRef="п. 5.7"
           />
         </div>
         <label className="mt-2.5 flex cursor-pointer items-center justify-between gap-2 rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>

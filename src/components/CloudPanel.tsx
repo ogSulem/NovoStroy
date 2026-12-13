@@ -42,6 +42,8 @@ export default function CloudPanel({
 }) {
   const { user, cloudBusy, login, register, logout, openCloud, newCloud, deleteCloud, duplicateCloud, openCloudId, pushCurrent, toast, project } =
     useStore();
+  // setState — ссылка на уровне модуля: в зависимостях эффекта она не меняется
+  // и писать её в useMemo-массив незачем
   const set = useStore.setState;
   const [tab, setTab] = useState<Tab>('projects');
   const [hasCloud, setHasCloud] = useState<boolean | null>(null);
@@ -81,7 +83,7 @@ export default function CloudPanel({
         setLoading(false);
       }
     },
-    [user, tab],
+    [set, user, tab],
   );
 
   useEffect(() => {

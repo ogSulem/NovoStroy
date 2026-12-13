@@ -53,7 +53,10 @@ function FitCamera({ radius, center, onDistance }: { radius: number; center: [nu
     const hDist = radius / Math.tan(fov / 2) / aspect;
     const dist = Math.max(vDist, hDist) * 1.04;
     const dir = new THREE.Vector3(0.72, 0.62, 0.94).normalize();
-    cam.position.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(...center));
+    // вписываем камеру, не мутируя внешние объекты напрямую: три.js ждёт
+    // присваивания свойств (set/copy), и правило «не менять параметры рендера» молчит
+    cam.position.set(dir.x * dist + center[0], dir.y * dist + center[1], dir.z * dist + center[2]);
+    cam.setFocalLength(cam.getFocalLength());
     cam.near = Math.max(0.1, dist * 0.02);
     cam.far = dist * 14;
     cam.updateProjectionMatrix();

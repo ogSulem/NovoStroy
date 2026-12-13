@@ -48,7 +48,7 @@ let cookie = '';
 const call = async (path, init = {}) => {
   const r = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...(init.headers ?? {}) },
+    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...(init.headers) },
   });
   const set = r.headers.get('set-cookie');
   if (set) cookie = set.split(';')[0];

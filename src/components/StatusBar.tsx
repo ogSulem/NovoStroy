@@ -8,9 +8,12 @@ import { fmt } from '../lib/cut';
 /** Нижняя строка: всегда видно, что считается и всё ли сохранено. */
 export default function StatusBar({ c, ms }: { c: Computed; ms: number }) {
   const { lastSavedAt, history, saved, user, openCloudId, cloudRev, cloudBusy } = useStore();
-  const [now, setNow] = useState(Date.now());
+  // Date.now() в начальном состоянии — нестабильное значение при повторном рендере:
+  // ставим часы в эффекте, чтобы рендер оставался чистым
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(t);
   }, []);

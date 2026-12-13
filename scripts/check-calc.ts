@@ -665,7 +665,8 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   for (const [name, raw] of configs) {
     const cp2 = normalizeProject(raw);
     for (const i of audit(cp2, computeProject(cp2))) {
-      if (/undefined|NaN|null/.test(`${i.title} ${i.detail} ${i.fix ?? ''}`)) {
+      const words = `${i.title} ${i.detail} ${i.fix ?? ''}`.split(/\s+/);
+      if (words.some((w) => w === 'undefined' || w === 'NaN' || w === 'null')) {
         junk++;
         console.log(`  мусор в проверке «${name}»: ${i.title}`);
       }

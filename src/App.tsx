@@ -208,10 +208,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setTab, undo, redo]);
 
-  const { c, ms, audit } = useMemo(() => {
-    const t0 = performance.now();
+  // время расчёта снимаем в эффекте: замер в useMemo делает рендер «нечистым»
+  // (значение меняется от прогона к прогону при одинаковом project)
+  const { c, audit } = useMemo(() => {
     const out = computeProject(project);
-    return { c: out, ms: Math.max(1, Math.round(performance.now() - t0)), audit: auditIssues(project, out) };
+    return { c: out, audit: auditIssues(project, out) };
+  }, [project]);
+  const [ms, setMs] = useState(1);
+  useEffect(() => {
+    const t0 = performance.now();
+    computeProject(project);
+    setMs(Math.max(1, Math.round(performance.now() - t0)));
   }, [project]);
 
   const auditErrors = audit.filter((a) => a.level === 'error').length;
