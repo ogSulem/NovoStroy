@@ -6,7 +6,7 @@ import { audit as auditIssues } from './lib/audit';
 import { fmt, money } from './lib/cut';
 import { Header } from './components/Header';
 import PanelHeader from './components/Tabs';
-import { findSection, findGroupOf } from './components/sections';
+import { ALL_SECTIONS, findSection, findGroupOf } from './components/sections';
 import Sidebar from './components/Sidebar';
 import Viewport from './components/Viewport';
 import HousePanel from './components/panels/HousePanel';
@@ -20,6 +20,7 @@ import FloorPanel from './components/panels/FloorPanel';
 import PhysicsPanel from './components/panels/PhysicsPanel';
 import TiersPanel from './components/panels/TiersPanel';
 import PlanPanel from './components/panels/PlanPanel';
+import PassportPanel from './components/panels/PassportPanel';
 import CommandPalette from './components/CommandPalette';
 import AuditPanel from './components/AuditPanel';
 import ProjectGallery from './components/ProjectGallery';
@@ -36,6 +37,7 @@ import type { Project } from './lib/types';
 import Welcome from './components/Welcome';
 
 import { cloud, cloudAvailable } from './lib/cloud';
+import { decodeProject, encodeProject } from './lib/link';
 
 async function loadFromShare(): Promise<Project | null> {
   const m = location.pathname.match(/\/share\/([\w-]+)$/);
@@ -49,14 +51,10 @@ async function loadFromShare(): Promise<Project | null> {
 }
 
 function loadFromHash(): Project | null {
-  const m = location.hash.match(/#p=(.+)$/);
+  const m = location.hash.match(/#p=([^&]+)$/);
   if (!m) return null;
-  try {
-    const json = decodeURIComponent(escape(atob(m[1])));
-    return (JSON.parse(json) as Project) ?? null;
-  } catch {
-    return null;
-  }
+  const data = decodeProject(m[1]);
+  return data && typeof data === 'object' ? (data as Project) : null;
 }
 
 export default function App() {
@@ -200,7 +198,9 @@ export default function App() {
         return;
       }
       if (typing || e.metaKey || e.ctrlKey) return;
-      const ids = ['plan', 'house', 'walls', 'sheathing', 'inner', 'floor', 'roof', 'materials', 'cuts', 'estimate', 'tiers', 'physics'] as const;
+      // цифры 1…9 — первые девять разделов; список берём из единственного
+      // источника навигации, чтобы новый раздел не выпал из горячих клавиш
+      const ids = ALL_SECTIONS.slice(0, 9).map((s) => s.id);
       const idx = Number(e.key);
       if (idx >= 1 && idx <= ids.length) setTab(ids[idx - 1]);
     };
@@ -254,6 +254,8 @@ export default function App() {
         return <TiersPanel c={c} />;
       case 'physics':
         return <PhysicsPanel c={c} />;
+      case 'passport':
+        return <PassportPanel c={c} />;
     }
   };
 
@@ -423,8 +425,7 @@ export default function App() {
                   run: async () => {
                     // весь проект целиком может не влезть в адресную строку —
                     // тогда честно предлагаем облачную ссылку вместо битой
-                    const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
-                    const url = `${location.origin}${location.pathname}#p=${data}`;
+                    const url = `${location.origin}${location.pathname}#p=${encodeProject(project)}`;
                     if (url.length > 60000) {
                       useStore.getState().toast('Проект слишком большой для ссылки — сохраните в облаке и отправьте /share/…', 'warn');
                       setExportOpen(false);

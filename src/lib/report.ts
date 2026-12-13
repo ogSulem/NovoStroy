@@ -4,6 +4,7 @@ import { fmt, money } from './cut';
 import { roofGeometry, autoHeader, openingRect } from './geometry';
 import { audit } from './audit';
 import { buildTiers } from './tiers';
+import { buildPassport } from './passport';
 
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string));
 
@@ -72,6 +73,22 @@ export function buildReportHtml(p: Project, c: Computed): string {
     .map(([name, v]) => `<tr><td>${name}</td><td class="r">${money(v)}</td></tr>`)
     .join('')}<tr><td><b>Себестоимость</b></td><td class="r"><b>${money(c.cost.subtotal)}</b></td></tr>
 <tr><td>Наценка ${p.prices.marginPct}%</td><td class="r">${money(c.cost.margin)}</td></tr></tbody></table>`;
+
+  // паспорт дома — первая страница для заказчика: что строим и из чего
+  const passport = buildPassport(p, c);
+  const passportBlock = `<table><tbody>${passport.groups
+    .map(
+      (g) =>
+        `<tr><td colspan="2" style="padding-top:10px"><b style="color:#6a1dda;text-transform:uppercase;letter-spacing:.06em;font-size:10px">${esc(g.title)}</b></td></tr>` +
+        g.rows
+          .map(
+            (r) =>
+              `<tr><td>${esc(r.label)}${r.note ? `<span class="dim">${esc(r.note)}</span>` : ''}</td><td class="r"><b>${esc(r.value)}</b></td></tr>`,
+          )
+          .join(''),
+    )
+    .join('')}</tbody></table>
+<p class="dim" style="color:#6a1dda"><b>${esc(passport.checks.headline)}</b></p>`;
 
   const B = p.branding;
   const issues = audit(p, c);
@@ -163,6 +180,9 @@ export function buildReportHtml(p: Project, c: Computed): string {
   <div class="big">${money(c.cost.total)}</div>
   <div class="sub">${money(c.cost.perM2)} за м² · ${fmt(c.totals.floorArea, 1)} м²</div>
 </div>
+
+<h2>Паспорт дома</h2>
+${passportBlock}
 
 <h2>Конструкция</h2>
 <div class="kpis">

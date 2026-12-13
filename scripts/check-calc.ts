@@ -85,6 +85,15 @@ ok('CSV содержит смету и раскрой', csv.split('\n').length >
 const html = buildReportHtml(p, c);
 ok('PDF-отчёт: валидный HTML с итогом', /<html/i.test(html) && html.includes('<script') && html.length > 8000, `${(html.length / 1024).toFixed(0)} КБ`);
 ok('в отчёте нет незакрытых плейсхолдеров', !/\$\{|\bundefined\b|\bNaN\b/.test(html));
+ok(
+  'PDF-отчёт начинается с паспорта дома',
+  html.indexOf('Паспорт дома') > 0 && html.indexOf('Паспорт дома') < html.indexOf('Спецификация материалов'),
+  'паспорт — до ведомости',
+);
+ok(
+  'паспорт в отчёте: 7 разделов и состав конструкции',
+  (html.match(/>(Объект|Каркас|Стена в разрезе|Кровля|Пол и фундамент|Расчёт и проверки|Стоимость)</gi) ?? []).length >= 7,
+);
 
 // 9. JSON round-trip
 const json = JSON.stringify(p);

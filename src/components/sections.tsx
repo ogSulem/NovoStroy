@@ -8,6 +8,7 @@ import {
   PanelsTopLeft,
   Scissors,
   Sparkles,
+  FileText,
   SquareStack,
   Thermometer,
   Warehouse,
@@ -77,7 +78,10 @@ export const SECTIONS: SectionGroup[] = [
   {
     id: 'engineering',
     label: 'Проверки',
-    items: [{ id: 'physics', label: 'Тепло и прочность', hint: 'Тепло, снег, ветер и прогибы', icon: <Activity size={16} /> }],
+    items: [
+      { id: 'physics', label: 'Тепло и прочность', hint: 'Тепло, снег, ветер и прогибы', icon: <Activity size={16} /> },
+      { id: 'passport', label: 'Паспорт дома', hint: 'Сводка для заказчика и прораба', icon: <FileText size={16} /> },
+    ],
   },
 ];
 

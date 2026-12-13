@@ -17,7 +17,8 @@ export type TabId =
   | 'cuts'
   | 'estimate'
   | 'tiers'
-  | 'physics';
+  | 'physics'
+  | 'passport';
 
 export interface SavedProject {
   id: string;

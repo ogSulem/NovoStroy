@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../store';
 import { money } from '../lib/cut';
+import { encodeProject } from '../lib/link';
 
 export function Header({
   computedTotal,
@@ -56,9 +57,8 @@ export function Header({
   }, [savedFlash]);
 
   const copyLink = async () => {
-    const data = btoa(unescape(encodeURIComponent(JSON.stringify(project))));
     // ссылка работает и из подпапки (GitHub Pages), и с корня домена
-    const url = `${location.origin}${location.pathname}#p=${data}`;
+    const url = `${location.origin}${location.pathname}#p=${encodeProject(project)}`;
     // прокси и мессенджеры режут длинные адреса: предупреждаем, а не отдаём битую ссылку
     if (url.length > 60000) {
       toast('Проект слишком большой для ссылки — сохраните его в облаке и отправьте /share/…', 'warn');
