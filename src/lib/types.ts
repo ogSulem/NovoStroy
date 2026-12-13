@@ -265,7 +265,8 @@ export interface Rect {
 
 export interface Board {
   index: number;
-  cuts: { len: number; role: string; id: string }[];
+  /** pieces — подробные метки деталей: см. Board.cuts для раскроя */
+  cuts: { len: number; role: string; id: string; piece?: PieceLabel }[];
   used: number;
   stock: number;
 }
@@ -284,6 +285,14 @@ export interface CutGroup {
   spliced?: { len: number; role: string; count: number; seg: number; parts: number }[];
   /** стоимость пиломатериала группы, ₽ */
   cost: number;
+}
+
+/** Деталь в раскрое: что это за доска и в какой узел дома она идёт. */
+export interface PieceLabel {
+  role: string;
+  stage: 'walls' | 'floor' | 'roof' | 'foundation';
+  /** обозначение стены A–D для деталей каркаса */
+  wall?: WallId;
 }
 
 export interface PackedPiece {

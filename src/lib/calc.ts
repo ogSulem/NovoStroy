@@ -542,6 +542,19 @@ export function computeProject(input: Project): Computed {
       len: Math.round(m.lumber.length),
       role: roleLabel(m.kind, m.lumber.section),
       section: m.lumber.section,
+      // узел дома и стена: без них на площадке не понять, куда идёт доска
+      label: {
+        role: roleLabel(m.kind, m.lumber.section),
+        stage:
+          m.layer === 'foundation' || m.kind === 'pile' || m.kind === 'foundation'
+            ? 'foundation'
+            : m.layer === 'roof'
+              ? 'roof'
+              : m.layer === 'floor'
+                ? 'floor'
+                : 'walls',
+        wall: m.wall,
+      },
     });
   }
   const stocks = p.stockLengths;
@@ -1152,7 +1165,9 @@ export function computeProject(input: Project): Computed {
       floorArea,
       rafterLen: rg.rafterLen,
       studs,
-      pieces: reqs.length,
+      // деталей в раскрое, а не заявок: длинномер режется на сегменты, и «281»
+      // рядом с «325 деталей на досках» читалось как ошибка счёта
+      pieces: cuts.reduce((s, g) => s + g.totalPieces, 0),
       cutLength: cuts.reduce((s, g) => s + g.totalLength, 0) / 1000,
       weight: weights.total,
       weightLumber: weights.lumber,

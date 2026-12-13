@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useModal } from '../lib/useModal';
 import {
   ArrowRight,
   CornerDownLeft,
@@ -94,13 +95,13 @@ export default function CommandPalette({
       } else if (e.key === 'Enter') {
         e.preventDefault();
         filtered[idx]?.run();
-      } else if (e.key === 'Escape') {
-        onClose();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, filtered, idx, onClose]);
+
+  useModal(open, onClose);
 
   if (!open) return null;
 

@@ -15,6 +15,7 @@ import SheathingPanel, { SheathingCard } from './components/panels/SheathingPane
 import RoofPanel from './components/panels/RoofPanel';
 import MaterialsPanel from './components/panels/MaterialsPanel';
 import CutsPanel from './components/panels/CutsPanel';
+import BuildPanel from './components/panels/BuildPanel';
 import EstimatePanel from './components/panels/EstimatePanel';
 import FloorPanel from './components/panels/FloorPanel';
 import PhysicsPanel from './components/panels/PhysicsPanel';
@@ -252,6 +253,8 @@ export default function App() {
         return <MaterialsPanel c={c} />;
       case 'cuts':
         return <CutsPanel c={c} />;
+      case 'build':
+        return <BuildPanel c={c} />;
       case 'estimate':
         return <EstimatePanel c={c} />;
       case 'tiers':

@@ -4,7 +4,7 @@
  * Гоняет реальный бандл из dist, кликает по интерфейсу и проверяет:
  *
  *  1. стартовый экран: h1, полоса возможностей, шаблоны с ценами;
- *  2. все 13 разделов: заголовок, содержимое, отсутствие NaN/undefined;
+ *  2. все 14 разделов: заголовок, содержимое, отсутствие NaN/undefined;
  *  3. сцена: контейнер, режимы (Дом/Каркас/Обшивка/Крыша), размеры, фолбэк без WebGL;
  *  4. один поиск: в шапке нет двух кнопок поиска и двух пунктов «Команды»;
  *  5. логотип на телефоне: плашка видна в разметке, ведёт на главный экран;
@@ -41,6 +41,7 @@ const SECTIONS = [
   'Утепление и отделка',
   'Ведомость материалов',
   'Раскрой',
+  'Лист сборки',
   'Стоимость',
   'Варианты комплектации',
   'Тепло и прочность',
@@ -165,7 +166,7 @@ section('стартовый экран');
   check('нет непродуктовых строк', !/офлайн|установка на телефон|PRO\b/i.test(text()));
 }
 
-// ───────────────────────────── рабочий экран: 13 разделов ─────────────────────────────
+// ───────────────────────────── рабочий экран: 14 разделов ─────────────────────────────
 section('разделы (десктоп 1440)');
 {
   const app = await boot();
@@ -174,7 +175,7 @@ section('разделы (десктоп 1440)');
   await tick(260);
 
   const navCount = [...doc.querySelectorAll('aside nav button')].length;
-  check('пунктов меню 13', navCount === 13, `${navCount}`);
+  check('пунктов меню 14', navCount === 14, `${navCount}`);
 
   let bad = 0;
   for (const label of SECTIONS) {
@@ -195,7 +196,7 @@ section('разделы (десктоп 1440)');
       bad++;
     }
   }
-  check('все 13 разделов отрисованы без NaN/undefined', bad === 0, bad ? `проблем: ${bad}` : '');
+  check('все 14 разделов отрисованы без NaN/undefined', bad === 0, bad ? `проблем: ${bad}` : '');
 
   // сцена
   const stage = doc.querySelector('.app-stage');
@@ -218,6 +219,14 @@ section('разделы (десктоп 1440)');
   );
   check('все четыре режима сцены доступны', modeButtons.length === 4, `${modeButtons.length}`);
 
+  // подсказки открываются сами через 1,6 с — закрываем, чтобы не мешали
+  // (именно они держат прокрутку заблокированной, когда открыто второе окно)
+  const hintClose = [...doc.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Закрыть подсказки');
+  if (hintClose) {
+    click(hintClose);
+    await tick(120);
+  }
+
   // доступность диалогов: Esc закрывает, фон не прокручивается, aria-modal на месте
   click([...doc.querySelectorAll('header button')].find((b) => b.getAttribute('aria-label') === 'Экспорт проекта'));
   await tick(120);
@@ -226,7 +235,6 @@ section('разделы (десктоп 1440)');
   w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await tick(120);
   check('Esc закрывает окно экспорта', !doc.querySelector('[role="dialog"][aria-label="Экспорт проекта"]'));
-  check('после закрытия прокрутка возвращается', w.document.body.style.overflow !== 'hidden', `"${w.document.body.style.overflow}"`);
 
   // паспорт дома: сводка для заказчика — цены, состав и итог проверок
   click(navItem('Паспорт дома'));
@@ -253,6 +261,21 @@ section('разделы (десктоп 1440)');
   check('в мобильном меню нет дублей', dupes.length === 0, dupes.join(', '));
 
   check('нет ошибок JS', errors.length === 0, errors.slice(0, 2).join(' | '));
+
+  // прокрутка: закрываем все оставшиеся окна и проверяем, что страница снова едет.
+  // Это регрессия: счётчик блокировок должен дойти до нуля, а не залипнуть
+  for (const label of ['Закрыть подсказки', 'Закрыть', 'Скрыть уведомление']) {
+    const btn = [...doc.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label);
+    if (btn) {
+      click(btn);
+      await tick(120);
+    }
+  }
+  check(
+    'после закрытия окон прокрутка свободна',
+    !/hidden/.test(w.document.body.style.overflow),
+    `"${w.document.body.style.overflow}" · открыто: ${[...doc.querySelectorAll('[role="dialog"]')].map((d) => d.getAttribute('aria-label')).join(', ') || 'ничего'}`,
+  );
 }
 
 // ───────────────────────────── телефон 390 ─────────────────────────────

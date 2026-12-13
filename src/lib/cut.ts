@@ -3,6 +3,7 @@ import type {
   CutGroup,
   Pack2DResult,
   PackedPiece,
+  PieceLabel,
   Section,
   SheetLayout,
 } from './types';
@@ -12,6 +13,8 @@ export interface PieceReq {
   len: number;
   role: string;
   section: Section;
+  /** узел дома: по нему раскрой группируется в порядке сборки */
+  label?: PieceLabel;
 }
 
 /**
@@ -53,12 +56,12 @@ export function pack1D(
     }
     if (best) {
       best.used += p.len + (best.cuts.length ? kerf : 0);
-      best.cuts.push({ len: p.len, role: p.role, id: p.id });
+      best.cuts.push({ len: p.len, role: p.role, id: p.id, piece: p.label });
       if (stock - best.used < 120) open.splice(open.indexOf(best), 1);
     } else {
       const b: Board = {
         index: boards.length + 1,
-        cuts: [{ len: p.len, role: p.role, id: p.id }],
+        cuts: [{ len: p.len, role: p.role, id: p.id, piece: p.label }],
         used: p.len,
         stock,
       };
@@ -120,7 +123,7 @@ function packMulti(
     }
     if (best) {
       best.used += p.len + (best.cuts.length ? kerf : 0);
-      best.cuts.push({ len: p.len, role: p.role, id: p.id });
+      best.cuts.push({ len: p.len, role: p.role, id: p.id, piece: p.label });
       continue;
     }
     // 2) otherwise open the smallest stock that fits, preferring better price/length value
@@ -137,7 +140,7 @@ function packMulti(
     }
     boards.push({
       index: ++index,
-      cuts: [{ len: p.len, role: p.role, id: p.id }],
+      cuts: [{ len: p.len, role: p.role, id: p.id, piece: p.label }],
       used: p.len,
       stock: chosen,
     });

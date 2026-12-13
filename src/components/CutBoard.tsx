@@ -3,6 +3,13 @@ import type { Board } from '../lib/types';
 
 // Роли деталей: спокойная гамма одного тона, различимая и в светлой теме.
 // Ярлык роли читается прямо на плате — не нужно помнить легенду.
+const STAGE: Record<'walls' | 'floor' | 'roof' | 'foundation', string> = {
+  walls: 'каркас',
+  floor: 'перекрытие',
+  roof: 'кровля',
+  foundation: 'фундамент',
+};
+
 const ROLE_COLORS: Record<string, string> = {
   стойка: '#b39cff',
   'стойка проёма': '#c9b8ff',
@@ -120,6 +127,10 @@ export default function CutBoard({ board, max }: { board: Board; max?: number })
               />
               <span className="min-w-0 flex-1 truncate" style={{ color: 'var(--text-dim)' }}>
                 {SHORT[c.role] ?? c.role}
+                {c.piece?.wall && <span style={{ color: 'var(--text-mute)' }}> · стена {c.piece.wall}</span>}
+                {!c.piece?.wall && c.piece?.stage && (
+                  <span style={{ color: 'var(--text-mute)' }}> · {STAGE[c.piece.stage]}</span>
+                )}
               </span>
               <span className="tnum font-semibold">{Math.round(c.len)} мм</span>
             </div>

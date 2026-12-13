@@ -9,6 +9,7 @@ import {
   Scissors,
   Sparkles,
   FileText,
+  Hammer,
   SquareStack,
   Thermometer,
   Warehouse,
@@ -65,6 +66,7 @@ export const SECTIONS: SectionGroup[] = [
     items: [
       { id: 'materials', label: 'Ведомость материалов', hint: 'Сколько досок и листов купить', icon: <Boxes size={16} /> },
       { id: 'cuts', label: 'Раскрой', hint: 'Карта распила и отход', icon: <Scissors size={16} /> },
+      { id: 'build', label: 'Лист сборки', hint: 'Порядок монтажа и детали по шагам', icon: <Hammer size={16} /> },
     ],
   },
   {

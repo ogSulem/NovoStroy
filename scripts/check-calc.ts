@@ -4,6 +4,7 @@ import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } fro
 import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
+import { buildSheet, buildSheetText } from '../src/lib/build';
 import type { Project } from '../src/lib/types';
 
 /**
@@ -543,6 +544,30 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
       return !audit(tp, computeProject(tp)).some((i) => i.title.startsWith('Проёмы занимают'));
     }),
   );
+}
+
+// 22г. лист сборки: детали по шагам складываются в общий раскрой, ничего не теряется
+{
+  for (const [name, raw] of [['демо', DEFAULT_PROJECT], ...HOUSE_TEMPLATES.map((t) => [t.name, t.make()] as const)] as const) {
+    const bp = normalizeProject(structuredClone(raw));
+    const bc = computeProject(bp);
+    const sheet = buildSheet(bp, bc);
+    const total = sheet.reduce((sum, g) => sum + g.pieces, 0);
+    // суммы должны совпасть: лист сборки собирается из того же раскроя
+    const lumberOnly = bc.totals.pieces;
+    ok(
+      `«${name}»: лист сборки покрывает все ${lumberOnly} деталей`,
+      Math.abs(total - (lumberOnly + bc.foundationInfo.piles)) === 0,
+      `${total} против ${lumberOnly} + ${bc.foundationInfo.piles} свай`,
+    );
+    ok(
+      `«${name}»: в листе сборки есть шаги`,
+      sheet.length >= 2 && sheet.every((g) => g.rows.length > 0),
+      sheet.map((g) => g.key).join('/'),
+    );
+  }
+  const text = buildSheetText(normalizeProject(DEFAULT_PROJECT), computeProject(normalizeProject(DEFAULT_PROJECT)));
+  ok('лист сборки текстом: без NaN и с порядком шагов', !/NaN|undefined/.test(text) && /1\. /.test(text) && /2\. /.test(text));
 }
 
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой

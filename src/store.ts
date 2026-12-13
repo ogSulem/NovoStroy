@@ -15,6 +15,7 @@ export type TabId =
   | 'roof'
   | 'materials'
   | 'cuts'
+  | 'build'
   | 'estimate'
   | 'tiers'
   | 'physics'
