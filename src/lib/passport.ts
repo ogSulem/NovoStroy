@@ -235,8 +235,8 @@ export function buildPassport(p: Project, c: Computed): Passport {
       title: 'Стоимость',
       rows: [
         { label: 'Материалы и работы', value: money(c.cost.subtotal) },
-        { label: `Наценка`, value: `${money(c.cost.margin)}`, note: `${p.prices.marginPct} %` },
-        { label: 'Итого', value: money(c.cost.total) },
+        { label: 'Наценка', value: money(c.cost.margin), note: `${p.prices.marginPct} % от себестоимости` },
+        { label: 'Итого', value: money(c.cost.total), note: `наценка ${p.prices.marginPct} % = ${money(c.cost.margin)}` },
         { label: 'Стоимость м²', value: money(c.cost.perM2), note: 'по площади пола' },
         ...(p.prices.budget > 0
           ? [
