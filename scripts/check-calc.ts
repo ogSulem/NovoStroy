@@ -1150,6 +1150,32 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 39. лист сборки: на шаге «Фундамент» всегда есть что делать — сваи, лента
+// или плита, — а не пустой раздел с нулём деталей
+{
+  for (const type of ['piles', 'screw', 'usp', 'strip'] as const) {
+    const bp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), foundation: { ...DEFAULT_PROJECT.foundation, type } });
+    const bc = computeProject(bp);
+    const first = buildSheet(bp, bc)[0];
+    const roles = first.rows.map((r) => r.role);
+    const okRole =
+      type === 'strip'
+        ? roles.some((r) => r.startsWith('лента'))
+        : type === 'usp'
+          ? roles.some((r) => r.includes('УШП'))
+          : roles.some((r) => r.startsWith('свая'));
+    ok(
+      `лист сборки «${type}»: шаг фундамента не пустой`,
+      first.pieces > 0 && okRole,
+      roles.join(', ') || 'пусто',
+    );
+    // у каждого шага есть памятка для каждой роли — иначе на площадке гадают
+    const sheet = buildSheet(bp, bc);
+    const noTip = sheet.flatMap((g) => g.rows.filter((r) => !roleTip(r.role)).map((r) => r.role));
+    ok(`лист сборки «${type}»: памятка есть у каждой роли`, noTip.length === 0, noTip.join(', ') || 'все');
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);

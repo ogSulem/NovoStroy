@@ -52,6 +52,10 @@ export const ROLE_TIPS: Record<string, string> = {
   'полотно двери': 'Дверное полотно вешается после обшивки: зазор 3 мм по периметру, крепление в стойку проёма, не в обшивку.',
   'блок': 'Короткий заполняющий отрезок между стойками или лагами. Режется из остатков — не тяните новую доску.',
   'прогон': 'Несущий прогон по центру или под стык лаг. Опирание на стойки/сваю, стык — строго над опорой.',
+  'свая под плиту УШП':
+    'Сваи под утеплённую шведскую плиту: отметки по лазеру, плита заливается после нивелировки оголовков.',
+  'лента: бетон':
+    'Бетон и арматура ленты: подошва ниже глубины промерзания, опалубка по осям, арматура в два пояса.',
   'свая винтовая': 'Заглубление ниже промерзания, отметки по лазеру, отклонение по вертикали не больше 2°. Оголовки после нивелировки.',
   'свая забивная': 'Заглубление ниже промерзания, отметки по лазеру, отклонение по вертикали не больше 2°. Оголовки после нивелировки.',
 };
@@ -113,15 +117,33 @@ export function buildSheet(p: Project, c: Computed): BuildGroup[] {
   }
 
   // фундамент считаем даже без пиломатериала: сваи и бетон — тоже позиции
-  // шага, и «0 деталей» на первом шаге выглядело бы ошибкой
-  if (c.foundationInfo.piles > 0) {
+  // шага, и «0 деталей» на первом шаге выглядело бы ошибкой.
+  // Свайный и столбчатый фундамент — это сваи; у ленты и УШП свай нет, там
+  // в лист идут бетон и арматура, и раньше шаг 1 оставался пустым.
+  {
     const map = acc.get('foundation') ?? new Map();
-    const role = p.foundation.type === 'screw' ? 'свая винтовая' : 'свая забивная';
-    const row = map.get(role) ?? { count: 0, totalLength: 0, sections: new Set<string>(), volume: 0 };
-    row.count = c.foundationInfo.piles;
-    row.sections.add(`${p.foundation.pileSpacing} мм шаг`);
-    map.set(role, row);
-    acc.set('foundation', map);
+    const addRow = (role: string, count: number, section: string) => {
+      if (count <= 0) return;
+      const row = map.get(role) ?? { count: 0, totalLength: 0, sections: new Set<string>(), volume: 0 };
+      row.count = count;
+      row.sections.add(section);
+      map.set(role, row);
+    };
+    if (c.foundationInfo.piles > 0) {
+      const role =
+        p.foundation.type === 'screw'
+          ? 'свая винтовая'
+          : p.foundation.type === 'usp'
+            ? 'свая под плиту УШП'
+            : 'свая забивная';
+      addRow(role, c.foundationInfo.piles, `${p.foundation.pileSpacing} мм шаг`);
+    } else if (p.foundation.type === 'strip') {
+      addRow('лента: бетон', 1, `${c.foundationInfo.volumeConcrete.toFixed(2)} м³ · ${(c.foundationInfo.length / 1000).toFixed(1)} м`);
+    } else if (p.foundation.type === 'usp') {
+      // УШП — плита по всей площади: бетон и утеплитель под стяжку
+      addRow('плита УШП: бетон', 1, `${((p.house.lengthX * p.house.widthY) / 1e6 * 0.12).toFixed(2)} м³ на 120 мм`);
+    }
+    if (map.size) acc.set('foundation', map);
   }
 
   return [...acc.entries()]
