@@ -3,7 +3,7 @@ import { Card, Select, Stat, NumField } from '../ui';
 import { useStore } from '../../store';
 import type { Computed } from '../../lib/calc';
 import { REGIONS } from '../../lib/calc';
-import { fmt } from '../../lib/cut';
+import { fmt, money } from '../../lib/cut';
 
 /** Полоска «факт против нормы»: полный масштаб — 140 % от нормы. */
 function Ratio({ value, limit }: { value: number; limit: number }) {
@@ -184,6 +184,28 @@ export default function PhysicsPanel({ c }: { c: Computed }) {
           <Stat label="Снеговой район города" value={String(regionSnow ?? '—')} tone="muted" />
           <Stat label="Однородность" value={fmt(T.homogeneity, 2)} tone="muted" />
         </div>
+        {/* Заказчик спрашивает «а сколько топить?» сразу после цены дома.
+            Считаем по ГСОП региона, с инфильтрацией — без неё цифра занижена вдвое. */}
+        {T.heatYear > 0 && (
+          <div className="mt-2 rounded-[10px] border p-2" style={{ borderColor: 'var(--border)' }}>
+            <div className="text-[11.5px] font-bold">Отопление в год</div>
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              <Stat label="Расход" value={fmt(T.heatYear / 1000, 1)} unit="тыс. кВт·ч" tone="accent" />
+              <Stat label="На м²" value={String(T.heatPerM2)} unit="кВт·ч" tone="muted" />
+              <Stat label="Котёл" value={fmt(T.heatPower, 1)} unit="кВт" tone="muted" />
+            </div>
+            <p className="mt-1.5 text-[10.5px] leading-snug" style={{ color: 'var(--text-mute)' }}>
+              {project.prices.energyKwh > 0 && (
+                <>
+                  При {fmt(project.prices.energyKwh, 2)} ₽/кВт·ч это {money(T.heatYear * project.prices.energyKwh)} за сезон.
+                </>
+              )}{' '}
+              Расчёт по ГСОП {fmt(T.gsop, 0)} °С·сут с инфильтрацией 3 м³/ч на м² пола (СП 54.13330). Без учёта горячей воды и
+              бытовых теплопоступлений — запас в пользу заказчика.
+            </p>
+          </div>
+        )}
+
         {!project.insulation.enabled ? (
           <p className="mt-2 rounded-lg p-2 text-[11px] leading-snug" style={{ background: 'var(--accent-soft)', color: 'var(--text-dim)' }}>
             Утеплитель выключен — здание считается неотапливаемым, требования к теплозащите не применяются. Включите

@@ -5,6 +5,7 @@ import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
 import { buildProposalHtml } from '../src/lib/proposal';
+import { buildPassport } from '../src/lib/passport';
 import { buildSheet, buildSheetText, leftoverText, roleTip } from '../src/lib/build';
 import { fitBudget } from '../src/lib/budget';
 import { costScope, costScopeText } from '../src/lib/scope';
@@ -673,6 +674,27 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
     );
     ok(`КП «${t.name}»: без пустых плейсхолдеров`, !/undefined|NaN|\[object Object\]/.test(kp));
   }
+}
+
+// 22к. отопление: расход растёт с ГСОП, утеплитель его снижает, гараж без утепления — ноль
+{
+  const spb = normalizeProject(structuredClone(DEFAULT_PROJECT));
+  const cs = computeProject(spb);
+  const ykt = structuredClone(spb);
+  ykt.thermal.region = 'Якутск';
+  const cy = computeProject(normalizeProject(ykt));
+  ok('отопление: расход и мощность посчитаны', cs.thermal.heatYear > 5000 && cs.thermal.heatPower > 1, `${cs.thermal.heatYear} кВт·ч, ${cs.thermal.heatPower} кВт`);
+  ok('отопление: в Якутске расход выше, чем в Петербурге', cy.thermal.heatYear > cs.thermal.heatYear, `${cy.thermal.heatYear} > ${cs.thermal.heatYear}`);
+  ok('отопление: удельный расход в разумных пределах (50…400 кВт·ч/м²)', cs.thermal.heatPerM2 > 50 && cs.thermal.heatPerM2 < 400, `${cs.thermal.heatPerM2}`);
+  const warm = structuredClone(spb);
+  warm.insulation.thickness = 300;
+  warm.board.width = 300;
+  const cw = computeProject(normalizeProject(warm));
+  ok('отопление: толще утеплитель — меньше расход', cw.thermal.heatYear < cs.thermal.heatYear, `${cw.thermal.heatYear} < ${cs.thermal.heatYear}`);
+  const cold = structuredClone(spb);
+  cold.insulation.enabled = false;
+  ok('отопление: без утеплителя расход не выдумывается', computeProject(normalizeProject(cold)).thermal.heatYear === 0);
+  ok('отопление: попадает в паспорт и КП', buildPassport(spb, cs).groups.some((g) => g.rows.some((r) => r.label === 'Отопление')) && buildProposalHtml(spb, cs).includes('отопление'));
 }
 
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой

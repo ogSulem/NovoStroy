@@ -53,7 +53,9 @@ export function buildProposalHtml(p: Project, c: Computed): string {
   <h1>${esc(p.name)}</h1>
   <div class="sub">${p.house.lengthX} × ${p.house.widthY} мм · ${fmt(c.totals.floorArea, 1)} м² · каркас ${p.board.thickness}×${p.board.width} мм</div>
   <div class="big">${money(c.cost.total)}</div>
-  <div class="perM2">${money(c.cost.perM2)} за м² · срок сборки каркаса ${c.totals.lumber > 0 ? 'от 3 недель' : '—'}</div>
+  <div class="perM2">${money(c.cost.perM2)} за м²${
+    c.thermal.heatYear > 0 ? ` · отопление ${fmt(c.thermal.heatPerM2, 0)} кВт·ч/м² в год, котёл ${fmt(c.thermal.heatPower, 1)} кВт` : ''
+  }</div>
 </div>
 
 <h2>Что входит в стоимость</h2>

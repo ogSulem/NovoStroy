@@ -140,6 +140,8 @@ export const DEFAULT_PROJECT: Project = {
     foundationM: 0,
     ridgeM: 420,
     underlayM2: 120,
+    // тариф на электроэнергию (или приведённая цена газа/дров в ₽/кВт·ч)
+    energyKwh: 6.5,
   },
   floor: {
     enabled: true,
@@ -215,6 +217,15 @@ export interface Computed {
     vaporOk: boolean;
     /** доля остекления фасада */
     glazingShare: number;
+    /**
+     * Годовой расход тепла, кВт·ч, по ГСОП: (Q_стен + Q_кровли + Q_пола + Q_окон + Q_инфильтрации) × ГСОП,
+     * то есть полные теплопотери при полной разнице температур за весь отопительный период.
+     */
+    heatYear: number;
+    /** мощность на отопление при расчётной уличной температуре, кВт — на неё подбирают котёл */
+    heatPower: number;
+    /** удельный расход на м², кВт·ч/(м²·год) — по нему сравнивают дома */
+    heatPerM2: number;
     req: { wall: number; roof: number; floor: number; window: number };
     layers: { name: string; r: number; mu: number }[];
   };
@@ -457,6 +468,7 @@ export function normalizeProject(input: Project): Project {
   pr.delivery = price(pr.delivery, base.prices.delivery, 10_000_000);
   pr.budget = price(pr.budget, base.prices.budget, 1_000_000_000);
   pr.marginPct = num(pr.marginPct, base.prices.marginPct, -50, 200);
+  pr.energyKwh = num(pr.energyKwh, base.prices.energyKwh, 0, 5000);
 
   p.coating.priceM2 = price(p.coating.priceM2, base.coating.priceM2, 100_000);
   // лист должен накрывать скат хотя бы одним пролётом: при листе 300×300
@@ -1111,6 +1123,39 @@ export function computeProject(input: Project): Computed {
     applicable: p.foundation.type === 'piles' || p.foundation.type === 'screw',
   });
 
+  /**
+   * Годовой расход тепла и мощность отопления.
+   *
+   * Q = Σ(A·U) + вентиляция. Q_год = Q_уд × ГСОП × 24 / 1000. Инфильтрация берётся
+   * по санитарной норме 3 м³/ч на м² пола (СП 54.13330) с теплоёмкостью воздуха
+   * 0,334 Вт·ч/(м³·К) — это как раз тот воздух, который никто не считает, а он
+   * даёт до трети теплопотерь каркасника.
+   */
+  const heat = (() => {
+    const wallArea = wa.net / 1e6;
+    const roofArea = p.roof.enabled ? rg.area / 1e6 : 0;
+    const floorA = p.floor.enabled ? floorArea : 0;
+    const windowArea = (wa.openings / 1e6) * (p.insulation.enabled ? 1 : 0);
+    const uWall = 1 / Math.max(0.01, wallT.rWallAvg);
+    const uRoof = 1 / Math.max(0.01, roofT.r);
+    const uFloor = 1 / Math.max(0.01, floorT.r);
+    const uWindow = 1 / Math.max(0.01, wallT.rWindow);
+    const transmission = wallArea * uWall + roofArea * uRoof + floorA * uFloor + windowArea * uWindow;
+    // 3 м³/ч·м² при теплоёмкости 0,334 Вт·ч/(м³·К) ≈ 1,0 Вт/(м²·К)
+    const ventilation = p.insulation.enabled ? floorA * 1.0 : 0;
+    const specific = transmission + ventilation; // Вт/К
+    // неотапливаемое строение (гараж без утепления) не расходует тепло на отопление,
+    // и «997 кВт·ч/м²» было бы выдумкой, а не расчётом
+    if (!p.insulation.enabled) return { heatYear: 0, heatPower: 0, heatPerM2: 0 };
+    const heatYear = Math.round((specific * thermal.gsop * 24) / 1000);
+    const heatPower = Math.round((specific * Math.max(1, p.thermal.tIn - thermal.tOut)) / 100) / 10;
+    return {
+      heatYear,
+      heatPower,
+      heatPerM2: floorA > 0 ? Math.round(heatYear / floorA) : 0,
+    };
+  })();
+
   const loads = {
     snowGround,
     snowRoof,
@@ -1197,6 +1242,7 @@ export function computeProject(input: Project): Computed {
       glazingShare: thermal.glazingShare,
       req: thermal.req,
       layers: thermal.layers,
+      ...heat,
     },
     loads: {
       roofWeight: loads.roofWeight,

@@ -283,6 +283,7 @@ export default function EstimatePanel({ c }: { c: Computed }) {
           <NumField label="Доска пола, ₽/м²" value={p.deckBoardM} min={0} max={20000} step={50} onNum={(v) => set({ deckBoardM: v })} />
           <NumField label="Бетон ленты, ₽/м³" value={p.concreteM3} min={0} max={200000} step={250} onNum={(v) => set({ concreteM3: v })} />
           <NumField label="Доставка, ₽" value={p.delivery} min={0} max={2000000} step={1000} onNum={(v) => set({ delivery: v })} />
+          <NumField label="Энергия, ₽/кВт·ч" value={p.energyKwh} min={0} max={100} step={0.5} onNum={(v) => set({ energyKwh: v })} />
         </div>
         <div className="mt-3">
           <Slider label="Наценка" value={p.marginPct} min={0} max={50} onChange={(v) => set({ marginPct: v })} format={(v) => `${v}%`} />

@@ -133,6 +133,7 @@ ${scope.excluded.map((x) => `<tr><td><b>${esc(x.label)}</b><span class="dim">${e
       <div class="kpi"><span>Точка росы / поверхность</span><b>${fmt(c.thermal.dewPoint, 1)} / ${fmt(c.thermal.surfaceTemp, 1)} °С</b></div>
       <div class="kpi"><span>Паропроницание</span><b>${c.thermal.condensPlane ? `${Math.round(c.thermal.condensateYear)} г/м² за сезон` : 'нет плоскости'}</b></div>
       <div class="kpi"><span>Вес</span><b>${fmt(c.totals.weight / 1000, 2)} т</b></div>
+      ${c.thermal.heatYear > 0 ? `<div class="kpi"><span>Отопление, кВт·ч/год</span><b>${fmt(c.thermal.heatYear, 0)}</b></div>` : ''}
     </div>
     <p class="dim" style="margin-top:6px">
       Снег на кровле ${fmt(c.loads.snow, 0)} кг/м² (на земле ${fmt(c.loads.snowGround, 0)}) ·

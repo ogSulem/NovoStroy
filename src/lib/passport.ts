@@ -227,6 +227,15 @@ export function buildPassport(p: Project, c: Computed): Passport {
               },
             ]
           : []),
+        ...(c.thermal.heatYear > 0
+          ? [
+              {
+                label: 'Отопление',
+                value: `${fmt(c.thermal.heatYear / 1000, 1)} тыс. кВт·ч/год`,
+                note: `${c.thermal.heatPerM2} кВт·ч/м² · котёл ${fmt(c.thermal.heatPower, 1)} кВт`,
+              },
+            ]
+          : []),
         { label: 'Проверки', value: errors ? `${errors} ошибок` : warns ? `${warns} замечаний` : 'без замечаний' },
       ],
     },
