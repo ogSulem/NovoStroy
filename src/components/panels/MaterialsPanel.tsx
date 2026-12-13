@@ -1,9 +1,9 @@
 import { Fragment } from 'react';
-import { Boxes, Layers, Ruler, Wind, Triangle, Wrench, AlertCircle, ShoppingCart, Printer } from 'lucide-react';
+import { Boxes, Layers, Ruler, Wind, Triangle, Wrench, AlertCircle, ShoppingCart, Printer, Download } from 'lucide-react';
 import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
-import { printReport } from '../../lib/report';
+import { downloadBlob, printReport } from '../../lib/report';
 import { fmt, money } from '../../lib/cut';
 import type { MaterialRow } from '../../lib/types';
 
@@ -21,14 +21,58 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
   const groups = Object.keys(GROUP_META) as MaterialRow['group'][];
   const overM = project.prices.budget > 0 && c.cost.total > project.prices.budget;
 
+  /**
+   * Заявка поставщику. Раньше в ней были только позиции без сумм, и кладовщик
+   * не мог сверить деньги. Теперь это полноценная заявка: объём, цена за
+   * единицу, сумма по строке, группы и итог — то, что просят в переписке.
+   */
+  const orderText = () => {
+    const groups: { key: MaterialRow['group']; label: string }[] = [
+      { key: 'lumber', label: 'Пиломатериал' },
+      { key: 'sheet', label: 'Листовые материалы' },
+      { key: 'insulation', label: 'Утепление и мембрана' },
+      { key: 'roof', label: 'Кровля' },
+      { key: 'foundation', label: 'Фундамент' },
+      { key: 'consumables', label: 'Крепёж и расходники' },
+    ];
+    const lines: string[] = [
+      `Заявка на материалы · ${project.name}`,
+      project.client ? `Заказчик: ${project.client}` : '',
+      project.address ? `Адрес: ${project.address}` : '',
+      `Дата: ${new Date().toLocaleDateString('ru-RU')}`,
+      '',
+    ].filter((l, i) => l !== '' || i === 4);
+    for (const g of groups) {
+      const rows = c.materials.filter((m) => m.group === g.key);
+      if (!rows.length) continue;
+      lines.push(`— ${g.label} —`);
+      for (const m of rows) {
+        lines.push(
+          `${m.label} ${m.size} — ${m.qty} ${m.unit} × ${money(m.price)} = ${money(m.sum)}`,
+        );
+      }
+      lines.push('');
+    }
+    lines.push(`Позиций: ${c.materials.length}`);
+    lines.push(`Материалы: ${money(c.cost.lumber + c.cost.sheets + c.cost.insulation + c.cost.roof + c.cost.consumables + c.cost.foundation)}`);
+    lines.push(`Итого по заявке (без работ и доставки): ${money(c.materials.reduce((sum, m) => sum + m.sum, 0))}`);
+    lines.push('Цены без наценки, уточняйте наличие и сроки.');
+    return lines.join('\n');
+  };
+
   const copyForSupplier = async () => {
-    const lines = c.materials.map((m) => `${m.label} ${m.size} — ${m.qty} ${m.unit}`);
     try {
-      await navigator.clipboard.writeText(`Заявка на материалы · ${project.name}\n\n${lines.join('\n')}\n\nИтого позиций: ${c.materials.length}`);
-      useStore.getState().toast('Заявка для поставщика скопирована', 'ok');
+      await navigator.clipboard.writeText(orderText());
+      useStore.getState().toast('Заявка поставщику скопирована — с объёмами и суммами', 'ok');
     } catch {
       useStore.getState().toast('Браузер не дал доступ к буферу', 'warn');
     }
+  };
+
+  const saveOrder = () => {
+    // файл для поставщика: тот же текст, но открывается в Excel и почте
+    downloadBlob(`Заявка — ${project.name || 'проект'}.txt`, orderText(), 'text/plain;charset=utf-8');
+    useStore.getState().toast('Заявка сохранена файлом', 'ok');
   };
 
   return (
@@ -43,6 +87,14 @@ export default function MaterialsPanel({ c }: { c: Computed }) {
         <div className="mt-2.5 flex gap-1.5">
           <button className="btn btn-sm min-h-10 flex-1" onClick={copyForSupplier}>
             <ShoppingCart size={14} /> Заявка поставщику
+          </button>
+          <button
+            className="btn btn-sm min-h-10 min-w-10 !px-0"
+            onClick={saveOrder}
+            title="Сохранить заявку файлом"
+            aria-label="Сохранить заявку файлом"
+          >
+            <Download size={15} />
           </button>
           <button
             className="btn btn-sm min-h-10 min-w-10 !px-0"
