@@ -105,44 +105,69 @@ const MAT = {
   foundationDark: new THREE.MeshStandardMaterial({ color: '#4a4752', roughness: 0.95, metalness: 0.02 }),
 };
 
-function MemberMesh({ m, theme }: { m: Member; theme: 'dark' | 'light' }) {
-  const isRoof = m.kind === 'roof';
-  const isGlass = m.kind === 'glass';
-  const isDeck = m.kind === 'frame';
-  const frameKind = m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar';
-  const material = isGlass
-    ? MAT.glass
-    : isDeck
-      ? MAT.deck
-    : isRoof
-      ? theme === 'dark'
-        ? MAT.roofDark
-        : MAT.roofLight
-      : frameKind
-        ? MAT.roofFrame
-        : (m.wall as WallId) === 'B' || (m.wall as WallId) === 'D'
-          ? MAT.lumberB
-          : MAT.lumberA;
+/**
+ * Каркас одним инстанс-мешем на материал: у типового дома 300–350 деталей,
+ * и каждая отдельным <mesh> — это 300 draw-call'ов и столько же React-узлов.
+ * InstancedMesh рисует их пачкой, а матрицы считаются один раз на изменение
+ * проекта, а не на кадр.
+ */
+type MemberRole = 'wall' | 'glass' | 'foundation';
 
-  const rot = m.rot
-    ? (new THREE.Euler().setFromQuaternion(
-        new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(m.rot.axis[0], m.rot.axis[1], m.rot.axis[2]),
-          m.rot.angle,
-        ),
-      ))
-    : undefined;
+function InstancedMembers({ members, role }: { members: Member[]; role: MemberRole }) {
+  const groups = useMemo(() => {
+    const pick = (m: Member): string => {
+      if (role === 'foundation') return 'foundation';
+      if (role === 'glass') return 'glass';
+      if (m.kind === 'frame') return 'deck';
+      if (m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar') return 'roofFrame';
+      return (m.wall as WallId) === 'B' || (m.wall as WallId) === 'D' ? 'lumberB' : 'lumberA';
+    };
+    const buckets = new Map<string, { mat: THREE.Material; list: Member[] }>();
+    for (const m of members) {
+      const key = pick(m);
+      const bucket = buckets.get(key);
+      if (bucket) bucket.list.push(m);
+      else buckets.set(key, { mat: MAT[key as keyof typeof MAT], list: [m] });
+    }
+    const euler = new THREE.Euler();
+    const quat = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const axis = new THREE.Vector3();
+    return [...buckets.values()].map(({ mat, list }) => ({
+      mat,
+      cast: role !== 'glass',
+      matrices: list.map((m) => {
+        pos.set(m.c[0] * S, m.c[1] * S, m.c[2] * S);
+        scale.set(Math.max(m.s[0] * S, 0.001), Math.max(m.s[1] * S, 0.001), Math.max(m.s[2] * S, 0.001));
+        if (m.rot) {
+          quat.setFromAxisAngle(axis.set(m.rot.axis[0], m.rot.axis[1], m.rot.axis[2]), m.rot.angle);
+          euler.setFromQuaternion(quat);
+        } else {
+          euler.set(0, 0, 0);
+        }
+        return new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(euler), scale);
+      }),
+    }));
+  }, [members, role]);
 
   return (
-    <mesh
-      geometry={UNIT_BOX}
-      scale={[Math.max(m.s[0] * S, 0.001), Math.max(m.s[1] * S, 0.001), Math.max(m.s[2] * S, 0.001)]}
-      position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]}
-      rotation={rot}
-      castShadow={!isGlass && !isRoof}
-      receiveShadow
-      material={material}
-    />
+    <group>
+      {groups.map((g, i) => (
+        <instancedMesh
+          key={i}
+          args={[UNIT_BOX, g.mat as THREE.MeshStandardMaterial, g.matrices.length]}
+          castShadow={g.cast}
+          receiveShadow
+          ref={(node) => {
+            if (!node) return;
+            g.matrices.forEach((m4, idx) => node.setMatrixAt(idx, m4));
+            node.instanceMatrix.needsUpdate = true;
+            node.computeBoundingSphere();
+          }}
+        />
+      ))}
+    </group>
   );
 }
 
@@ -623,12 +648,7 @@ function Scene({
         />
         {foundationVisible && foundationMembers.length > 0 && (
           <group>
-            {foundationMembers.map((m) => (
-              <mesh key={m.id} position={[m.c[0] * S, m.c[1] * S, m.c[2] * S]} receiveShadow>
-                <boxGeometry args={[m.s[0] * S, m.s[1] * S, m.s[2] * S]} />
-                <primitive object={isDark ? MAT.foundationDark : MAT.foundation} attach="material" />
-              </mesh>
-            ))}
+            <InstancedMembers members={foundationMembers} role="foundation" />
           </group>
         )}
         {shell && <HouseShell project={project} theme={theme} />}
@@ -639,20 +659,14 @@ function Scene({
         )}
         {showWalls && !shell && (
           <group>
-            {wallMembers
-              .filter((m) => m.kind !== 'glass')
-              .map((m) => (
-                <MemberMesh key={m.id} m={m} theme={theme} />
-              ))}
+            <InstancedMembers members={wallMembers.filter((m) => m.kind !== 'glass')} role="wall" />
             {showFrame && <Outlines members={wallMembers.filter((m) => m.kind !== 'glass')} color={isDark ? '#d9c6ff' : '#5b34a8'} />}
           </group>
         )}
         {/* заполнение проёмов: в режиме «Крыша» стен нет, и стёкла висели бы в воздухе */}
         {glassMembers.length > 0 && view !== 'roof' && (
           <group>
-            {glassMembers.map((m) => (
-              <MemberMesh key={m.id} m={m} theme={theme} />
-            ))}
+            <InstancedMembers members={glassMembers} role="glass" />
           </group>
         )}
         {sheetPanels}
@@ -661,9 +675,8 @@ function Scene({
             {/* стропила, конёк и ригели — только в разрезах «Каркас» и «Крыша».
                 В готовом доме они не должны «просвечивать» сквозь кровлю
                 пунктирной дорожкой торчащих досок. */}
-            {showFrame && view === 'walls' && floorMembers.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
-            {showFrame &&
-              roofFrame.map((m) => <MemberMesh key={m.id} m={m} theme={theme} />)}
+            {showFrame && view === 'walls' && <InstancedMembers members={floorMembers} role="wall" />}
+            {showFrame && <InstancedMembers members={roofFrame} role="wall" />}
             {/* в «Крыше» показываем саму стропильную систему без листа:
                 полупрозрачный скат закрывал стропила и читался как серая плита */}
             {showRoofSkin && view !== 'roof' && <RoofSlab p={project} theme={theme} ghost={view !== 'house'} />}
