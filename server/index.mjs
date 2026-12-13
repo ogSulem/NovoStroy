@@ -128,6 +128,43 @@ async function log(orgId, userId, action, target, meta) {
 
 const initials = (name) => (name || '?').trim().slice(0, 2).toUpperCase();
 
+/**
+ * Цена и площадь для списка проектов.
+ *
+ * Раньше в колонки писали только то, что прислал клиент: старый проект без
+ * пересчёта оставался с нулём в «Мои проекты», и список выглядел сломанным.
+ * Теперь пустые значения добираем из самих данных проекта — это ровно тот же
+ * расчёт, что видит пользователь.
+ */
+async function projectSummary(data) {
+  try {
+    const { computeProject, normalizeProject } = await import('./lib/calc.mjs');
+    const c = computeProject(normalizeProject(data));
+    return { total: c.cost.total, area: c.totals.floorArea };
+  } catch {
+    // модуль расчёта не собран — не роняем сохранение, отдаём нули
+    return { total: 0, area: 0 };
+  }
+}
+
+/** Обновляет снапшот-«итог» у проектов, сохранённых до появления пересчёта. */
+async function backfillSummaries() {
+  const rows = await db.all('SELECT id, data FROM projects WHERE deleted = 0 AND (total IS NULL OR total = 0 OR area IS NULL OR area = 0) LIMIT 500');
+  for (const row of rows) {
+    let data;
+    try {
+      data = JSON.parse(row.data);
+    } catch {
+      continue;
+    }
+    const sum = await projectSummary(data);
+    if (sum.total > 0) {
+      await db.run('UPDATE projects SET total = ?, area = ? WHERE id = ?', [sum.total, sum.area, row.id]);
+    }
+  }
+  return rows.length;
+}
+
 async function ensureDemo() {
   const existing = await db.get('SELECT id FROM users WHERE lower(email) = lower(?)', [DEMO_EMAIL]);
   if (existing) return;
@@ -254,6 +291,7 @@ async function handleApi(req, res, url) {
   if (path === '/projects' && method === 'POST') {
     const payload = await body(req);
     const data = payload.data ?? payload.project ?? {};
+    const sum = await projectSummary(data);
     const id = randomUUID();
     const now = Date.now();
     await db.run('INSERT INTO projects (id, org_id, name, client, total, area, data, rev, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)', [
@@ -261,8 +299,8 @@ async function handleApi(req, res, url) {
       user.org_id,
       String(payload.name ?? data.name ?? 'Новый проект').slice(0, 120),
       String(payload.client ?? data.client ?? ''),
-      Number(payload.total ?? 0),
-      Number(payload.area ?? 0),
+      Number(payload.total) || sum.total,
+      Number(payload.area) || sum.area,
       JSON.stringify(data),
       1,
       now,
@@ -298,13 +336,14 @@ async function handleApi(req, res, url) {
           updated_at: Number(row.updated_at),
         });
       }
+      const sum = await projectSummary(data);
       const rev = Number(row.rev) + 1;
       const now = Date.now();
       await db.run('UPDATE projects SET name = ?, client = ?, total = ?, area = ?, data = ?, rev = ?, updated_at = ?, updated_by = ? WHERE id = ?', [
         String(payload.name ?? data.name ?? row.name).slice(0, 120),
         String(payload.client ?? data.client ?? row.client ?? ''),
-        Number(payload.total ?? 0),
-        Number(payload.area ?? 0),
+        Number(payload.total) || sum.total,
+        Number(payload.area) || sum.area,
         JSON.stringify(data),
         rev,
         now,
@@ -568,6 +607,9 @@ const server = createServer(async (req, res) => {
 });
 
 await ensureDemo();
+// разово чиним старые записи, где итог остался нулевым
+const repaired = await backfillSummaries().catch(() => 0);
+if (repaired) console.log(`[api] пересчитаны итоги у ${repaired} проектов`);
 
 server.listen(PORT, HOST, () => {
   console.log(`[api] NovoStroy на http://${HOST}:${PORT} · БД: ${db.kind} · сборка: ${DIST}`);

@@ -20,3 +20,14 @@ await build({
   outdir: 'server-dist',
   outExtension: { '.js': '.mjs' },
 });
+
+// Расчёт собираем одним бандлом: calc.ts тянет geometry/engineering/types,
+// а без бандла относительные импорты без расширений в ESM не разрешаются.
+// Бандл немного дублирует расчёт, зато сервер и интерфейс считают одним кодом.
+await build({
+  ...common,
+  bundle: true,
+  entryPoints: ['src/lib/calc.ts'],
+  outfile: 'server-dist/lib/calc.mjs',
+  packages: 'external',
+});

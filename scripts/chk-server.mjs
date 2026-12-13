@@ -98,6 +98,21 @@ try {
     `rev ${project?.rev} → ${save.json?.rev}`,
   );
 
+  // итог и площадь сервер считает сам, если клиент их не прислал:
+  // старый проект с нулём в списке выглядел сломанным
+  const noTotals = await call(`/api/projects/${demo.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ name: data.name, data }),
+  });
+  ok('сохранение без total считает итог на сервере', noTotals.status === 200);
+  const afterSave = await call('/api/projects');
+  const demoRow = afterSave.json?.projects?.find((x) => x.id === demo.id);
+  ok(
+    'в списке проектов есть цена и площадь',
+    Number(demoRow?.total) > 100000 && Number(demoRow?.area) > 10,
+    `${Math.round(Number(demoRow?.total))} ₽ · ${Number(demoRow?.area)} м²`,
+  );
+
   const conflict = await call(`/api/projects/${demo.id}`, {
     method: 'PUT',
     headers: { 'if-match': String(project?.rev) },
