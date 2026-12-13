@@ -15,7 +15,7 @@ export default function WallElevation({
   frame: WallFrame;
   openings: Opening[];
   height: number;
-  board: { thickness: number; width: number; topStrapping: number };
+  board: { thickness: number; width: number; topStrapping: number; corner?: 'stack' | 'flush' };
   selected: string | null;
   onSelect: (id: string | null) => void;
   /** подъём фронтона над стеной, мм: торцевые стены — треугольник под скатами */
@@ -49,8 +49,17 @@ export default function WallElevation({
   //   • всё остальное — стойки по линиям сетки с нарезкой по проёмам.
   const openingsRects = ops.map((o) => ({ o, r: openingRect(o, frame) }));
   const studs: { x: number; cuts: [number, number][]; corner?: boolean }[] = [];
-  // 1. угловые
-  for (const u of [t / 2, frame.length - t / 2]) {
+  // 1. угловые — столько досок, сколько их стоит в 3D: на продольных стенах
+  //    (A, C) угол собран из двух досок, на поперечных (B, D) — из одной.
+  //    Раньше на развёртке у каждого угла была одна доска, и чертёж «не
+  //    сходился» с раскроем на две доски на дом.
+  const cornerBoards = board.corner === 'flush' ? 1 : frame.id === 'A' || frame.id === 'C' ? 2 : 1;
+  // каждая стена отдаёт свой угол только с одной стороны (A и D — с начала,
+  // B и C — с конца): так в сборке, иначе на одном углу стояли бы доски
+  // двух стен в одном месте
+  const atStart = frame.id === 'A' || frame.id === 'D';
+  for (let k = 0; k < cornerBoards; k++) {
+    const u = atStart ? t / 2 + k * t : frame.length - t / 2 - k * t;
     const top = Math.min(rakeTop(u), gableRise > 0 ? height + gableRise - 200 : Infinity);
     if (top - t > 80) studs.push({ x: u, cuts: [[t, top - t]], corner: true });
   }
