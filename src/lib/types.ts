@@ -119,10 +119,18 @@ export type CoatingType = 'metal' | 'seam' | 'shingle' | 'ondulin' | 'none';
 export interface RoofCoating {
   type: CoatingType;
   priceM2: number;
-  /** размер листа, мм */
+  /** размер листа, мм — у мелкоштучных покрытий это модуль раскладки */
   sheetW: number;
   sheetL: number;
   underlayment: boolean;
+  /** полезная (рабочая) ширина листа, мм: по ней считается число листов в ряду */
+  effectiveW?: number;
+  /**
+   * Материал бригаде: «лист», «м²», «упаковка». Раньше в спецификации любая
+   * кровля числилась листами 1180×2000, и пачка гибкой черепицы считалась
+   * «54 листа 1180×2000» — кладовщику такое не заказать.
+   */
+  unit?: 'лист' | 'м²' | 'упак';
 }
 
 export interface Branding {

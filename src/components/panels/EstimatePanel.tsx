@@ -343,6 +343,16 @@ export default function EstimatePanel({ c }: { c: Computed }) {
           {/* размер листа задаёт раскладку: от него зависят листы и подрезка */}
           <NumField label="Лист: ширина, мм" value={project.coating.sheetW} min={300} max={2000} step={10} onNum={(v) => setProject((p) => void (p.coating.sheetW = v))} />
           <NumField label="Лист: длина, мм" value={project.coating.sheetL} min={300} max={6000} step={50} onNum={(v) => setProject((p) => void (p.coating.sheetL = v))} />
+          {/* полезная ширина: по ней считается число листов в ряду, нахлёст
+              съедает 60–90 мм — без этого поля листов «не хватало» */}
+          <NumField
+            label="Полезная ширина, мм"
+            value={project.coating.effectiveW ?? project.coating.sheetW - 80}
+            min={100}
+            max={project.coating.sheetW}
+            step={10}
+            onNum={(v) => setProject((p) => void (p.coating.effectiveW = Math.min(v, p.coating.sheetW)))}
+          />
         </div>
         <div className="mt-2">
           <Checkbox
@@ -353,7 +363,12 @@ export default function EstimatePanel({ c }: { c: Computed }) {
           />
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <Stat label="Листов" value={String(c.coating.sheets)} unit="шт" tone="accent" />
+          <Stat
+            label={project.coating.type === 'shingle' ? 'Упаковок' : project.coating.type === 'seam' ? 'Площадь' : 'Листов'}
+            value={String(c.coating.sheets)}
+            unit={project.coating.type === 'shingle' ? 'упак' : project.coating.type === 'seam' ? 'м²' : 'шт'}
+            tone="accent"
+          />
           <Stat label="Подрезка" value={fmt(c.coating.cutPct, 1)} unit="%" tone="muted" />
         </div>
       </Card>

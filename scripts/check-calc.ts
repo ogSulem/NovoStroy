@@ -448,10 +448,18 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
     !!roofRow && Math.abs((roofRow.area ?? 0) - base.totals.roofArea) < 0.5,
     `${roofRow?.area?.toFixed(1)} / ${base.totals.roofArea.toFixed(1)} м²`,
   );
+  // цена в строке — за единицу покупки (лист, упаковка, м²), поэтому сумма
+  // сверяется с ценой за м² покрытия из проекта, а не с ценой строки
+  // площадь в строке округлена для печати, поэтому сверяем с допуском 0,1 %
   ok(
-    'сумма покрытия = площадь × цена',
-    !!roofRow && Math.abs(roofRow.sum - (roofRow.area ?? 0) * roofRow.price) < 1,
+    'сумма покрытия = площадь × цена за м²',
+    !!roofRow && Math.abs(roofRow.sum - (roofRow.area ?? 0) * DEFAULT_PROJECT.coating.priceM2) <= (roofRow.sum || 1) * 0.001,
     `${Math.round(roofRow?.sum ?? 0)} ₽`,
+  );
+  ok(
+    'единица покрытия в спецификации — то, что покупают',
+    !!roofRow && ['лист', 'м²', 'упак'].includes(roofRow.unit) && roofRow.qty > 0,
+    `${roofRow?.qty} ${roofRow?.unit} · ${roofRow?.size}`,
   );
 }
 

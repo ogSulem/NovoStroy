@@ -4,6 +4,7 @@ import type {
   Opening,
   PackedPiece,
   Project,
+  RoofCoating,
   SheetMaterial,
   WallId,
 } from './types';
@@ -352,6 +353,11 @@ export function normalizeProject(input: Project): Project {
   if (!['none', 'auto', 'always'].includes(p.roof.collars)) p.roof.collars = base.roof.collars;
   p.roof.rafterHeight = Math.round(num(p.roof.rafterHeight, base.roof.rafterHeight, 100, 400));
   p.roof.spacing = Math.round(num(p.roof.spacing, base.roof.spacing, 300, 1200));
+  // полезная ширина листа: по умолчанию — ширина минус нахлёст (80–90 мм)
+  p.coating.effectiveW = Math.round(
+    num(p.coating.effectiveW, Math.max(200, p.coating.sheetW - 80), 100, 2000),
+  );
+  if (p.coating.effectiveW > p.coating.sheetW) p.coating.effectiveW = p.coating.sheetW;
   p.insulation.thickness = Math.round(num(p.insulation.thickness, base.insulation.thickness, 50, 400));
   p.insulation.roofThickness = Math.round(num(p.insulation.roofThickness, p.insulation.thickness, 50, 400));
   p.thermal.lambda = num(p.thermal.lambda, base.thermal.lambda, 0.025, 0.06);
@@ -523,6 +529,34 @@ export function normalizeProject(input: Project): Project {
   p.address = typeof p.address === 'string' ? p.address.slice(0, 200) : '';
 
   return p as Project;
+}
+
+/**
+ * Как покрытие реально покупают. Металл и ондулин — листами (по полезной
+ * ширине), фальц — картами по площади, гибкая черепица — упаковками на 3 м².
+ * Спецификация обязана называть то, что человек заказывает у поставщика.
+ */
+function coatingPurchase(
+  coating: RoofCoating,
+  rg: { area: number; rafterLen: number; ridgeLen: number },
+): { size: string; unit: 'лист' | 'м²' | 'упак'; qty: number } {
+  const needed = rg.area / 1e6;
+  if (coating.type === 'shingle') {
+    // упаковка гибкой черепицы закрывает ~3 м² с учётом подрезки
+    const packs = Math.ceil(needed / 3);
+    return { size: `упаковка 3 м² · ${packs} ${plural(packs, 'упаковка', 'упаковки', 'упаковок')}`, unit: 'упак', qty: packs };
+  }
+  if (coating.type === 'seam') {
+    // фальц режут картами под скат: считаем по площади с запасом на фальцы
+    const m2 = Math.ceil(needed * 1.1);
+    return { size: `карты по длине ската · ${Math.round(rg.rafterLen)} мм`, unit: 'м²', qty: m2 };
+  }
+  const cl = coatingLayout(rg, coating.sheetW, coating.sheetL, coating.effectiveW ?? coating.sheetW);
+  return {
+    size: `лист ${coating.sheetW}×${coating.sheetL} мм · ${cl.rows} ${plural(cl.rows, 'ряд', 'ряда', 'рядов')} по ${cl.perRow} шт`,
+    unit: 'лист',
+    qty: cl.sheets,
+  };
 }
 
 export function computeProject(input: Project): Computed {
@@ -777,35 +811,40 @@ export function computeProject(input: Project): Computed {
     });
   }
   if (p.roof.enabled && p.coating.type !== 'none') {
-    const cl = coatingLayout(rg, p.coating.sheetW, p.coating.sheetL);
-    // платим за площадь покрытия, а не за обрезки: отход раскроя — это совет
-    // «возьмите лист короче», а не сумма в счёте
+    // Покрытие покупают по-разному: металл и ондулин — листами, гибкую черепицу —
+    // упаковками, фальц — картами по м². Раньше любая кровля числилась
+    // «54 листа 1180×2000», и по такой спецификации кладовщик ничего не закажет.
     const needed = rg.area / 1e6;
     const rate = p.coating.priceM2;
     const total = needed * rate;
+    const cp = coatingPurchase(p.coating, rg);
     materials.push({
       key: 'roof',
       label: COATING_LABEL[p.coating.type],
-      size: `лист ${p.coating.sheetW}×${p.coating.sheetL} мм · ${cl.rows} ${plural(cl.rows, 'ряд', 'ряда', 'рядов')} по ${cl.perRow} шт`,
-      unit: 'лист',
-      qty: cl.sheets,
-      pieces: cl.sheets,
+      size: cp.size,
+      unit: cp.unit,
+      qty: cp.qty,
+      pieces: p.coating.type === 'shingle' || p.coating.type === 'seam' ? 0 : cp.qty,
       area: needed,
-      price: rate,
+      price: cp.qty > 0 ? total / cp.qty : rate,
       sum: total,
       group: 'roof',
     });
-    materials.push({
-      key: 'ridge',
-      label: 'Конёк и планки',
-      size: 'конёк + торцевые + карнизные',
-      unit: 'м.п.',
-      qty: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4),
-      pieces: 0,
-      price: p.prices.ridgeM,
-      sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * p.prices.ridgeM,
-      group: 'roof',
-    });
+    // У гибкой черепицы коньковые элементы входят в упаковки: отдельные планки
+    // ей не нужны, и строка «конёк и планки» была бы деньгами на ветер.
+    if (p.coating.type !== 'shingle') {
+      materials.push({
+        key: 'ridge',
+        label: 'Конёк и планки',
+        size: 'конёк + торцевые + карнизные',
+        unit: 'м.п.',
+        qty: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4),
+        pieces: 0,
+        price: p.prices.ridgeM,
+        sum: Math.ceil(rg.ridgeLen / 1000 + (rg.rafterLen / 1000) * 4) * p.prices.ridgeM,
+        group: 'roof',
+      });
+    }
     if (p.coating.underlayment) {
       materials.push({
         key: 'underlay',

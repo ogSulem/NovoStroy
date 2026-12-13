@@ -914,13 +914,15 @@ export function coatingLayout(
   rg: { rafterLen: number; ridgeLen: number },
   sheetW: number,
   sheetL: number,
+  /** полезная ширина листа, мм: у металлочерепицы лист 1180 ложится 1100 */
+  effectiveW = sheetW,
 ): { sheets: number; area: number; rows: number; perRow: number; cutPct: number } {
   const slopeLen = rg.rafterLen;
   const rows = Math.ceil(slopeLen / sheetL);
-  const perRow = Math.ceil(rg.ridgeLen / sheetW);
+  const perRow = Math.ceil(rg.ridgeLen / Math.max(100, effectiveW));
   const perSlope = rows * perRow;
   const sheets = perSlope * 2;
-  const area = (sheets * sheetW * sheetL) / 1e6;
+  const area = (sheets * effectiveW * sheetL) / 1e6;
   const needed = (2 * slopeLen * rg.ridgeLen) / 1e6;
   return { sheets, area, rows, perRow, cutPct: area > 0 ? ((area - needed) / area) * 100 : 0 };
 }
