@@ -4,7 +4,7 @@ import { DEFAULT_PROJECT, SCHEMA_VERSION, computeProject, normalizeProject } fro
 import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
-import { buildSheet, buildSheetText } from '../src/lib/build';
+import { buildSheet, buildSheetText, leftoverText } from '../src/lib/build';
 import { fitBudget } from '../src/lib/budget';
 import { costScope, costScopeText } from '../src/lib/scope';
 import type { Project } from '../src/lib/types';
@@ -619,6 +619,25 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
     ok(`граница сметы «${t.name}»: список непустой и в двух частях`, sc.included.length >= 4 && text.includes('ВХОДИТ') && text.includes('НЕ ВХОДИТ'));
     ok(`граница сметы «${t.name}»: отделка и инженерия не выдаются за входящие`, !/отделк|инженер/.test(included));
   }
+}
+
+// 22ж. остатки для бригады: те же границы, что на экране раскроя
+{
+  const proj = normalizeProject(structuredClone(DEFAULT_PROJECT));
+  const cc = computeProject(proj);
+  const txt = leftoverText(proj, cc);
+  const onScreen = cc.cuts.flatMap((g) => g.boards).map((b) => b.stock - b.used).filter((r) => r >= 300);
+  ok('остатки для бригады: текст есть', txt.includes('ОСТАТКИ ДОСКИ') && /обрезков: \d+ шт/.test(txt), txt.split('\n')[1]);
+  ok('остатки для бригады: количество совпадает с раскроем', txt.includes(`Годных обрезков: ${onScreen.length} шт`), `${onScreen.length}`);
+  ok('остатки для бригады: суммы по группам не теряют метры', (() => {
+    // суммируем только строки групп «•», иначе в сумму попадает и общий итог
+    const total = (txt.match(/•[^\n]*?(\d+[.,]\d) м/g) ?? []).reduce(
+      (s, x) => s + Number((x.match(/(\d+[.,]\d) м/) ?? ['0'])[1].replace(',', '.')),
+      0,
+    );
+    const real = onScreen.reduce((s, r) => s + r, 0) / 1000;
+    return Math.abs(total - real) < 0.2;
+  })());
 }
 
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой

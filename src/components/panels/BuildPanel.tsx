@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
-import { buildSheet, buildSheetText } from '../../lib/build';
+import { buildSheet, buildSheetText, leftoverText } from '../../lib/build';
 import { printReport } from '../../lib/report';
 import { fmt } from '../../lib/cut';
 import { plural } from '../../lib/plural';
@@ -19,8 +19,8 @@ export default function BuildPanel({ c }: { c: Computed }) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(buildSheetText(project, c));
-      toast('Лист сборки скопирован — можно отправить бригаде', 'ok');
+      await navigator.clipboard.writeText(`${buildSheetText(project, c)}\n${leftoverText(project, c)}`);
+      toast('Лист сборки и список обрезков скопированы — можно отправить бригаде', 'ok');
     } catch {
       toast('Браузер не дал доступ к буферу — есть PDF', 'warn');
     }

@@ -122,3 +122,32 @@ export function buildSheetText(p: Project, c: Computed): string {
   }
   return lines.join('\n').trimEnd();
 }
+
+/**
+ * Обрезки для бригады: мастеру нужен не «отход 12 %», а сколько остатков
+ * какой длины лежит на площадке — из них режут мелочь, не бегая за доской.
+ */
+export function leftoverText(project: Project, c: Computed): string {
+  const MIN = 300;
+  const rests: number[] = [];
+  for (const g of c.cuts) for (const b of g.boards) {
+    const rest = b.stock - b.used;
+    if (rest >= MIN) rests.push(rest);
+  }
+  if (rests.length === 0) return '';
+  const buckets = [
+    { from: 1500, to: Infinity, label: 'от 1500 мм', use: 'перемычки, укосины' },
+    { from: 800, to: 1500, label: '800–1500 мм', use: 'обрешётка, подкладки' },
+    { from: MIN, to: 800, label: '300–800 мм', use: 'клинья, подпорки' },
+  ].map((b) => {
+    const items = rests.filter((r) => r >= b.from && r < b.to);
+    return { ...b, count: items.length, total: items.reduce((s, r) => s + r, 0) };
+  });
+  const total = rests.reduce((s, r) => s + r, 0);
+  return [
+    `ОСТАТКИ ДОСКИ — ${project.name || 'проект'}`,
+    `Годных обрезков: ${rests.length} шт, ${(total / 1000).toFixed(1)} м.`,
+    ...buckets.filter((b) => b.count > 0).map((b) => `• ${b.label}: ${b.count} шт, ${(b.total / 1000).toFixed(1)} м — ${b.use}`),
+    'Короче 300 мм — в дрова, не храните.',
+  ].join('\n');
+}
