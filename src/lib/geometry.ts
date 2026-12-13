@@ -684,6 +684,10 @@ type FloorCfg = {
   supportY?: number | null;
   /** толщина настила пола, мм: от неё зависит отметка «чистого пола» (0.000) */
   deckThickness?: number;
+  /** длина доски на складе, мм: по ней режется прогон и ставится стык */
+  stock?: number;
+  /** шаг стоек, мм: стык прогона ложится на столбик по этой же сетке */
+  snap?: number;
 };
 
 export function buildFloor(h: HouseConfig, floor: FloorCfg): Member[] {
@@ -733,37 +737,56 @@ export function buildFloor(h: HouseConfig, floor: FloorCfg): Member[] {
       lumber: { section: sec, length: rimSpan },
     });
   }
-  // Прогон по центру нужен, когда пролёт лаг больше 4,5 м. Под ним ставятся
-  // столбики с подушками до уровня фундамента — тогда нагрузка уходит в грунт,
-  // а не «висит» под полом. Если фундамента нет, прогон подвешивают к лагам.
+  // Прогон по центру нужен, когда пролёт лаг больше 4,5 м. Он лежит ПОД лагами
+  // и опирается на столбики с подушками на глубине подошвы фундамента — тогда
+  // нагрузка уходит в грунт, а не «висит» под полом. Без фундамента опереть
+  // не на что: прогон работает как балка по обвязке, опор не рисуем.
   if (W > 4500) {
     const beamTop = joistTop - floor.joistHeight;
     const beamH = 180;
     const beamBottom = beamTop - beamH;
-    out.push({
-      id: uid('beam'),
-      kind: 'beam',
-      c: [0, beamTop - beamH / 2, 0],
-      s: [L, beamH, 100],
-      lumber: { section: { thickness: 100, width: beamH }, length: L },
-    });
-    // столбики отступают от торцов на 300 мм: под прогоном у самого края
-    // стоит ростверк, дублировать его столбиком и подушкой не нужно.
-    // Без фундамента опереть прогон не на что — он работает как балка на
-    // обвязке, и «подвесы» в воздухе под полом не рисуем.
-    const inset = Math.min(300, L / 4);
-    const span = Math.max(200, L - inset * 2);
-    const posts = floor.supportY == null ? 0 : Math.max(2, Math.round(L / 2500) + 1);
-    for (let i = 0; i < posts; i++) {
-      const x = -span / 2 + (i * span) / (posts - 1);
-      const support = floor.supportY;
-      if (support != null && support < beamBottom - 40) {
-        // столбик: от низа прогона до подушки, подушка уходит в грунт
-        const postH = Math.round(beamBottom - support);
+    const beamSec: Section = { thickness: 100, width: beamH };
+    const support = floor.supportY;
+    // Стык прогона — только над столбиком. Длину сегмента считаем тем же
+    // правилом, что и раскрой (кратно шагу стоек), иначе на объекте брус
+    // 6000 приходит на дом длиной 10 м, а прибить стык не к чему.
+    const stock = Math.max(1000, floor.stock ?? 6000);
+    const snap = Math.max(50, floor.snap ?? 625);
+    const parts = Math.max(1, Math.ceil(L / stock));
+    let seg = Math.round(L / parts / snap) * snap;
+    if (seg < 300) seg = Math.ceil(L / parts);
+    if (seg * (parts - 1) >= L) seg = Math.ceil(L / parts);
+    const bounds: number[] = [];
+    for (let i = 0; i < parts; i++) bounds.push(-L / 2 + i * seg);
+    bounds.push(L / 2);
+    // промежуточные столбики: сегмент прогона не должен работать пролётом
+    // больше 2,8 м — иначе 100×180 прогибается под полом
+    const supports: number[] = [...bounds];
+    for (let i = 1; i < bounds.length; i++) {
+      const gap = bounds[i] - bounds[i - 1];
+      const extra = Math.floor(gap / 2800);
+      for (let k = 1; k <= extra; k++) supports.push(bounds[i - 1] + (gap * k) / (extra + 1));
+    }
+    supports.sort((a, b) => a - b);
+    for (let i = 0; i < parts; i++) {
+      const x0 = bounds[i];
+      const x1 = bounds[i + 1];
+      const len = Math.round(x1 - x0);
+      out.push({
+        id: uid('beam'),
+        kind: 'beam',
+        c: [(x0 + x1) / 2, beamTop - beamH / 2, 0],
+        s: [len, beamH, 100],
+        lumber: { section: beamSec, length: len },
+      });
+    }
+    if (support != null && support < beamBottom - 40) {
+      const postH = Math.round(beamBottom - support);
+      for (const x of supports) {
         out.push({
           id: uid('col'),
           kind: 'column',
-          // прогон опирается на столбик, а не наоборот: верх столбика = низ балки
+          // верх столбика — низ прогона: брус лежит на столбике, не наоборот
           c: [x, beamBottom - postH / 2, 0],
           s: [100, postH, 100],
           lumber: { section: { thickness: 100, width: 100 }, length: postH },
@@ -773,15 +796,6 @@ export function buildFloor(h: HouseConfig, floor: FloorCfg): Member[] {
           kind: 'foundation',
           c: [x, support - 100, 0],
           s: [400, 200, 400],
-        });
-      } else {
-        // подвес: короткий брусок под балкой, ни до какого грунта не достаёт
-        out.push({
-          id: uid('post'),
-          kind: 'column',
-          c: [x, beamBottom - 60, 0],
-          s: [90, 120, 90],
-          lumber: { section: { thickness: 90, width: 90 }, length: 120 },
         });
       }
     }

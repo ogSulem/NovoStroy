@@ -600,7 +600,13 @@ export function computeProject(input: Project): Computed {
   // По-другому прогон «висит» — это и было видно в разрезе.
   const supportY = p.foundation.type === 'none' ? null : Math.round(foundBottom) + 200;
   const floorMembers = p.floor.enabled
-    ? buildFloor(p.house, { ...p.floor, supportY, deckThickness: deckThkMm })
+    ? buildFloor(p.house, {
+        ...p.floor,
+        supportY,
+        deckThickness: deckThkMm,
+        stock: Math.max(...p.stockLengths),
+        snap: p.board.spacing,
+      })
     : [];
   const allMembers = [...members, ...roofMembers, ...floorMembers, ...foundation.members];
 

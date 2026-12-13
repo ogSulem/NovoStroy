@@ -991,6 +991,30 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 34. прогон перекрытия: сегменты не длиннее склада, каждый стык — над столбиком
+{
+  for (const L of [6000, 7000, 8000, 9000, 10000, 12000, 14000]) {
+    const bp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), house: { ...DEFAULT_PROJECT.house, lengthX: L } });
+    const bc = computeProject(bp);
+    const beams = bc.members.filter((m) => m.kind === 'beam').sort((a, b) => a.c[0] - b.c[0]);
+    const cols = bc.members.filter((m) => m.kind === 'column').map((m) => m.c[0]);
+    const stock = Math.max(...bp.stockLengths);
+    const spans = beams.map((b) => b.s[0]);
+    const splices = beams.slice(0, -1).map((b) => b.c[0] + b.s[0] / 2);
+    ok(`прогон ${L} мм: сегменты влезают в доску ${stock} мм`, spans.length > 0 && spans.every((v) => v <= stock), spans.map(Math.round).join('+'));
+    ok(
+      `прогон ${L} мм: каждый стык над столбиком`,
+      splices.every((x) => cols.some((c) => Math.abs(c - x) < 1)),
+      `${splices.length} стыков, ${cols.length} столбиков`,
+    );
+    ok(
+      `прогон ${L} мм: пролёт между столбиками не больше 2,8 м`,
+      cols.length >= 2 && cols.every((c, i) => i === 0 || c - cols[i - 1] <= 2800 || c - cols[i - 1] <= 0),
+      cols.map(Math.round).join(','),
+    );
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);
