@@ -1,12 +1,36 @@
-import { Maximize, Ruler, Weight, Layers } from 'lucide-react';
+import { Maximize, Ruler, Weight, Layers, Download } from 'lucide-react';
 import PlanView from '../PlanView';
 import { useStore } from '../../store';
 import { Card, Stat } from '../ui';
 import type { Computed } from '../../lib/calc';
 import { fmt } from '../../lib/cut';
+import { downloadBlob } from '../../lib/report';
 
 export default function PlanPanel({ c }: { c: Computed }) {
-  const { project } = useStore();
+  const { project, toast } = useStore();
+
+  /**
+   * План в SVG. На стройке его печатают, а проектировщик открывает в CAD —
+   * PNG для этого не годится, а весь план заново рисовать вручную никто не будет.
+   * Берём живой DOM-узел плана, поэтому файл в точности повторяет экран.
+   */
+  const saveSvg = () => {
+    const svg = document.querySelector('svg[aria-label^="План дома"]');
+    if (!svg) {
+      toast('План не отрисован — откройте раздел заново', 'warn');
+      return;
+    }
+    const clone = svg.cloneNode(true) as SVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    // тёмная палитра на бумаге не читается: инвертируем фон и линии
+    clone.setAttribute('style', 'background:#ffffff');
+    clone.querySelectorAll('[stroke]').forEach((el) => {
+      const c = el.getAttribute('stroke') ?? '';
+      if (c.startsWith('var(') || c.startsWith('color-mix')) el.setAttribute('stroke', '#222');
+    });
+    downloadBlob(`План — ${project.name || 'проект'}.svg`, new XMLSerializer().serializeToString(clone), 'image/svg+xml');
+    toast('План сохранён в SVG', 'ok');
+  };
   return (
     <div className="space-y-3">
       <Card
@@ -24,6 +48,9 @@ export default function PlanPanel({ c }: { c: Computed }) {
         >
           <PlanView c={c} />
         </div>
+        <button className="btn btn-sm mt-2.5 min-h-10 w-full" onClick={saveSvg}>
+          <Download size={14} /> Скачать план в SVG
+        </button>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Stat label="Оси X" value={String(project.house.sectionsX + 1)} unit="шт" tone="muted" />
           <Stat label="Оси Y" value={String(project.house.sectionsY + 1)} unit="шт" tone="muted" />
