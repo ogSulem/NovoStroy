@@ -22,6 +22,16 @@ export interface WallFrame {
 
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+/**
+ * Стойка сетки стоит слишком близко к краю проёма: рядом с ней уже есть стойка
+ * проёма и доборная стойка усиления. Доска в 150–200 мм от них — это «лишняя
+ * доска» в раскрое и полоска-частокол в 3D, а несущей работы у неё нет.
+ */
+export function tooCloseToOpening(u: number, rects: { x: number; w: number }[], t: number): boolean {
+  const zone = Math.max(t * 2, 240);
+  return rects.some((r) => u - r.x < zone || r.x + r.w - u < zone);
+}
+
 export function wallFrames(h: HouseConfig): WallFrame[] {
   const L = h.lengthX;
   const W = h.widthY;
@@ -180,6 +190,9 @@ export function buildFraming(
       const uRaw = i * f.spacing;
       const u = clamp(uRaw, t / 2 + 1, f.length - t / 2 - 1);
       if (taken(u)) continue;
+      // стойку в 200 мм от края проёма не ставим: там уже стойка проёма
+      const nearOpening = ops.some((r) => u > r.x - 1 && u < r.x + r.w + 1 && tooCloseToOpening(u, [r], t));
+      if (nearOpening) continue;
       const cuts = ops
         .filter((r) => u > r.x - t / 2 - 1 && u < r.x + r.w + t / 2 + 1)
         .sort((a, b) => a.z - b.z);

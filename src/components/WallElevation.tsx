@@ -1,6 +1,6 @@
 import type { Opening } from '../lib/types';
 import type { WallFrame } from '../lib/geometry';
-import { autoHeader, openingRect } from '../lib/geometry';
+import { autoHeader, openingRect, tooCloseToOpening } from '../lib/geometry';
 
 /** 2D elevation of a single wall with framing, openings and grid lines. */
 export default function WallElevation({
@@ -95,6 +95,9 @@ export default function WallElevation({
   // 3. стойки по линиям сетки
   for (let i = 1; i < frame.sections; i++) {
     const u = i * frame.spacing;
+    // та же отбраковка, что в сборке: у края проёма стоит стойка проёма,
+    // и доска в 200 мм от неё — лишняя (в 3D это «частокол» под окном)
+    if (openingsRects.some(({ r }) => u > r.x - 1 && u < r.x + r.w + 1 && tooCloseToOpening(u, [r], t))) continue;
     const cuts = openingsRects
       .filter(({ r }) => u > r.x - t / 2 && u < r.x + r.w + t / 2)
       .sort((a, b) => a.r.z - b.r.z);

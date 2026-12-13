@@ -1076,6 +1076,30 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 37. у края проёма не стоит лишняя стойка: рядом уже есть стойка проёма и
+// доборная стойка усиления — доска в 150–200 мм от них не несёт нагрузки,
+// но попадает в раскрой и «частоколом» торчит в 3D
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const tp = normalizeProject(t.make());
+    const tc = computeProject(tp);
+    const tight: string[] = [];
+    for (const f of tc.frames) {
+      const kings = tc.members
+        .filter((m) => m.wall === f.id && m.kind === 'king')
+        .map((m) => m.c[0] - f.origin[0]);
+      for (const m of tc.members.filter((x) => x.wall === f.id && x.kind === 'cripple')) {
+        const u = m.c[0] - f.origin[0];
+        const inside = f.openRects.some((r) => u > r.x && u < r.x + r.w);
+        if (!inside) continue;
+        const d = Math.min(...kings.map((k) => Math.abs(k - u)));
+        if (d > 1 && d < 150) tight.push(`${f.id}:${Math.round(d)}`);
+      }
+    }
+    ok(`«${t.name}»: нет подоконных стоек вплотную к стойке проёма`, tight.length === 0, tight.join(', ') || 'чисто');
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);
