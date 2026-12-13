@@ -14,7 +14,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const entry = `
-import { buildFraming, buildRoof, roofGeometry, wallFrames, openingRect } from './src/lib/geometry';
+import { buildFraming, buildRoof, roofGeometry, wallFrames, openingRect, battenSpec } from './src/lib/geometry';
 import { HOUSE_TEMPLATES } from './src/lib/templates';
 import { wallOutlines, outlineNetArea, polygonArea, gableWalls, roofRise } from './src/lib/shell';
 
@@ -39,20 +39,28 @@ function corners(m) {
   return out;
 }
 
-// 'post' — подкос под коньковый прогон: он законно стоит выше обвязки стены
+// 'post' — стойка под коньковый прогон: законно стоит выше обвязки стены
 const ROOF_PARTS = ['ridge', 'rafter', 'barge', 'batten', 'roof', 'collar', 'joist', 'post'];
 let failed = 0;
 
 for (const t of HOUSE_TEMPLATES) {
   const p = t.make();
   const { members } = buildFraming(p.house, p.board, wallFrames(p.house), p.openings);
-  const roof = buildRoof(p.house, p.roof);
+  // обрешётка строится так же, как в приложении: по покрытию проекта
+  const roof = buildRoof(
+    p.house,
+    p.roof,
+    { stock: Math.max(...p.stockLengths), snap: p.board.spacing },
+    battenSpec(p.coating.type),
+  );
   const rg = roofGeometry(p.house, p.roof);
   const H = p.house.wallHeight;
   const slope = (p.roof.slope * Math.PI) / 180;
   const top = H + rg.rise;
   // кровля поднята над стропилами на полвысоты доски ПО НОРМАЛИ к скату
-  const lift = p.roof.rafterHeight / 2 / Math.cos(slope) + 12 + 6;
+  // лист кровли лежит на обрешётке 25 мм: (половина стропила + обрешётка) по
+  // нормали к скату, плюс половина листа и зазор
+  const lift = (p.roof.rafterHeight / 2 + 25) / Math.cos(slope) + 12 + 6;
   const plane = (x, z) => top + lift / Math.cos(slope) - Math.tan(slope) * (p.roof.ridge === 'X' ? Math.abs(z) : Math.abs(x));
   const wallL = p.house.lengthX / 2 + p.board.width / 2 + 5;
   const wallW = p.house.widthY / 2 + p.board.width / 2 + 5;
