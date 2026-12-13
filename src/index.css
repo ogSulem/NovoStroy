@@ -1,10 +1,18 @@
 @import 'tailwindcss';
 
-@import '@fontsource/manrope/400.css';
-@import '@fontsource/manrope/500.css';
-@import '@fontsource/manrope/600.css';
-@import '@fontsource/manrope/700.css';
-@import '@fontsource/manrope/800.css';
+/* только нужные подмножества: приложение русское, латиница — для цифр и бренда.
+   Полный набор @fontsource тащит греческий, вьетнамский и расширенную латиницу:
+   38 файлов вместо 10 и 256 КБ шрифтов на первом экране. */
+@import '@fontsource/manrope/latin-400.css';
+@import '@fontsource/manrope/latin-500.css';
+@import '@fontsource/manrope/latin-600.css';
+@import '@fontsource/manrope/latin-700.css';
+@import '@fontsource/manrope/latin-800.css';
+@import '@fontsource/manrope/cyrillic-400.css';
+@import '@fontsource/manrope/cyrillic-500.css';
+@import '@fontsource/manrope/cyrillic-600.css';
+@import '@fontsource/manrope/cyrillic-700.css';
+@import '@fontsource/manrope/cyrillic-800.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
