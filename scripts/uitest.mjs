@@ -250,6 +250,39 @@ section('разделы (десктоп 1440)');
     check('отмена подтверждения не меняет проект', !doc.querySelector('[role="dialog"][aria-label="Сбросить проект?"]'));
   }
 
+  // локальная корзина: удалённый проект возвращается, а не исчезает
+  {
+    // сохраняем текущий проект в браузере, чтобы было что удалять
+    click([...doc.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Сохранить проект'));
+    await tick(250);
+    click([...doc.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Мои проекты'));
+    await tick(250);
+    const delBtn = [...doc.querySelectorAll('[role="dialog"] button')].find((b) => /^Удалить «/.test(b.getAttribute('aria-label') || ''));
+    check('в «Моих проектах» есть проект с кнопкой удаления', !!delBtn);
+    if (delBtn) {
+      const name = (delBtn.getAttribute('aria-label') || '').replace(/^Удалить «|»$/g, '');
+      click(delBtn);
+      await tick(200);
+      const bin = [...doc.querySelectorAll('[role="dialog"] summary')].find((el) => /Корзина/.test(el.textContent || ''));
+      check('после удаления проект попадает в корзину', !!bin, bin ? bin.textContent.trim() : 'корзины нет');
+      if (bin) {
+        const back = [...doc.querySelectorAll('[role="dialog"] button')].find((b) => b.getAttribute('aria-label') === `Вернуть «${name}»`);
+        check('из корзины проект возвращается', !!back);
+        if (back) {
+          click(back);
+          await tick(200);
+          const restored = [...doc.querySelectorAll('[role="dialog"] button')].some(
+            (b) => b.getAttribute('aria-label') === `Удалить «${name}»`,
+          );
+          check('вернувшийся проект снова в списке', restored);
+        }
+      }
+    }
+    const close = [...doc.querySelectorAll('[role="dialog"] button')].find((b) => b.getAttribute('aria-label') === 'Закрыть');
+    if (close) click(close);
+    await tick(150);
+  }
+
   // паспорт дома: сводка для заказчика — цены, состав и итог проверок
   click(navItem('Паспорт дома'));
   await tick(150);

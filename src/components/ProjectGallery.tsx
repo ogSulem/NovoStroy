@@ -8,7 +8,7 @@ import { fmt, money } from '../lib/cut';
 
 export default function ProjectGallery({ open, onClose, onCloud }: { open: boolean; onClose: () => void; onCloud?: () => void }) {
   useModal(open, onClose);
-  const { saved, openSaved, deleteSaved, duplicateSaved, load, setTab, toast, pasteJson, applyTemplate } = useStore();
+  const { saved, trash, openSaved, deleteSaved, restoreSaved, purgeSaved, duplicateSaved, load, setTab, toast, pasteJson, applyTemplate } = useStore();
   const [q, setQ] = useState('');
   const [templates, setTemplates] = useState(false);
 
@@ -81,7 +81,7 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
             <button className="btn btn-primary btn-sm" onClick={openDemo}>
               <Plus size={14} /> Новый
             </button>
-            <button className="btn btn-ghost btn-sm !p-1.5" onClick={onClose}>
+            <button className="btn btn-ghost btn-sm !p-1.5" onClick={onClose} aria-label="Закрыть">
               <X size={16} />
             </button>
           </div>
@@ -138,6 +138,39 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
         )}
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {trash.length > 0 && (
+            <details className="mb-2.5 rounded-xl border p-2.5" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
+              <summary className="cursor-pointer text-[11.5px] font-extrabold" style={{ color: 'var(--text-dim)' }}>
+                Корзина · {trash.length}
+              </summary>
+              <div className="mt-1.5 space-y-1">
+                {trash.map(({ entry: t }) => (
+                  <div key={t.id} className="flex items-center gap-2 border-t pt-1.5" style={{ borderColor: 'var(--border)' }}>
+                    <span className="min-w-0 flex-1 truncate text-[11.5px]" style={{ color: 'var(--text-dim)' }}>
+                      {t.name}
+                    </span>
+                    <button className="btn btn-sm !px-1.5" onClick={() => restoreSaved(t.id)} aria-label={`Вернуть «${t.name}»`}>
+                      Вернуть
+                    </button>
+                    <button
+                      className="btn btn-ghost btn-sm !p-1"
+                      title="Удалить окончательно"
+                      aria-label={`Удалить «${t.name}» окончательно`}
+                      onClick={() => {
+                        if (confirm(`Стереть «${t.name}» навсегда?`)) {
+                          purgeSaved(t.id);
+                          toast('Удалено окончательно', 'info');
+                        }
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+
           {list.length === 0 && (
             <div className="grid place-items-center py-14 text-center">
               <FolderOpen size={28} style={{ color: 'var(--text-mute)' }} />
@@ -169,7 +202,15 @@ export default function ProjectGallery({ open, onClose, onCloud }: { open: boole
                     <button className="btn btn-ghost btn-sm !p-1" title="Дублировать" aria-label="Дублировать" onClick={() => duplicateSaved(x.id)}>
                       <Copy size={12} />
                     </button>
-                    <button className="btn btn-ghost btn-sm !p-1" title="Удалить" aria-label="Удалить" onClick={() => deleteSaved(x.id)}>
+                    <button
+                      className="btn btn-ghost btn-sm !p-1"
+                      title="Удалить"
+                      aria-label={`Удалить «${x.name}»`}
+                      onClick={() => {
+                        deleteSaved(x.id);
+                        toast('Проект в корзине — вернуть можно из «Отменённых»', 'info');
+                      }}
+                    >
                       <Trash2 size={12} />
                     </button>
                   </div>

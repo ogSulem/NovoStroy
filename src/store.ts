@@ -50,6 +50,8 @@ interface State {
   showDimensions: boolean;
   history: { past: Project[]; future: Project[] };
   saved: SavedProject[];
+  /** корзина локальных проектов: удаление в браузере тоже обратимо */
+  trash: { entry: SavedProject; deletedAt: number }[];
   toasts: Toast[];
   lastSavedAt: number;
   /** запись в браузере, с которой сейчас работаем (чтобы «Сохранить» обновлял её) */
@@ -90,6 +92,8 @@ interface State {
   applyTemplate: (preset: Project) => void;
   saveCurrent: (name?: string) => void;
   deleteSaved: (id: string) => void;
+  restoreSaved: (id: string) => void;
+  purgeSaved: (id: string) => void;
   duplicateSaved: (id: string) => void;
   openSaved: (id: string) => void;
 }
@@ -111,6 +115,7 @@ export const useStore = create<State>()(
       showDimensions: true,
       history: { past: [], future: [] },
       saved: [],
+      trash: [],
       toasts: [],
       lastSavedAt: 0,
       savedId: null,
@@ -390,9 +395,28 @@ export const useStore = create<State>()(
       deleteSaved: (id) =>
         set((s) => {
           const removed = s.saved.find((x) => x.id === id);
-          if (removed) get().toast(`«${removed.name}» удалён`, 'info');
-          return { saved: s.saved.filter((x) => x.id !== id), savedId: s.savedId === id ? null : s.savedId };
+          return {
+            saved: s.saved.filter((x) => x.id !== id),
+            savedId: s.savedId === id ? null : s.savedId,
+            // удаление в браузере больше не безвозвратно: запись лежит в корзине
+            trash: removed ? [{ entry: removed, deletedAt: Date.now() }, ...s.trash].slice(0, 24) : s.trash,
+          };
         }),
+
+      restoreSaved: (id) => {
+        const item = get().trash.find((x) => x.entry.id === id);
+        if (!item) return;
+        set((s) => ({
+          saved: [item.entry, ...s.saved].slice(0, 24),
+          trash: s.trash.filter((x) => x.entry.id !== id),
+        }));
+        get().toast(`«${item.entry.name}» вернулся в проекты`, 'ok');
+      },
+
+      purgeSaved: (id) =>
+        set((s) => ({
+          trash: s.trash.filter((x) => x.entry.id !== id),
+        })),
 
       duplicateSaved: (id) =>
         set((s) => {
@@ -453,6 +477,7 @@ export const useStore = create<State>()(
         tierBase: s.tierBase,
         theme: s.theme,
         saved: s.saved,
+        trash: s.trash,
         savedId: s.savedId,
         openCloudId: s.openCloudId,
         cloudRev: s.cloudRev,
