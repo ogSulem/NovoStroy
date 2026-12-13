@@ -515,6 +515,36 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   ok('CSV: «Итого» совпадает со сметой', Math.abs(num('Итого с наценкой') - Math.round(cc.cost.total)) <= 1, `${num('Итого с наценкой')}`);
 }
 
+// 22в. нормативные проверки РФ: проёмы ≤ 30 % стены (СП 31-105-2002 п. 4.2.1),
+// антисептик нижней обвязки (п. 4.3.2) и организованная вентиляция утеплённого дома
+{
+  const base = normalizeProject(structuredClone(DEFAULT_PROJECT));
+  const baseAudit = audit(base, computeProject(base));
+  ok('аудит: антисептик обвязки в списке', baseAudit.some((i) => i.title.includes('Антисептик')));
+  ok('аудит: вентиляция утеплённого дома в списке', baseAudit.some((i) => i.title.includes('вентиляция')));
+
+  // «витрина» на всю стену: один проём 5 м шириной при высоте 2,4 м
+  const glazed = structuredClone(DEFAULT_PROJECT);
+  glazed.openings = [
+    { id: 'g1', wall: 'A', kind: 'window', line: 0, bays: 10, width: 5000, bottom: 0, top: 2400, header: 0, supports: 0 },
+    ...glazed.openings.filter((o) => o.wall !== 'A'),
+  ];
+  const gp = normalizeProject(glazed);
+  const gAudit = audit(gp, computeProject(gp));
+  const hit = gAudit.find((i) => i.title.startsWith('Проёмы занимают') && i.title.includes('стены A'));
+  ok('аудит: стеклянная стена ловится по СП 31-105', Boolean(hit), hit?.title);
+  ok('аудит: у такого замечания есть совет', Boolean(hit?.fix));
+
+  // обычный дом не должен получать ложное замечание
+  ok(
+    'аудит: у шаблонов нет ложных замечаний по проёмам',
+    HOUSE_TEMPLATES.every((t) => {
+      const tp = normalizeProject(t.make());
+      return !audit(tp, computeProject(tp)).some((i) => i.title.startsWith('Проёмы занимают'));
+    }),
+  );
+}
+
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой
 {
   for (const t of HOUSE_TEMPLATES) {
