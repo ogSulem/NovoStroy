@@ -2,7 +2,7 @@ import type { Project } from './types';
 import type { Computed } from './calc';
 import { audit } from './audit';
 import { fmt, money } from './cut';
-import { roofGeometry } from './geometry';
+import { battenSpec, roofGeometry } from './geometry';
 
 /**
  * Паспорт дома — то, что заказчик и прораб читают первым.
@@ -158,6 +158,24 @@ export function buildPassport(p: Project, c: Computed): Passport {
               note: p.insulation.enabled ? `R ${fmt(c.thermal.rRoof, 2)} при норме ${c.thermal.req.roof}` : undefined,
             },
             { label: 'Свес', value: `${p.roof.eaveOverhang} мм`, note: 'от стены до края ската' },
+            {
+              label: 'Свес по фронтону',
+              value: `${p.roof.gableOverhang} мм`,
+              note: 'под ветровые стропила и торцевую доску',
+            },
+            {
+              label: 'Конёк',
+              // длина конька с фронтонными свесами: по ней покупают коньковую планку
+              value: `${fmt((p.roof.ridge === 'X' ? p.house.lengthX : p.house.widthY) / 1000 + (p.roof.gableOverhang * 2) / 1000, 2)} м`,
+              note: p.roof.collars === 'none' ? 'без ригелей — висячие стропила' : 'ригели стягивают пары',
+            },
+            {
+              label: 'Обрешётка',
+              value: battenSpec(p.coating.type)
+                ? `${battenSpec(p.coating.type)!.thickness}×${battenSpec(p.coating.type)!.width} мм, шаг ${battenSpec(p.coating.type)!.spacing} мм`
+                : 'сплошной настил',
+              note: battenSpec(p.coating.type) ? 'под покрытие, стык на стропиле' : 'под гибкую черепицу',
+            },
           ]
         : [{ label: 'Кровля', value: 'не считается', note: 'включите в разделе «Крыша»' }],
     },

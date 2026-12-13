@@ -105,6 +105,54 @@ export default function PlanView({ c }: { c: Computed }) {
         );
       })}
 
+      {/* прогон по центру и его столбики: на плане их видно до начала сборки —
+          ровно то, что бригада размечает на первом этапе */}
+      {(() => {
+        const beam = c.members.filter((m) => m.layer === 'floor' && m.kind === 'beam');
+        const cols = c.members.filter((m) => m.layer === 'floor' && m.kind === 'column');
+        const pads = c.members.filter((m) => m.layer === 'floor' && m.kind === 'foundation');
+        if (!beam.length && !cols.length) return null;
+        return (
+          <g aria-label="Прогон перекрытия">
+            {beam.map((m) => {
+              const alongX = m.s[0] >= m.s[2];
+              const len = alongX ? m.s[0] : m.s[2];
+              const x = m.c[0] + L / 2;
+              const y = m.c[2] + W / 2;
+              return (
+                <line
+                  key={m.id}
+                  x1={alongX ? x - len / 2 : x}
+                  y1={alongX ? y : y - len / 2}
+                  x2={alongX ? x + len / 2 : x}
+                  y2={alongX ? y : y + len / 2}
+                  stroke="var(--accent)"
+                  strokeWidth={K * 0.0035}
+                  strokeDasharray={`${K * 0.012} ${K * 0.007}`}
+                  opacity={0.55}
+                />
+              );
+            })}
+            {pads.map((m) => (
+              <rect
+                key={m.id}
+                x={m.c[0] + L / 2 - m.s[0] / 2}
+                y={m.c[2] + W / 2 - m.s[2] / 2}
+                width={m.s[0]}
+                height={m.s[2]}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth={K * 0.0014}
+                opacity={0.7}
+              />
+            ))}
+            {cols.map((m) => (
+              <circle key={m.id} cx={m.c[0] + L / 2} cy={m.c[2] + W / 2} r={K * 0.007} fill="var(--accent)" opacity={0.75} />
+            ))}
+          </g>
+        );
+      })()}
+
       {/* сваи или опоры ленты по периметру */}
       {piles.map((p, i) => (
         <g key={`p${i}`}>
