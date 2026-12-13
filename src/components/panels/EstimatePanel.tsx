@@ -155,6 +155,16 @@ export default function EstimatePanel({ c }: { c: Computed }) {
           <div className="mt-2 text-[11.5px] font-medium" style={{ color: 'var(--text-dim)' }}>
             {fmt(c.totals.floorArea, 1)} м² площадь · себестоимость {money(c.cost.subtotal)}
           </div>
+          {/* маржа — первая цифра, которую спрашивает владелец бизнеса:
+              сумма наценки и доля от итога, а не только абсолютное число */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold">
+            <span style={{ color: 'var(--text-dim)' }}>
+              Наценка {p.marginPct}% · <b className="tnum" style={{ color: 'var(--text)' }}>{money(c.cost.margin)}</b>
+            </span>
+            <span style={{ color: 'var(--text-mute)' }}>
+              {c.cost.total > 0 ? fmt((c.cost.margin / c.cost.total) * 100, 1) : '0'}% от итога
+            </span>
+          </div>
           <div className="mt-3 flex h-1.5 w-full gap-[3px] overflow-hidden rounded-full">
             {stack.map((r) => (
               <div
