@@ -6,6 +6,7 @@ import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
 import { buildSheet, buildSheetText } from '../src/lib/build';
 import { fitBudget } from '../src/lib/budget';
+import { costScope, costScopeText } from '../src/lib/scope';
 import type { Project } from '../src/lib/types';
 
 /**
@@ -600,6 +601,19 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   if (big.variant) {
     const applied = computeProject(normalizeProject(big.variant.config));
     ok('подобранный вариант применим: цена и проверки считаются', applied.cost.total > 0 && Boolean(applied.totals.pieces > 0), `${Math.round(applied.cost.total)} ₽`);
+  }
+}
+
+// 22е. граница сметы: окна и инженерия никогда не попадают в «входит»
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const proj = normalizeProject(t.make());
+    const sc = costScope(proj, computeProject(proj));
+    const text = costScopeText(proj, computeProject(proj));
+    const included = sc.included.map((x) => x.label.toLowerCase()).join(' | ');
+    ok(`граница сметы «${t.name}»: окна не входят`, /окна и двери/.test(sc.excluded.map((x) => x.label.toLowerCase()).join(' | ')));
+    ok(`граница сметы «${t.name}»: список непустой и в двух частях`, sc.included.length >= 4 && text.includes('ВХОДИТ') && text.includes('НЕ ВХОДИТ'));
+    ok(`граница сметы «${t.name}»: отделка и инженерия не выдаются за входящие`, !/отделк|инженер/.test(included));
   }
 }
 

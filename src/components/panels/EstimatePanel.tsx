@@ -1,9 +1,11 @@
 import { Calculator, TrendingUp, Wallet, Hammer, Truck, Percent, Sparkles } from 'lucide-react';
+import { useState } from 'react';
 import { useStore } from '../../store';
 import { Card, Checkbox, NumField, Slider, Stat, Divider, Select } from '../ui';
 import type { Computed } from '../../lib/calc';
 import { fmt, money } from '../../lib/cut';
 import { fitBudget } from '../../lib/budget';
+import { costScope, costScopeText } from '../../lib/scope';
 
 /**
  * Подбор конфигурации под бюджет. Показываем честно: либо ближайший вариант
@@ -36,6 +38,68 @@ function BudgetFit({ onApply }: { onApply: (p: Parameters<typeof fitBudget>[0]) 
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * Граница сметы: что входит в цену, а что заказчик покупает отдельно.
+ * Спор «а окна входят?» возникает на каждом объекте — пусть ответ будет
+ * в интерфейсе, а не только в голове менеджера.
+ */
+function ScopeCard({ c }: { c: Computed }) {
+  const { project, toast } = useStore();
+  const [open, setOpen] = useState(false);
+  const scope = costScope(project, c);
+  const line = (x: { label: string; note: string }, ok: boolean) => (
+    <div className="flex gap-2 py-1 text-[11.5px] leading-snug">
+      <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full" style={{ background: ok ? 'var(--good)' : 'var(--text-mute)' }} />
+      <span className="min-w-0">
+        <b>{x.label}</b>
+        <span style={{ color: 'var(--text-dim)' }}> — {x.note}</span>
+      </span>
+    </div>
+  );
+  return (
+    <Card
+      title="Что входит в смету"
+      desc={open ? 'Полный список — можно отправить заказчику' : `${scope.included.length} позиций входит, ${scope.excluded.length} — нет`}
+      icon={<Hammer size={15} />}
+      right={
+        <button className="btn btn-sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {open ? 'Свернуть' : 'Показать'}
+        </button>
+      }
+    >
+      {open && (
+        <div className="space-y-2">
+          <div>
+            <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wide" style={{ color: 'var(--good)' }}>
+              Входит
+            </div>
+            {scope.included.map((x) => line(x, true))}
+          </div>
+          <div className="border-t pt-2" style={{ borderColor: 'var(--border)' }}>
+            <div className="mb-1 text-[11px] font-extrabold uppercase tracking-wide" style={{ color: 'var(--text-mute)' }}>
+              Не входит
+            </div>
+            {scope.excluded.map((x) => line(x, false))}
+          </div>
+          <button
+            className="btn btn-sm mt-1 w-full"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(costScopeText(project, c));
+                toast('Граница сметы скопирована — вставьте в КП', 'ok');
+              } catch {
+                toast('Браузер не дал доступ к буферу — текст есть на экране', 'warn');
+              }
+            }}
+          >
+            Скопировать для КП
+          </button>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -176,6 +240,8 @@ export default function EstimatePanel({ c }: { c: Computed }) {
         {/* подбор под бюджет: менеджер не щёлкает вариантами вручную */}
         {p.budget > 0 && <BudgetFit onApply={applyTier} />}
       </Card>
+
+      <ScopeCard c={c} />
 
       <Card title="Цены и нормы" desc="Смета пересчитывается сразу" icon={<Calculator size={15} />}>
         <div className="grid grid-cols-2 gap-2.5">
