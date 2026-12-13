@@ -704,17 +704,36 @@ export function buildFloor(h: HouseConfig, floor: FloorCfg): Member[] {
   const sec: Section = { thickness: floor.joistThickness, width: floor.joistHeight };
   // лага укладывается между продольными обвязками — концы не врезаем в доску обвязки
   const joistSpan = Math.max(200, W - 2 * floor.joistThickness);
+  const beamHalf = 50; // половина толщины центрального прогона, мм
   for (let i = 0; i <= n; i++) {
     const x = -L / 2 + (i * L) / n;
     // крайние лаги — это и есть торцевая обвязка, отдельной доской их не дублируем
     if (Math.abs(Math.abs(x) - L / 2) < 1) continue;
-    out.push({
-      id: uid('fj'),
-      kind: 'joist',
-      c: [x, joistMid, 0],
-      s: [floor.joistThickness, floor.joistHeight, joistSpan],
-      lumber: { section: sec, length: joistSpan },
-    });
+    if (W > 4500) {
+      // С прогоном по центру лага — две доски, стык строго НА прогоне: каждая
+      // половина опирается на прогон и на обвязку. Раньше лага шла цельной на
+      // 7–10 м (такой доски не продают), а её стык из раскроя попадал куда
+      // угодно, лишь бы кратно шагу стоек.
+      const len = Math.round(W / 2 - floor.joistThickness - beamHalf);
+      for (const side of [-1, 1]) {
+        const zc = (side * (W / 2 - floor.joistThickness - beamHalf)) / 2;
+        out.push({
+          id: uid('fj'),
+          kind: 'joist',
+          c: [x, joistMid, zc],
+          s: [floor.joistThickness, floor.joistHeight, len],
+          lumber: { section: sec, length: len },
+        });
+      }
+    } else {
+      out.push({
+        id: uid('fj'),
+        kind: 'joist',
+        c: [x, joistMid, 0],
+        s: [floor.joistThickness, floor.joistHeight, joistSpan],
+        lumber: { section: sec, length: joistSpan },
+      });
+    }
   }
   // rim joists (обвязка по периметру): продольные идут во всю длину, торцевые
   // встают МЕЖДУ ними — иначе на углах перекрытия две доски лежали друг в друге

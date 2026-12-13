@@ -1015,6 +1015,33 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 35. лаги: с прогоном по центру каждая лага — две доски, стык строго на прогоне,
+// и ни одна лага не длиннее доски со склада (10 м лаги не продаются)
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const tp = normalizeProject(t.make());
+    const tc = computeProject(tp);
+    const stock = Math.max(...tp.stockLengths);
+    const joists = tc.members.filter((m) => m.layer === 'floor' && m.kind === 'joist');
+    const beam = tc.members.find((m) => m.layer === 'floor' && m.kind === 'beam');
+    ok(
+      `«${t.name}»: лаги не длиннее доски ${stock} мм`,
+      joists.every((m) => m.lumber!.length <= stock + 1),
+      [...new Set(joists.map((m) => Math.round(m.lumber!.length)))].join(',') + ' мм',
+    );
+    if (beam) {
+      // стык каждой лаги (внутренний торец) должен лежать на прогоне
+      const beamHalf = beam.s[2] / 2;
+      const inner = joists.map((m) => Math.abs(m.c[2]) - m.s[2] / 2);
+      ok(
+        `«${t.name}»: стык лаг на прогоне`,
+        inner.every((v) => v <= beamHalf + 1),
+        `зазор до прогона ${Math.max(...inner.map((v) => Math.round(v)))} мм`,
+      );
+    }
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);
