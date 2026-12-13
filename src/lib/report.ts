@@ -5,6 +5,7 @@ import { roofGeometry, autoHeader, openingRect } from './geometry';
 import { audit } from './audit';
 import { buildTiers } from './tiers';
 import { buildPassport } from './passport';
+import { costScope } from './scope';
 
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string));
 
@@ -89,6 +90,15 @@ export function buildReportHtml(p: Project, c: Computed): string {
     )
     .join('')}</tbody></table>
 <p class="dim" style="color:#6a1dda"><b>${esc(passport.checks.headline)}</b></p>`;
+
+  // граница сметы — в договор: спор «окна входят?» закрывается до подписания
+  const scope = costScope(p, c);
+  const scopeBlock = `<table><tbody>
+<tr><td colspan="2" style="padding-top:2px"><b style="color:#12a06b;text-transform:uppercase;letter-spacing:.06em;font-size:10px">Входит в смету</b></td></tr>
+${scope.included.map((x) => `<tr><td><b>${esc(x.label)}</b><span class="dim">${esc(x.note)}</span></td><td class="r" style="color:#12a06b">✓</td></tr>`).join('')}
+<tr><td colspan="2" style="padding-top:10px"><b style="color:#c47a10;text-transform:uppercase;letter-spacing:.06em;font-size:10px">Не входит — заказчик покупает отдельно</b></td></tr>
+${scope.excluded.map((x) => `<tr><td><b>${esc(x.label)}</b><span class="dim">${esc(x.note)}</span></td><td class="r dim">—</td></tr>`).join('')}
+</tbody></table>`;
 
   const B = p.branding;
   const issues = audit(p, c);
@@ -214,6 +224,9 @@ ${budgetLine ? `<div class="kpis">${budgetLine}</div>` : ''}
 <h2>Смета по разделам</h2>
 ${costBlock}
 <p class="dim">Себестоимость включает материалы, работы и доставку; итог — с наценкой. Позиции материалов указаны без наценки.</p>
+
+<h2>Граница сметы</h2>
+${scopeBlock}
 
 <h2>Карта раскроя (склад: ${p.stockLengths.join(' / ')} мм)</h2>
 ${cuts}
