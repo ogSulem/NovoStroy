@@ -1,11 +1,46 @@
-import { Calculator, TrendingUp, Wallet, Hammer, Truck, Percent } from 'lucide-react';
+import { Calculator, TrendingUp, Wallet, Hammer, Truck, Percent, Sparkles } from 'lucide-react';
 import { useStore } from '../../store';
 import { Card, Checkbox, NumField, Slider, Stat, Divider, Select } from '../ui';
 import type { Computed } from '../../lib/calc';
 import { fmt, money } from '../../lib/cut';
+import { fitBudget } from '../../lib/budget';
+
+/**
+ * Подбор конфигурации под бюджет. Показываем честно: либо ближайший вариант
+ * с запасом, либо «в бюджет не влезть» с минимальной ценой. Применение —
+ * одна кнопка, дальше проект живёт обычной жизнью.
+ */
+function BudgetFit({ onApply }: { onApply: (p: Parameters<typeof fitBudget>[0]) => void }) {
+  const { project, toast } = useStore();
+  const fit = fitBudget(project, project.prices.budget);
+  return (
+    <div className="mt-2.5 rounded-xl border p-2.5" style={{ borderColor: 'var(--border)', background: 'var(--panel-2)' }}>
+      <div className="flex items-start gap-2">
+        <Sparkles size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--accent)' }} />
+        <div className="min-w-0">
+          <div className="text-[11.5px] font-extrabold">Подбор под бюджет</div>
+          <p className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--text-dim)' }}>
+            {fit.message}
+          </p>
+        </div>
+      </div>
+      {fit.variant && (
+        <button
+          className="btn btn-sm mt-2 min-h-9 w-full"
+          onClick={() => {
+            onApply(fit.variant!.config);
+            toast(`Применён вариант «${fit.variant!.name}» — ${money(fit.total)}`, 'ok');
+          }}
+        >
+          Применить «{fit.variant.name}» · {money(fit.total)}
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function EstimatePanel({ c }: { c: Computed }) {
-  const { project, setProject } = useStore();
+  const { project, setProject, applyTier } = useStore();
   const p = project.prices;
   const set = (v: Partial<typeof p>) => setProject((proj) => void Object.assign(proj.prices, v));
   const budgetPct = p.budget > 0 ? Math.min(100, (c.cost.total / p.budget) * 100) : 0;
@@ -138,6 +173,8 @@ export default function EstimatePanel({ c }: { c: Computed }) {
             )}
           </div>
         </div>
+        {/* подбор под бюджет: менеджер не щёлкает вариантами вручную */}
+        {p.budget > 0 && <BudgetFit onApply={applyTier} />}
       </Card>
 
       <Card title="Цены и нормы" desc="Смета пересчитывается сразу" icon={<Calculator size={15} />}>

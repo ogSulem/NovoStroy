@@ -5,6 +5,7 @@ import { audit } from '../src/lib/audit';
 import { HOUSE_TEMPLATES } from '../src/lib/templates';
 import { toCsv, buildReportHtml } from '../src/lib/report';
 import { buildSheet, buildSheetText } from '../src/lib/build';
+import { fitBudget } from '../src/lib/budget';
 import type { Project } from '../src/lib/types';
 
 /**
@@ -568,6 +569,38 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
   const text = buildSheetText(normalizeProject(DEFAULT_PROJECT), computeProject(normalizeProject(DEFAULT_PROJECT)));
   ok('лист сборки текстом: без NaN и с порядком шагов', !/NaN|undefined/.test(text) && /1\. /.test(text) && /2\. /.test(text));
+}
+
+// 22д. подбор под бюджет: вариант не дороже бюджета, инженерно и по теплу проходит
+{
+  const base = normalizeProject(structuredClone(DEFAULT_PROJECT));
+  const baseTotal = computeProject(base).cost.total;
+  // заведомо больше — должен предложить премиум или стандарт
+  const big = fitBudget(base, baseTotal * 2);
+  ok('бюджет ×2: предложен вариант не дороже бюджета', Boolean(big.variant) && big.total <= baseTotal * 2, `${Math.round(big.total)} ₽`);
+  ok('бюджет ×2: предложенный вариант проходит проверки', Boolean(big.variant?.ok && big.variant?.thermalOk));
+
+  // в притык к текущей сумме — не дороже, чем сейчас
+  const tight = fitBudget(base, baseTotal);
+  ok('бюджет = текущий итог: решение влезает', Boolean(tight.variant) && tight.total <= baseTotal + 1, `${Math.round(tight.total)} ≤ ${Math.round(baseTotal)}`);
+
+  // маленький бюджет — честный отказ с минимальной ценой, а не пустой экран
+  const small = fitBudget(base, baseTotal * 0.4);
+  ok('малый бюджет: честное «не влезть» с минимальной ценой', !small.variant && /минимум/i.test(small.message), small.message.slice(0, 60));
+  // «минимум» из сообщения — это реальная цена самой дешёвой безопасной
+  // конфигурации, а не заглушка: сравниваем с экономным вариантом из tiers
+  const econ = buildTiers(base).find((t) => t.id === 'econ');
+  ok(
+    'малый бюджет: минимум не выше экономного варианта',
+    Boolean(econ) && small.total <= econ!.total + 1,
+    `${Math.round(small.total)} против ${Math.round(econ?.total ?? 0)}`,
+  );
+
+  // применение подобранного варианта не ломает проект: цена и проверки считаются
+  if (big.variant) {
+    const applied = computeProject(normalizeProject(big.variant.config));
+    ok('подобранный вариант применим: цена и проверки считаются', applied.cost.total > 0 && Boolean(applied.totals.pieces > 0), `${Math.round(applied.cost.total)} ₽`);
+  }
 }
 
 // 23. смета сходится: позиции + работы + доставка = себестоимость, итог с наценкой
