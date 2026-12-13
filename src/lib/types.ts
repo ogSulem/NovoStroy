@@ -220,6 +220,8 @@ export type MemberKind =
   | 'joist'
   | 'ridge'
   | 'collar'
+  /** ветровое (лобовое) стропило по фронтонному свесу */
+  | 'barge'
   | 'corner'
   | 'sheathing'
   | 'roof'
@@ -233,6 +235,8 @@ export type MemberKind =
   | 'block'
   | 'beam'
   | 'post'
+  /** столбик под прогон перекрытия: работает на сжатие, стоит на подушке */
+  | 'column'
   | 'pile'
   | 'foundation'
   | 'skirt'

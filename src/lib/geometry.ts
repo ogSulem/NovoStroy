@@ -468,6 +468,32 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
     }
   }
 
+  // Ветровые (лобовые) стропила по фронтонным свесам: без них лист кровли на
+  // 300–400 мм выступает за крайние стропила «в воздух», и на раскрое нечего
+  // ставить под торцевую доску. Одно стропило на каждый скат с каждого торца.
+  if (roof.gableOverhang > 0) {
+    const halfAlong = (alongX ? h.lengthX : h.widthY) / 2;
+    for (const edge of [-1, 1]) {
+      const u = edge * (halfAlong + roof.gableOverhang - rafterSec.thickness / 2);
+      for (const side of [-1, 1]) {
+        const midY = topOfWall + rise - (rafterLen / 2) * Math.sin(slope);
+        const midSpan = (side * (run + eave)) / 2;
+        out.push({
+          id: uid('bg'),
+          kind: 'barge',
+          c: alongX ? [u, midY, midSpan] : [midSpan, midY, u],
+          s: alongX
+            ? [rafterSec.thickness, rafterSec.width, rafterLen]
+            : [rafterLen, rafterSec.width, rafterSec.thickness],
+          rot: alongX
+            ? { axis: [1, 0, 0], angle: side * slope }
+            : { axis: [0, 0, 1], angle: -side * slope },
+          lumber: { section: rafterSec, length: rafterLen },
+        });
+      }
+    }
+  }
+
   // Коньковый прогон держит стойки фронтонов, а между ним и обвязкой нужны
   // подкосы: без них прогон в пролёте 8–12 м работает на изгиб один.
   // Показываем их в каркасе — это те доски, которые покупают и ставят.
@@ -647,11 +673,30 @@ export function sheathingPieces(
 }
 
 /** Половое перекрытие: лаги с шагом, обвязка по периметру, обшивка, утепление. */
-export function buildFloor(h: HouseConfig, floor: { joistThickness: number; joistHeight: number; spacing: number }): Member[] {
+type FloorCfg = {
+  joistThickness: number;
+  joistHeight: number;
+  spacing: number;
+  /**
+   * Отметка, на которую можно опереть столбики прогона (низ фундамента), мм.
+   * `null` — опереть не на что: прогон подвешивают к лагам короткими брусками.
+   */
+  supportY?: number | null;
+  /** толщина настила пола, мм: от неё зависит отметка «чистого пола» (0.000) */
+  deckThickness?: number;
+};
+
+export function buildFloor(h: HouseConfig, floor: FloorCfg): Member[] {
   const out: Member[] = [];
   const L = h.lengthX;
   const W = h.widthY;
   const n = Math.max(1, Math.round(L / floor.spacing));
+  // Чистый пол — это 0.000, из него считаются стены. Значит лаги висят НИЖЕ
+  // настила, а настил занимает верхние 20 мм: иначе настил вставал в толщу
+  // нижней обвязки стены, а обвязка перекрытия не доставала до фундамента.
+  const dt = Math.max(0, floor.deckThickness ?? 20);
+  const joistTop = -dt;
+  const joistMid = joistTop - floor.joistHeight / 2;
   const sec: Section = { thickness: floor.joistThickness, width: floor.joistHeight };
   // лага укладывается между продольными обвязками — концы не врезаем в доску обвязки
   const joistSpan = Math.max(200, W - 2 * floor.joistThickness);
@@ -662,7 +707,7 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
     out.push({
       id: uid('fj'),
       kind: 'joist',
-      c: [x, -floor.joistHeight / 2, 0],
+      c: [x, joistMid, 0],
       s: [floor.joistThickness, floor.joistHeight, joistSpan],
       lumber: { section: sec, length: joistSpan },
     });
@@ -673,7 +718,7 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
     out.push({
       id: uid('rim'),
       kind: 'rim',
-      c: [0, -floor.joistHeight / 2, z],
+      c: [0, joistMid, z],
       s: [L, floor.joistHeight, floor.joistThickness],
       lumber: { section: sec, length: L },
     });
@@ -683,32 +728,62 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
     out.push({
       id: uid('rim'),
       kind: 'rim',
-      c: [x, -floor.joistHeight / 2, 0],
+      c: [x, joistMid, 0],
       s: [floor.joistThickness, floor.joistHeight, rimSpan],
       lumber: { section: sec, length: rimSpan },
     });
   }
-  // прогон (балка) по центру, если пролёт лаг больше 4,5 м
+  // Прогон по центру нужен, когда пролёт лаг больше 4,5 м. Под ним ставятся
+  // столбики с подушками до уровня фундамента — тогда нагрузка уходит в грунт,
+  // а не «висит» под полом. Если фундамента нет, прогон подвешивают к лагам.
   if (W > 4500) {
+    const beamTop = joistTop - floor.joistHeight;
+    const beamH = 180;
+    const beamBottom = beamTop - beamH;
     out.push({
       id: uid('beam'),
       kind: 'beam',
-      c: [0, -floor.joistHeight - 90, 0],
-      s: [L, 180, 100],
-      lumber: { section: { thickness: 100, width: 180 }, length: L },
+      c: [0, beamTop - beamH / 2, 0],
+      s: [L, beamH, 100],
+      lumber: { section: { thickness: 100, width: beamH }, length: L },
     });
-    const posts = Math.max(2, Math.round(L / 2500) + 1);
+    // столбики отступают от торцов на 300 мм: под прогоном у самого края
+    // стоит ростверк, дублировать его столбиком и подушкой не нужно.
+    // Без фундамента опереть прогон не на что — он работает как балка на
+    // обвязке, и «подвесы» в воздухе под полом не рисуем.
+    const inset = Math.min(300, L / 4);
+    const span = Math.max(200, L - inset * 2);
+    const posts = floor.supportY == null ? 0 : Math.max(2, Math.round(L / 2500) + 1);
     for (let i = 0; i < posts; i++) {
-      const x = -L / 2 + (i * L) / (posts - 1);
-      // стойка стоит ПОД прогоном: её верх — низ прогона, иначе детали
-      // пересекались, а в разрезе стойка «прорастала» сквозь балку
-      out.push({
-        id: uid('post'),
-        kind: 'block',
-        c: [x, -floor.joistHeight - 180 - 50, 0],
-        s: [100, 100, 100],
-        lumber: { section: { thickness: 100, width: 100 }, length: 100 },
-      });
+      const x = -span / 2 + (i * span) / (posts - 1);
+      const support = floor.supportY;
+      if (support != null && support < beamBottom - 40) {
+        // столбик: от низа прогона до подушки, подушка уходит в грунт
+        const postH = Math.round(beamBottom - support);
+        out.push({
+          id: uid('col'),
+          kind: 'column',
+          // прогон опирается на столбик, а не наоборот: верх столбика = низ балки
+          c: [x, beamBottom - postH / 2, 0],
+          s: [100, postH, 100],
+          lumber: { section: { thickness: 100, width: 100 }, length: postH },
+        });
+        out.push({
+          id: uid('pad'),
+          kind: 'foundation',
+          c: [x, support - 100, 0],
+          s: [400, 200, 400],
+        });
+      } else {
+        // подвес: короткий брусок под балкой, ни до какого грунта не достаёт
+        out.push({
+          id: uid('post'),
+          kind: 'column',
+          c: [x, beamBottom - 60, 0],
+          s: [90, 120, 90],
+          lumber: { section: { thickness: 90, width: 90 }, length: 120 },
+        });
+      }
     }
   }
 
@@ -726,7 +801,7 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
       out.push({
         id: uid('blk'),
         kind: 'block',
-        c: [cx, -floor.joistHeight / 2, z],
+        c: [cx, joistMid, z],
         s: [Math.max(60, x1 - x0 - floor.joistThickness), floor.joistHeight - 10, floor.joistThickness],
         lumber: { section: sec, length: Math.round(Math.max(60, x1 - x0 - floor.joistThickness)) },
       });
@@ -736,8 +811,8 @@ export function buildFloor(h: HouseConfig, floor: { joistThickness: number; jois
   out.push({
     id: uid('deck'),
     kind: 'frame',
-    c: [0, 10, 0],
-    s: [L, 20, W],
+    c: [0, -dt / 2, 0],
+    s: [L, dt, W],
     opacity: 0.55,
   });
   return out.map((m) => ({ ...m, layer: 'floor' as const }));

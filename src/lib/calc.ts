@@ -541,7 +541,6 @@ export function computeProject(input: Project): Computed {
   }
   const { members } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
   const roofMembers = buildRoof(p.house, p.roof);
-  const floorMembers = p.floor.enabled ? buildFloor(p.house, p.floor) : [];
   // верх фундамента — низ перекрытия (обвязка + лаги + настил), а не «нулевая отметка»:
   // иначе сваи и лента прорастали сквозь лаги и торчали внутри дома
   const deckThkMm = p.floor.deck === 'none' ? 0 : p.floor.deck === 'board' ? 28 : p.floor.deck === 'osb22' ? 22 : 18;
@@ -553,6 +552,19 @@ export function computeProject(input: Project): Computed {
     p.foundation.frostDepth,
     -floorThk,
   );
+  // Прогон перекрытия лежит ПОД лагами (классический узел свайного пола: лаги
+  // на прогон, прогон на столбики). Столбики идут до подушек, заложенных ниже
+  // глубины промерзания, — тогда нагрузка доходит до грунта, а не висит под
+  // полом. Без фундамента опереть не на что: прогон подшивают к лагам.
+  const foundBottom = foundation.members.length
+    ? Math.min(...foundation.members.map((m) => m.c[1] - m.s[1] / 2))
+    : 0;
+  // подушка столбика встаёт на ту же глубину, что подошва свай и ленты, —
+  // иначе в разрезе опоры прогона висели выше фундамента
+  const supportY = p.foundation.type === 'none' ? null : Math.round(foundBottom) + 200;
+  const floorMembers = p.floor.enabled
+    ? buildFloor(p.house, { ...p.floor, supportY, deckThickness: deckThkMm })
+    : [];
   const allMembers = [...members, ...roofMembers, ...floorMembers, ...foundation.members];
 
   // ---- lumber cut requests
@@ -1319,6 +1331,8 @@ function roleLabel(kind: string, s: { thickness: number; width: number }) {
       return 'угол';
     case 'rafter':
       return 'стропило';
+    case 'barge':
+      return 'ветровое стропило';
     case 'joist':
       return 'балка / лага';
     case 'ridge':
@@ -1333,6 +1347,8 @@ function roleLabel(kind: string, s: { thickness: number; width: number }) {
       return 'ригель';
     case 'post':
       return 'подкос прогона';
+    case 'column':
+      return 'стойка прогона';
     case 'window':
       return 'обвязка окна';
     case 'leaf':

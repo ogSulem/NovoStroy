@@ -103,6 +103,9 @@ const MAT = {
   }),
   // полотно двери и ворот: дерево темнее каркаса — дверь отличается от стены
   leaf: new THREE.MeshStandardMaterial({ color: '#8a6a48', roughness: 0.72, metalness: 0.04 }),
+  // обвязка окна в готовом доме: белый наличник, окно читается как окно,
+  // а не как дыра в стене со стеклом
+  trim: new THREE.MeshStandardMaterial({ color: '#f2ede4', roughness: 0.55, metalness: 0.03 }),
   foundation: new THREE.MeshStandardMaterial({ color: '#a9a6ae', roughness: 0.95, metalness: 0.02 }),
   foundationDark: new THREE.MeshStandardMaterial({ color: '#4a4752', roughness: 0.95, metalness: 0.02 }),
 };
@@ -121,7 +124,16 @@ function InstancedMembers({ members, role }: { members: Member[]; role: MemberRo
       if (role === 'foundation') return 'foundation';
       if (role === 'glass') return m.kind === 'leaf' ? 'leaf' : 'glass';
       if (m.kind === 'frame') return 'deck';
-      if (m.kind === 'rafter' || m.kind === 'ridge' || m.kind === 'joist' || m.kind === 'collar') return 'roofFrame';
+      if (m.kind === 'window') return 'trim';
+      if (
+        m.kind === 'rafter' ||
+        m.kind === 'barge' ||
+        m.kind === 'ridge' ||
+        m.kind === 'joist' ||
+        m.kind === 'collar' ||
+        m.kind === 'post'
+      )
+        return 'roofFrame';
       return (m.wall as WallId) === 'B' || (m.wall as WallId) === 'D' ? 'lumberB' : 'lumberA';
     };
     const buckets = new Map<string, { mat: THREE.Material; list: Member[] }>();
@@ -573,7 +585,11 @@ function Scene({
   // Детали разложены по узлам явной меткой: иначе лаги пола (kind 'joist')
   // попадали в «Крышу» и висели под скатом вместо потолочных балок.
   const roofMembers = members.filter((m) => m.layer === 'roof' || (!m.wall && !m.layer && m.kind !== 'pile' && m.kind !== 'foundation'));
-  const foundationMembers = members.filter((m) => m.layer === 'foundation' || m.kind === 'pile' || m.kind === 'foundation');
+  // подушки столбиков прогона идут в «пол», а не в фундамент: иначе в разрезе
+  // они рисовались дважды — и как фундамент, и как деталь перекрытия
+  const foundationMembers = members.filter(
+    (m) => m.layer === 'foundation' || ((m.kind === 'pile' || m.kind === 'foundation') && m.layer !== 'floor'),
+  );
   // в готовом доме фундамент виден только по краю цоколя: «ножки» сквозь сетку выглядят как опоры
   const foundationVisible = view === 'walls' || view === 'roof';
   const roofFrame = roofMembers.filter((m) => m.kind !== 'roof');
@@ -661,6 +677,13 @@ function Scene({
           <group>
             <InstancedMembers members={wallMembers.filter((m) => m.kind !== 'glass')} role="wall" />
             {showFrame && <Outlines members={wallMembers.filter((m) => m.kind !== 'glass')} color={isDark ? '#d9c6ff' : '#5b34a8'} />}
+          </group>
+        )}
+        {/* обвязка проёмов в готовом доме: без неё окно читалось как дыра со
+            стеклом — в «Доме» стены оболочка, а наличник должен остаться */}
+        {shell && (
+          <group>
+            <InstancedMembers members={wallMembers.filter((m) => m.kind === 'window')} role="wall" />
           </group>
         )}
         {/* заполнение проёмов: в режиме «Крыша» стен нет, и стёкла висели бы в воздухе */}
@@ -823,11 +846,15 @@ export default function HouseModel({
       // «конёк» без цифры висел над домом как случайное слово: теперь подпись
       // несёт высоту конька и стоит вплотную к нему, а не в воздухе
       if (model.roof.enabled) {
-        const riseMm = Math.round(model.rise * 1000);
+        // подпись ставим у торца конька, а не над серединой дома: так она читается
+        // как выноска на чертеже и не «висит» над скатом в воздухе
+        const gable = (model.roof.gableOverhang ?? 0) * 0.001;
+        // отметка от 0.000 (уровень чистого пола): так её пишут в проекте
+        const riseText = `${(model.wallHeight + model.rise).toFixed(2).replace('.', ',')} м`;
         out.push({
           key: 'peak',
-          pos: [0, model.wallHeight + model.rise + 0.18, 0],
-          text: `конёк +${riseMm.toLocaleString('ru-RU')}`,
+          pos: [0, model.wallHeight + model.rise + 0.06, gable + 0.08],
+          text: `конёк +${riseText}`,
           variant: 'peak',
         });
       }

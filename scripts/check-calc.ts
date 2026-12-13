@@ -895,6 +895,70 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   ok('все цены схемы доступны в интерфейсе', inSchema.length === priceKeys.length, `${inSchema.length}/${priceKeys.length}`);
 }
 
+// 31. узел перекрытия и фундамента собран по отметкам: настил — верх пола (0.000),
+// лаги под ним, обвязка пола на оголовках, прогон под лагами на столбиках,
+// столбики — на подушках той же глубины, что подошва фундамента
+{
+  for (const type of ['piles', 'screw', 'strip', 'usp', 'none'] as const) {
+    const base = structuredClone(DEFAULT_PROJECT);
+    const fp = normalizeProject({ ...base, foundation: { ...base.foundation, type } });
+    const fc = computeProject(fp);
+    const top = (sel: (m: (typeof fc.members)[number]) => boolean) =>
+      Math.max(...fc.members.filter(sel).map((m) => m.c[1] + m.s[1] / 2));
+    const bottom = (sel: (m: (typeof fc.members)[number]) => boolean) =>
+      Math.min(...fc.members.filter(sel).map((m) => m.c[1] - m.s[1] / 2));
+    const deck = fc.members.filter((m) => m.layer === 'floor' && m.kind === 'frame');
+    const joistTop = top((m) => m.layer === 'floor' && (m.kind === 'joist' || m.kind === 'rim'));
+    const rimBottom = bottom((m) => m.layer === 'floor' && m.kind === 'rim');
+    const foundTop = fc.members.filter((m) => m.kind === 'pile' || (m.kind === 'foundation' && !m.wall));
+    const foundTopY = foundTop.length ? Math.max(...foundTop.map((m) => m.c[1] + m.s[1] / 2)) : 0;
+    ok(`фундамент «${type}»: настил на 0.000`, deck.length > 0 && Math.abs(top((m) => m.kind === 'frame' && m.opacity != null)) < 1, `${Math.round(top((m) => m.kind === 'frame' && m.opacity != null))} мм`);
+    ok(`фундамент «${type}»: лаги под настилом`, joistTop <= bottom((m) => m.layer === 'floor' && m.kind === 'frame') + 1, `лаги ${Math.round(joistTop)}, низ настила ${Math.round(bottom((m) => m.layer === 'floor' && m.kind === 'frame'))}`);
+    ok(
+      `фундамент «${type}»: обвязка пола опирается на фундамент`,
+      type === 'none' || Math.abs(rimBottom - foundTopY) <= 1,
+      `рим ${Math.round(rimBottom)}, верх фундамента ${Math.round(foundTopY)}`,
+    );
+    // прогон: либо под ним столбики до подушек, либо (без фундамента) он подвешен
+    const beam = fc.members.filter((m) => m.layer === 'floor' && m.kind === 'beam');
+    if (beam.length) {
+      const beamBottom = Math.min(...beam.map((m) => m.c[1] - m.s[1] / 2));
+      const columns = fc.members.filter((m) => m.layer === 'floor' && m.kind === 'column');
+      if (type === 'none') {
+        ok('фундамент «none»: прогон без опор в воздухе', columns.length === 0, `${columns.length} опор`);
+      } else {
+        ok(`фундамент «${type}»: прогон под лагами и на опорах`, columns.length >= 2 && Math.abs(top((m) => m.kind === 'column') - beamBottom) <= 1, `${columns.length} опор, зазор ${Math.round(beamBottom - top((m) => m.kind === 'column'))} мм`);
+      }
+      if (type !== 'none') {
+        const pads = fc.members.filter((m) => m.layer === 'floor' && m.kind === 'foundation');
+        const padBottom = bottom((m) => m.layer === 'floor' && m.kind === 'foundation');
+        const foundBottom = bottom((m) => m.kind === 'pile' || (m.kind === 'foundation' && !m.wall));
+        ok(
+          `фундамент «${type}»: подушки столбиков на глубине подошвы фундамента`,
+          pads.length > 0 && Math.abs(padBottom - foundBottom) <= 1,
+          `подушки ${Math.round(padBottom)}, подошва ${Math.round(foundBottom)} мм`,
+        );
+      }
+    }
+  }
+}
+
+// 32. ветровые стропила: по фронтонному свесу стоят крайние стропила, иначе
+// лист кровли выступает за последнюю доску и на раскрое нечего крепить
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const tp = normalizeProject(t.make());
+    const tc = computeProject(tp);
+    const barge = tc.members.filter((m) => m.kind === 'barge');
+    const rafters = tc.members.filter((m) => m.kind === 'rafter');
+    const half = (tp.roof.ridge === 'X' ? tp.house.lengthX : tp.house.widthY) / 2;
+    const expected = half + tp.roof.gableOverhang;
+    const outer = barge.length ? Math.max(...barge.map((m) => Math.abs(tp.roof.ridge === 'X' ? m.c[0] : m.c[2]) + m.s[tp.roof.ridge === 'X' ? 0 : 2] / 2)) : 0;
+    ok(`«${t.name}»: ветровое стропило по свесу ${tp.roof.gableOverhang} мм`, barge.length === 4 && Math.abs(outer - expected) < 80, `${barge.length} шт, край ${Math.round(outer)} из ${Math.round(expected)} мм`);
+    ok(`«${t.name}»: рядовые стропила не выходят за обвязку`, rafters.every((m) => Math.abs(tp.roof.ridge === 'X' ? m.c[0] : m.c[2]) <= half + 1), `${rafters.length} шт`);
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);

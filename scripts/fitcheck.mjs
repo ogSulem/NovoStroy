@@ -40,7 +40,7 @@ function corners(m) {
 }
 
 // 'post' — подкос под коньковый прогон: он законно стоит выше обвязки стены
-const ROOF_PARTS = ['ridge', 'rafter', 'roof', 'collar', 'joist', 'post'];
+const ROOF_PARTS = ['ridge', 'rafter', 'barge', 'roof', 'collar', 'joist', 'post'];
 let failed = 0;
 
 for (const t of HOUSE_TEMPLATES) {
@@ -67,7 +67,7 @@ for (const t of HOUSE_TEMPLATES) {
     for (const [x, y, z] of corners(m)) {
       if (Math.abs(x) > limX + 1) issues.push(m.kind + ': X ' + Math.round(x) + ' > ' + Math.round(limX));
       if (Math.abs(z) > limZ + 1) issues.push(m.kind + ': Z ' + Math.round(z) + ' > ' + Math.round(limZ));
-      if (m.kind === 'rafter' && y > plane(x, z) + 1) issues.push('rafter: Y ' + Math.round(y) + ' над плоскостью ' + Math.round(plane(x, z)));
+      if ((m.kind === 'rafter' || m.kind === 'barge') && y > plane(x, z) + 1) issues.push('rafter: Y ' + Math.round(y) + ' над плоскостью ' + Math.round(plane(x, z)));
       if (!m.wall && !roofPart && y > H + 1) issues.push(m.kind + ': Y ' + Math.round(y) + ' выше стены ' + H);
     }
   }
