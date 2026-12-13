@@ -7,6 +7,53 @@ import CutBoard from '../CutBoard';
 import { fmt, money } from '../../lib/cut';
 import { plural } from '../../lib/plural';
 
+/** Остатки досок, которые ещё годятся в дело: короче 300 мм — уже дрова,
+ *  а 300–1200 мм — подкладки, обрешётка свесов, усиление проёмов. */
+const USABLE = 300;
+
+/**
+ * Обрезки в дело. Отход в процентах ничего не говорит мастеру: важно, сколько
+ * остатков реально можно закрыть обрешётку свесов, подкладки и подъём лесов,
+ * и сколько уйдёт в дрова. Считаем по фактическим остаткам каждой доски.
+ */
+function Offcuts({ c }: { c: Computed }) {
+  const rests: number[] = [];
+  for (const g of c.cuts) for (const b of g.boards) {
+    const rest = b.stock - b.used;
+    if (rest >= USABLE) rests.push(rest);
+  }
+  if (rests.length === 0) return null;
+  const buckets = [
+    { from: 1500, to: Infinity, label: 'от 1500 мм', use: 'перемычки, укосины' },
+    { from: 800, to: 1500, label: '800–1500 мм', use: 'обрешётка, подкладки' },
+    { from: USABLE, to: 800, label: '300–800 мм', use: 'клинья, подпорки' },
+  ].map((b) => {
+    const items = rests.filter((r) => r >= b.from && r < b.to);
+    return { ...b, count: items.length, total: items.reduce((s, r) => s + r, 0) };
+  });
+  const totalRest = rests.reduce((s, r) => s + r, 0);
+  return (
+    <Card title="Остатки в дело" desc="Их видно на карте раскроя — не выбрасывайте сразу" icon={<Boxes size={15} />}>
+      <div className="space-y-1">
+        {buckets.map((b) => (
+          <div key={b.label} className="flex items-baseline justify-between gap-2 text-[11.5px]">
+            <span style={{ color: 'var(--text-dim)' }}>{b.label}</span>
+            <span className="tnum whitespace-nowrap font-bold">
+              {b.count} шт · {fmt(b.total / 1000, 1)} м
+            </span>
+            <span className="hidden text-[11px] sm:block" style={{ color: 'var(--text-mute)' }}>
+              {b.use}
+            </span>
+          </div>
+        ))}
+        <div className="mt-1 border-t pt-1 text-[11px]" style={{ borderColor: 'var(--border)', color: 'var(--text-mute)' }}>
+          Всего годных остатков {fmt(totalRest / 1000, 1)} м — из них можно резать мелочь без новой закупки.
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export default function CutsPanel({ c }: { c: Computed }) {
   const { project } = useStore();
   const [open, setOpen] = useState<string | null>(c.cuts[0]?.key ?? null);
@@ -26,6 +73,8 @@ export default function CutsPanel({ c }: { c: Computed }) {
           <Stat label="Длина реза" value={fmt(c.totals.cutLength, 0)} unit="м" tone="muted" />
         </div>
       </Card>
+
+      <Offcuts c={c} />
 
       {c.cuts.map((g) => {
         const isOpen = open === g.key;
