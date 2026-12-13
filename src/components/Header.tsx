@@ -22,6 +22,7 @@ import { useStore } from '../store';
 import { money } from '../lib/cut';
 import { encodeProject } from '../lib/link';
 import { useModal } from '../lib/useModal';
+import ConfirmDialog from './ConfirmDialog';
 
 export function Header({
   computedTotal,
@@ -46,6 +47,8 @@ export function Header({
   const [savedFlash, setSavedFlash] = useState(false);
   const [mac, setMac] = useState(false);
   const [menu, setMenu] = useState(false);
+  // сброс — только после подтверждения: одно нажатие не должно стирать конфигурацию
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
@@ -266,7 +269,7 @@ export function Header({
                 { icon: <Undo2 size={15} />, label: 'Отменить', run: undo },
                 { icon: <Redo2 size={15} />, label: 'Повторить', run: redo },
                 { icon: <Sun size={15} />, label: theme === 'dark' ? 'Светлая тема' : 'Тёмная тема', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
-                { icon: <RotateCcw size={15} />, label: 'Сбросить проект', run: reset },
+                { icon: <RotateCcw size={15} />, label: 'Сбросить проект', run: () => setConfirmReset(true) },
               ].map((a) => (
                 <button
                   key={a.label}
@@ -285,6 +288,18 @@ export function Header({
         </div>,
         document.body,
       )}
+
+      <ConfirmDialog
+        open={confirmReset}
+        title="Сбросить проект?"
+        detail={`Текущая конфигурация «${project.name || 'без названия'}» вернётся к демо-проекту: габариты, проёмы, цены и смета. Отменить можно кнопкой «Отменить» в шапке или ⌘Z.`}
+        confirmLabel="Сбросить"
+        onConfirm={() => {
+          reset();
+          toast('Проект сброшен к демо — вернуть можно отменой', 'info');
+        }}
+        onClose={() => setConfirmReset(false)}
+      />
     </header>
   );
 }

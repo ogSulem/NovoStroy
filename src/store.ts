@@ -147,6 +147,11 @@ export const useStore = create<State>()(
           project: structuredClone(DEFAULT_PROJECT),
           tierBase: structuredClone(DEFAULT_PROJECT),
           history: { past: [...state.history.past, state.project].slice(-HISTORY_LIMIT), future: [] },
+          // сброс — это новый документ: иначе следующее «Сохранить» перезапишет
+          // облачный проект, который пользователь сбрасывать не собирался
+          openCloudId: null,
+          cloudRev: 0,
+          savedId: null,
         })),
 
       // смена открытого документа: облачная привязка сбрасывается, иначе автосейв

@@ -236,6 +236,20 @@ section('разделы (десктоп 1440)');
   await tick(120);
   check('Esc закрывает окно экспорта', !doc.querySelector('[role="dialog"][aria-label="Экспорт проекта"]'));
 
+  // сброс проекта — только через подтверждение, иначе одно нажатие стирает конфигурацию
+  click([...doc.querySelectorAll('header button')].find((b) => b.getAttribute('aria-label') === 'Дополнительные действия'));
+  await tick(120);
+  click([...doc.querySelectorAll('[role="dialog"] button')].find((b) => /Сбросить проект/.test(b.textContent || '')));
+  await tick(150);
+  const confirm = doc.querySelector('[role="dialog"][aria-label="Сбросить проект?"]');
+  check('сброс просит подтверждение', !!confirm);
+  if (confirm) {
+    check('в подтверждении есть «Отмена»', [...confirm.querySelectorAll('button')].some((b) => /Отмена/.test(b.textContent || '')));
+    click([...confirm.querySelectorAll('button')].find((b) => /Отмена/.test(b.textContent || '')));
+    await tick(120);
+    check('отмена подтверждения не меняет проект', !doc.querySelector('[role="dialog"][aria-label="Сбросить проект?"]'));
+  }
+
   // паспорт дома: сводка для заказчика — цены, состав и итог проверок
   click(navItem('Паспорт дома'));
   await tick(150);

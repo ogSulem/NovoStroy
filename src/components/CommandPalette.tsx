@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModal } from '../lib/useModal';
+import ConfirmDialog from './ConfirmDialog';
 import {
   ArrowRight,
   CornerDownLeft,
@@ -35,6 +36,7 @@ export default function CommandPalette({
   onExport: () => void;
 }) {
   const { setTab, theme, setTheme, undo, redo, reset, saveCurrent, toast, showLabels, set } = useStore();
+  const [askReset, setAskReset] = useState(false);
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,7 +65,7 @@ export default function CommandPalette({
       { id: 'labels', label: showLabels ? 'Скрыть подписи размеров' : 'Показать подписи размеров', group: 'Действия', icon: <Tag size={15} />, run: () => { set({ showLabels: !showLabels }); onClose(); } },
       { id: 'print', label: 'Печать / PDF отчёта', group: 'Экспорт', icon: <FileText size={15} />, run: () => { onClose(); onPrint(); } },
       { id: 'export', label: 'Экспорт: CSV, JSON, GLB, ссылка', group: 'Экспорт', icon: <ArrowRight size={15} />, run: () => { onClose(); onExport(); } },
-      { id: 'reset', label: 'Сбросить к демо-проекту', group: 'Опасное', icon: <Undo2 size={15} />, run: () => { reset(); toast('Проект сброшен к демо', 'info'); onClose(); } },
+      { id: 'reset', label: 'Сбросить к демо-проекту', group: 'Опасное', icon: <Undo2 size={15} />, run: () => setAskReset(true) },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [theme, onClose, showLabels],
@@ -176,6 +178,19 @@ export default function CommandPalette({
           <span>NovoStroy · ⌘K или /</span>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={askReset}
+        title="Сбросить проект?"
+        detail="Текущая конфигурация вернётся к демо-проекту. Вернуть можно отменой (⌘Z)."
+        confirmLabel="Сбросить"
+        onConfirm={() => {
+          reset();
+          toast('Проект сброшен к демо — вернуть можно отменой', 'info');
+          onClose();
+        }}
+        onClose={() => setAskReset(false)}
+      />
     </div>
   );
 }
