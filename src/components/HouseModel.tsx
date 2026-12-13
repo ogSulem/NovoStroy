@@ -202,17 +202,26 @@ export function RoofSlab({
   // Раньше лист кровли висел в воздухе, и сбоку дом читался как макет.
   const eaveDepth = p.roof.eaveOverhang;
   const eaveY = (rg.topOfWall - eaveDepth * Math.tan(slope)) * S;
-  const eaveZ = ((rg.run + eaveDepth / 2) * S);
-  const eaveOuterZ = ((rg.run + eaveDepth) * S);
+  const eaveZ = rg.run + eaveDepth / 2;
+  const eaveOuterZ = rg.run + eaveDepth;
+  // ширина ската по коньку: фронтонные свесы по обе стороны
+  const flapW = rg.ridgeLen * S;
+  const flapL = rg.rafterLen * S;
+  const roofColor = isDark ? '#6f6c7e' : '#9aa1b2';
+  const fasciaColor = isDark ? '#3d3b49' : '#8b889a';
+  const soffitColor = isDark ? '#2a2833' : '#b3aec4';
+
   const trim = (side: 1 | -1, key: string) => (
     <group key={key}>
+      {/* лобовая доска по карнизу: закрывает торец ската и стык с подшивкой */}
       <mesh position={[0, eaveY - 0.09, side * eaveOuterZ]} castShadow>
-        <boxGeometry args={[rg.ridgeLen * S, 0.18, 0.03]} />
-        <meshStandardMaterial color={isDark ? '#4b4956' : '#7d7a8c'} roughness={0.6} metalness={0.15} />
+        <boxGeometry args={[flapW, 0.18, 0.03]} />
+        <meshStandardMaterial color={fasciaColor} roughness={0.6} metalness={0.15} />
       </mesh>
+      {/* подшивка снизу: без неё свес читался как парящий лист металла */}
       <mesh position={[0, eaveY - 0.01, side * eaveZ]} receiveShadow>
-        <boxGeometry args={[rg.ridgeLen * S, 0.02, (eaveDepth * S) + 0.04]} />
-        <meshStandardMaterial color={isDark ? '#2a2833' : '#b3aec4'} roughness={0.95} metalness={0.02} />
+        <boxGeometry args={[flapW, 0.02, eaveDepth * S + 0.04]} />
+        <meshStandardMaterial color={soffitColor} roughness={0.95} metalness={0.02} />
       </mesh>
     </group>
   );
@@ -222,33 +231,22 @@ export function RoofSlab({
   const flap = (side: 1 | -1) => (
     <group key={side} position={[0, yMid, (side * runOut) / 2]} rotation={[side * slope, 0, 0]}>
       {/* лист кровли: сверху металл, снизу — матовый подшивочный слой */}
-      <mesh position={[0, 0.012, 0]} castShadow={!ghost} receiveShadow>
-        <boxGeometry args={[rg.ridgeLen * S, 0.024, rg.rafterLen * S]} />
-        <meshStandardMaterial
-          color={isDark ? '#6f6c7e' : '#9aa1b2'}
-          roughness={0.34}
-          metalness={0.55}
-          side={THREE.DoubleSide}
-          transparent={ghost}
-          opacity={ghost ? 0.14 : 1}
-          depthWrite={!ghost}
-        />
+      <mesh position={[0, 0.012, 0]} castShadow receiveShadow>
+        <boxGeometry args={[flapW, 0.024, flapL]} />
+        <meshStandardMaterial color={roofColor} roughness={0.34} metalness={0.55} side={THREE.DoubleSide} />
       </mesh>
       {/* лобовая доска по скату (фронтонный свес): иначе торец кровли
           обрывался оцинкованным листом и сбоку выглядел как обрезанная жесть */}
-      {!ghost &&
-        [-1, 1].map((edge) => (
-          <mesh key={`rb${edge}`} position={[(edge * rg.ridgeLen * S) / 2, -0.1, 0]} castShadow>
-            <boxGeometry args={[0.03, 0.2, rg.rafterLen * S]} />
-            <meshStandardMaterial color={isDark ? '#3d3b49' : '#8b889a'} roughness={0.55} metalness={0.2} />
-          </mesh>
-        ))}
-      {!ghost && (
-        <mesh position={[0, -0.012, 0]} receiveShadow>
-          <boxGeometry args={[rg.ridgeLen * S, 0.02, rg.rafterLen * S]} />
-          <meshStandardMaterial color={isDark ? '#2a2833' : '#b3aec4'} roughness={0.95} metalness={0.02} />
+      {[-1, 1].map((edge) => (
+        <mesh key={`rb${edge}`} position={[(edge * flapW) / 2, -0.1, 0]} castShadow>
+          <boxGeometry args={[0.03, 0.2, flapL]} />
+          <meshStandardMaterial color={fasciaColor} roughness={0.55} metalness={0.2} />
         </mesh>
-      )}
+      ))}
+      <mesh position={[0, -0.012, 0]} receiveShadow>
+        <boxGeometry args={[flapW, 0.02, flapL]} />
+        <meshStandardMaterial color={soffitColor} roughness={0.95} metalness={0.02} />
+      </mesh>
     </group>
   );
 
