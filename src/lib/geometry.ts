@@ -374,7 +374,12 @@ export function buildFraming(
 }
 
 /** Gable roof: rafters, ridge, ceiling joists with optional collars. */
-export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
+export function buildRoof(
+  h: HouseConfig,
+  roof: RoofConfig,
+  /** длина доски и шаг стоек: по ним режется коньковый прогон, стык — на стойку */
+  ridge: { stock?: number; snap?: number } = {},
+): Member[] {
   const out: Member[] = [];
   if (!roof.enabled) return out;
   const alongX = roof.ridge === 'X';
@@ -395,14 +400,53 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
   const rafterSec: Section = { thickness: roof.rafterThickness, width: roof.rafterHeight };
   const joistSec: Section = { thickness: roof.joistThickness, width: roof.joistHeight };
 
-  // ridge beam (spliced in practice)
-  out.push({
-    id: uid('r'),
-    kind: 'ridge',
-    c: alongX ? [0, topOfWall + rise - 100, 0] : [0, topOfWall + rise - 100, 0],
-    s: alongX ? [ridgeLen, 200, 60] : [60, 200, ridgeLen],
-    lumber: { section: { thickness: 60, width: 200 }, length: ridgeLen },
-  });
+  // Коньковый прогон. 10,6 м бруса не существует: прогон режется по складу,
+  // а стык садится на стойку, стоящую ровно под стыком. Раньше конёк был одной
+  // деталью на всю длину, и раскрой молча делил его пополам — стык висел
+  // между стойками, а стойки-подкосы стояли «в трети пролёта», к стыку
+  // никак не привязанные.
+  const ridgeStock = Math.max(1000, ridge.stock ?? 6000);
+  const ridgeParts = Math.max(1, Math.ceil(ridgeLen / ridgeStock));
+  // линии стропил: стык прогона и стойка под ним встают на линию пары
+  const lineAt = (i: number) => (i / positions - 0.5) * along;
+  // Точки стыка выбираем из линий стропил: сначала ровно по третям/половинам,
+  // затем — ближайшая линия, при которой ни один сегмент не вылезет за доску.
+  const gridLines: number[] = [];
+  for (let i = 0; i <= positions; i++) {
+    const v = lineAt(i);
+    if (Math.abs(v) < ridgeLen / 2) gridLines.push(v);
+  }
+  const ridgeBounds: number[] = [-ridgeLen / 2];
+  for (let k = 1; k < ridgeParts; k++) {
+    const target = -ridgeLen / 2 + (ridgeLen * k) / ridgeParts;
+    const tail = -ridgeLen / 2 + (ridgeLen * (k + 1)) / ridgeParts;
+    const prev = ridgeBounds[ridgeBounds.length - 1];
+    const candidates = gridLines
+      .filter((v) => v > prev + 200 && v < ridgeLen / 2 - 200)
+      .sort((a, b) => Math.abs(a - target) - Math.abs(b - target));
+    // берём ближайшую линию, которая оставляет следующий сегмент в доске
+    const pick =
+      candidates.find((v) => v - prev <= ridgeStock && (k < ridgeParts - 1 || ridgeLen / 2 - v <= ridgeStock)) ??
+      candidates.find((v) => v - prev <= ridgeStock) ??
+      target;
+    void tail;
+    ridgeBounds.push(pick);
+  }
+  ridgeBounds.push(ridgeLen / 2);
+  const ridgeSplices = ridgeBounds.slice(1, -1);
+  const ridgeSec: Section = { thickness: 60, width: 200 };
+  for (let i = 0; i < ridgeBounds.length - 1; i++) {
+    const a = ridgeBounds[i];
+    const b = ridgeBounds[i + 1];
+    const len = Math.round(b - a);
+    out.push({
+      id: uid('r'),
+      kind: 'ridge',
+      c: alongX ? [(a + b) / 2, topOfWall + rise - 100, 0] : [0, topOfWall + rise - 100, (a + b) / 2],
+      s: alongX ? [len, 200, 60] : [60, 200, len],
+      lumber: { section: ridgeSec, length: len },
+    });
+  }
 
   const takenAlong = (pos: number) =>
     Math.abs(pos + (alongX ? h.lengthX : h.widthY) / 2) < 90 ||
@@ -447,7 +491,11 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
         : [ceilingSpan, joistSec.width, joistSec.thickness],
       lumber: { section: joistSec, length: ceilingSpan },
     });
-    const addCollar = roof.collars === 'always' || (roof.collars === 'auto' && rafterLen > 4500);
+    // ригель не ставим в створе стойки конька: там доска, и две детали
+    // оказались бы одна в другой — в раскрое это двойной расход и «дрожащая»
+    // геометрия. Стойка сама держит прогон в этом сечении.
+    const onPostLine = ridgeSplices.some((u) => Math.abs(u - p) <= 1);
+    const addCollar = !onPostLine && (roof.collars === 'always' || (roof.collars === 'auto' && rafterLen > 4500));
     if (addCollar) {
       // Ригель ставим так, чтобы его концы упирались в стропила и НЕ протыкали
       // скат: высота конца считается по той же геометрии, что и плоскость кровли.
@@ -494,17 +542,15 @@ export function buildRoof(h: HouseConfig, roof: RoofConfig): Member[] {
     }
   }
 
-  // Коньковый прогон держит стойки фронтонов, а между ним и обвязкой нужны
-  // подкосы: без них прогон в пролёте 8–12 м работает на изгиб один.
-  // Показываем их в каркасе — это те доски, которые покупают и ставят.
+  // Стойки под коньковый прогон: от обвязки стены до низа прогона. Без них
+  // прогон 8–12 м работает на изгиб один, а стык бруса остаётся «в воздухе».
   {
     const H = topOfWall;
     // низ конькового бруса: конёк лежит на 100 мм ниже верха, высота 200 мм
     const purlinBottom = H + rise - 300;
     const postH = purlinBottom - H;
     if (postH > 80) {
-      for (const side of [-1, 1]) {
-        const u = (side * (alongX ? h.lengthX : h.widthY)) / 3;
+      for (const u of [...new Set(ridgeSplices.map((v) => Math.round(v)))].sort((a, b) => a - b)) {
         out.push({
           id: uid('pp'),
           kind: 'post',

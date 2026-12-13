@@ -574,7 +574,10 @@ export function computeProject(input: Project): Computed {
     }
   }
   const { members } = buildFraming(p.house, p.board, frames, p.openings, p.roof);
-  const roofMembers = buildRoof(p.house, p.roof);
+  const roofMembers = buildRoof(p.house, p.roof, {
+    stock: Math.max(...p.stockLengths),
+    snap: p.board.spacing,
+  });
   // верх фундамента — низ перекрытия (обвязка + лаги + настил), а не «нулевая отметка»:
   // иначе сваи и лента прорастали сквозь лаги и торчали внутри дома
   const deckThkMm = p.floor.deck === 'none' ? 0 : p.floor.deck === 'board' ? 28 : p.floor.deck === 'osb22' ? 22 : 18;

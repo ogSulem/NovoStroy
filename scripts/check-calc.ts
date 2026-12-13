@@ -1042,6 +1042,40 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 36. коньковый прогон: сегменты не длиннее склада, стык — над стойкой,
+// стойка при этом стоит на потолочной балке, а не «в воздухе»
+{
+  for (const t of HOUSE_TEMPLATES) {
+    const tp = normalizeProject(t.make());
+    const tc = computeProject(tp);
+    const alongX = tp.roof.ridge === 'X';
+    const pos = (m: { c: number[] }) => (alongX ? m.c[0] : m.c[2]);
+    const half = (m: { s: number[] }) => (alongX ? m.s[0] : m.s[2]) / 2;
+    const ridges = tc.members.filter((m) => m.kind === 'ridge').sort((a, b) => pos(a) - pos(b));
+    const posts = tc.members.filter((m) => m.kind === 'post').map((m) => pos(m));
+    const stock = Math.max(...tp.stockLengths);
+    const splices = ridges.slice(0, -1).map((m) => pos(m) + half(m));
+    ok(
+      `«${t.name}»: конёк не длиннее доски ${stock} мм`,
+      ridges.every((m) => m.lumber!.length <= stock + 1),
+      ridges.map((m) => Math.round(m.lumber!.length)).join('+'),
+    );
+    ok(
+      `«${t.name}»: стык конька стоит на стойке`,
+      splices.every((x) => posts.some((y) => Math.abs(y - x) <= 1)),
+      `${splices.length} стыков, ${posts.length} стоек`,
+    );
+    // под каждой стойкой конька — потолочная балка (затяжка): иначе стойка
+    // упирается в обвязку, но не передаёт нагрузку на перекрытие
+    const joists = tc.members.filter((m) => m.layer === 'roof' && m.kind === 'joist').map((m) => pos(m));
+    ok(
+      `«${t.name}»: под стойкой конька есть затяжка`,
+      posts.every((u) => joists.some((j) => Math.abs(j - u) <= 1)),
+      `${posts.length} стоек`,
+    );
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);
