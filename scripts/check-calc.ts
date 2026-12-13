@@ -959,6 +959,30 @@ for (const tpl of [HOUSE_TEMPLATES[0], HOUSE_TEMPLATES[2]]) {
   }
 }
 
+// 33. перемычки в перекрытии — по правилу, а не «на всякий случай»:
+// с прогоном по центру они идут одним рядом НАД прогоном, без прогона —
+// только при свободном пролёте больше 4 м (СП 31-105-2002 п. 5.3.3)
+{
+  const cases: { w: number; rows: number; note: string }[] = [
+    { w: 3000, rows: 0, note: 'пролёт 3 м — перемычек нет' },
+    { w: 4000, rows: 0, note: 'пролёт 4 м — перемычек нет' },
+    { w: 4600, rows: 1, note: 'прогон по центру — ряд над прогоном' },
+    { w: 9000, rows: 1, note: 'прогон по центру — ряд над прогоном' },
+  ];
+  for (const cs of cases) {
+    const bp = normalizeProject({ ...structuredClone(DEFAULT_PROJECT), house: { ...DEFAULT_PROJECT.house, widthY: cs.w } });
+    const bc = computeProject(bp);
+    const rows = new Set(bc.members.filter((m) => m.kind === 'block').map((m) => Math.round(m.c[2])));
+    ok(`перемычки при ширине ${cs.w} мм: ${cs.note}`, rows.size === cs.rows, `${rows.size} рядов`);
+    // ряд над прогоном не пересекается с лагами и стоит между ними
+    if (cs.w > 4500) {
+      const b = bc.members.find((m) => m.kind === 'beam');
+      const blk = bc.members.find((m) => m.kind === 'block');
+      ok(`перемычки ${cs.w} мм: ряд стоит над прогоном`, Boolean(b && blk) && Math.abs(b!.c[2]) < 1 && Math.abs(blk!.c[2]) < 1);
+    }
+  }
+}
+
 // итог: печатаем только здесь, иначе проверки ниже раннего exit не выполнялись
 console.log(fails ? `\nПровалено: ${fails}` : '\nВсе проверки пройдены');
 process.exit(fails ? 1 : 0);

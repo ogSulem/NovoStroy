@@ -787,26 +787,35 @@ export function buildFloor(h: HouseConfig, floor: FloorCfg): Member[] {
     }
   }
 
-  // Перемычки между лагами (bridging): короткие доски в каждом пролёте между
-  // лагами, а не одна длинная сквозь весь дом. Раньше это была доска на всю
-  // длину, которая проходила сквозь все лаги: и по физике неверно, и в 3D
-  // детали стояли друг в друге.
-  const bays = Math.max(1, Math.round(W / 2000));
-  for (let i = 1; i <= bays; i++) {
-    const z = -W / 2 + (i * W) / (bays + 1);
+  // Перемычки (blocking) ставятся по правилам, а не «на всякий случай»:
+  //   • обязательно НАД опорой — вдоль центрального прогона, иначе лаги на
+  //     опоре играют и выворачиваются (СП 31-105-2002 п. 5.3.3);
+  //   • в пролёте — только если свободный пролёт больше 4 м.
+  // Раньше это были доски на всю ширину дома с шагом 2 м: в 3D «настил из
+  // дощечек», в смете — лишний пиломатериал без пользы.
+  const blockRows: number[] = [];
+  if (W > 4500) {
+    blockRows.push(0); // над прогоном
+  } else if (W > 4000) {
+    blockRows.push(0);
+    if (W > 7500) blockRows.push(-W / 4, W / 4);
+  }
+  for (const z of blockRows) {
     for (let j = 0; j < n; j++) {
       const x0 = -L / 2 + (j * L) / n;
       const x1 = -L / 2 + ((j + 1) * L) / n;
       const cx = (x0 + x1) / 2;
+      const len = Math.max(60, x1 - x0 - floor.joistThickness);
       out.push({
         id: uid('blk'),
         kind: 'block',
         c: [cx, joistMid, z],
-        s: [Math.max(60, x1 - x0 - floor.joistThickness), floor.joistHeight - 10, floor.joistThickness],
-        lumber: { section: sec, length: Math.round(Math.max(60, x1 - x0 - floor.joistThickness)) },
+        s: [len, floor.joistHeight - 10, floor.joistThickness],
+        lumber: { section: sec, length: Math.round(len) },
       });
     }
   }
+
   // deck (обшивка пола) — визуально
   out.push({
     id: uid('deck'),
